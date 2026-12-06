@@ -94,7 +94,7 @@ public class Keyboard extends BaseApp {
         this.pianoBoardFix.setScroll(55);
         this.pianoBoard.setPianoBoardListener(this.pianoListener);
         this.pianoBoardFix.setPianoBoardListener(this.pianoListener);
-        this.synth.setBeatListener(new Synth.BeatListener() { // from class: net.duceng.xmidi.Keyboard.3
+        class BeatL implements Synth.BeatListener {
             private long pre = 0L;
             private final AtomicLong latest = new AtomicLong(0L);
             private final AtomicBoolean pending = new AtomicBoolean(false);
@@ -106,19 +106,20 @@ public class Keyboard extends BaseApp {
                     Keyboard.this.scoreExec.execute(new Runnable() { // from class: net.duceng.xmidi.Keyboard.3.1
                         @Override // java.lang.Runnable
                         public void run() {
-                            AnonymousClass3.this.pending.set(false);
-                            long t = AnonymousClass3.this.latest.get();
+                            BeatL.this.pending.set(false);
+                            long t = BeatL.this.latest.get();
                             try {
-                                Keyboard.this.musicScore.shadeNotes((int) t, (int) AnonymousClass3.this.pre, 2);
+                                Keyboard.this.musicScore.shadeNotes((int) t, (int) BeatL.this.pre, 2);
                             } catch (RuntimeException e) {
                                 e.printStackTrace();
                             }
-                            AnonymousClass3.this.pre = t;
+                            BeatL.this.pre = t;
                         }
                     });
                 }
             }
-        });
+        }
+        this.synth.setBeatListener(new BeatL());
     }
 
     @Override // net.duceng.xmidi.BaseApp, android.app.Activity
