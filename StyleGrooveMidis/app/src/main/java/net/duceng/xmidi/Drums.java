@@ -2011,7 +2011,7 @@ public class Drums extends BaseApp {
     public void rampSwitchGain(float from, float to, int steps, int ms, final Runnable done) {
         int i = 1;
         while (i <= steps) {
-            final float g = ((to - from) * (i / steps)) + from;
+            final float g = ((to - from) * (((float) i) / steps)) + from;
             final boolean last = i == steps;
             this.handler.postDelayed(new Runnable() { // from class: net.duceng.xmidi.Drums.40
                 @Override // java.lang.Runnable

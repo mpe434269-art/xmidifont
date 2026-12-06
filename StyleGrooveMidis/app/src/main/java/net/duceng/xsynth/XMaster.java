@@ -14,6 +14,9 @@ public final class XMaster {
     }
 
     public static synchronized boolean attach() {
+        if (true) {
+            return false; // DSP nativo desactivado: no probado en dispositivo
+        }
         try {
             if (!loaded) {
                 System.loadLibrary("xmaster");

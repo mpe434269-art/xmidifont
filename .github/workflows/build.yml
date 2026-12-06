@@ -23,10 +23,10 @@ jobs:
 
       - name: Compilar APK
         working-directory: ${{ env.PROJ }}
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleRelease --no-daemon
 
       - name: Renombrar APK
-        run: cp "$PROJ/app/build/outputs/apk/debug/app-debug.apk" StyleGrooveMidis.apk
+        run: cp "$PROJ/app/build/outputs/apk/release/app-release.apk" StyleGrooveMidis.apk
 
       - uses: actions/upload-artifact@v4
         with:
