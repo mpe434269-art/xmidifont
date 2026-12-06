@@ -7,8 +7,6 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
-import android.os.Handler;
-import android.os.HandlerThread;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.GestureDetector;
@@ -32,9 +30,6 @@ public class PianoBoard extends SurfaceView implements SurfaceHolder.Callback {
     private int bufferX;
     private Bitmap downBlack;
     private Bitmap downWhite;
-    private Handler drawHandler;
-    private final Object drawLock;
-    private HandlerThread drawThread;
     private int[] eventStatus;
     private GestureDetector gestureDetector;
     private SurfaceHolder holder;
@@ -48,6 +43,9 @@ public class PianoBoard extends SurfaceView implements SurfaceHolder.Callback {
     private int shadeSize;
     private Bitmap shadeWhite;
     private boolean surfaceReady;
+    private final Object drawLock = new Object();
+    private android.os.HandlerThread drawThread;
+    private android.os.Handler drawHandler;
     private int targetWhiteKeys;
     private Bitmap upBlack;
     private Bitmap upWhite;
@@ -66,7 +64,6 @@ public class PianoBoard extends SurfaceView implements SurfaceHolder.Callback {
 
     public PianoBoard(Context context) {
         super(context);
-        this.drawLock = new Object();
         this.targetWhiteKeys = 0;
         this.eventStatus = new int[32];
         this.onGesture = new GestureDetector.SimpleOnGestureListener() { // from class: net.duceng.xmidi.widgets.PianoBoard.1
@@ -81,7 +78,6 @@ public class PianoBoard extends SurfaceView implements SurfaceHolder.Callback {
 
     public PianoBoard(Context context, AttributeSet attrs) {
         super(context, attrs);
-        this.drawLock = new Object();
         this.targetWhiteKeys = 0;
         this.eventStatus = new int[32];
         this.onGesture = new GestureDetector.SimpleOnGestureListener() { // from class: net.duceng.xmidi.widgets.PianoBoard.2
@@ -96,7 +92,6 @@ public class PianoBoard extends SurfaceView implements SurfaceHolder.Callback {
 
     public PianoBoard(Context context, AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
-        this.drawLock = new Object();
         this.targetWhiteKeys = 0;
         this.eventStatus = new int[32];
         this.onGesture = new GestureDetector.SimpleOnGestureListener() { // from class: net.duceng.xmidi.widgets.PianoBoard.3
@@ -374,14 +369,15 @@ public class PianoBoard extends SurfaceView implements SurfaceHolder.Callback {
         }
     }
 
+    /** El dibujo (lockCanvas bloquea) se hace en un hilo aparte para que el toque y el sonido no esperen al render. */
     private void drawNote(final int note, final boolean pressed) {
         if (this.drawHandler == null) {
-            this.drawThread = new HandlerThread("piano-draw");
+            this.drawThread = new android.os.HandlerThread("piano-draw");
             this.drawThread.start();
-            this.drawHandler = new Handler(this.drawThread.getLooper());
+            this.drawHandler = new android.os.Handler(this.drawThread.getLooper());
         }
-        this.drawHandler.post(new Runnable() { // from class: net.duceng.xmidi.widgets.PianoBoard.4
-            @Override // java.lang.Runnable
+        this.drawHandler.post(new Runnable() {
+            @Override
             public void run() {
                 synchronized (PianoBoard.this.drawLock) {
                     PianoBoard.this.drawNoteNow(note, pressed);
@@ -390,8 +386,7 @@ public class PianoBoard extends SurfaceView implements SurfaceHolder.Callback {
         });
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void drawNoteNow(int note, boolean pressed) {
+    private void drawNoteNow(int note, boolean pressed) {
         if (this.surfaceReady) {
             int octave = (note / 12) - 2;
             int index = note % 12;
@@ -417,6 +412,7 @@ public class PianoBoard extends SurfaceView implements SurfaceHolder.Callback {
         }
     }
 
+    /* JADX WARN: Code duplicated, block: B:43:0x00eb */
     /* JADX WARN: Multi-variable type inference failed */
     /* JADX WARN: Type inference failed for: r5v3 */
     /* JADX WARN: Type inference failed for: r5v4, types: [boolean] */
@@ -473,51 +469,54 @@ public class PianoBoard extends SurfaceView implements SurfaceHolder.Callback {
         } else if (this.lockScroll && action == 2) {
             int idx2 = event.getActionIndex();
             int id2 = event.getPointerId(idx2);
-            if (id2 < 0 || id2 >= this.eventStatus.length) {
-                return true;
-            }
-            int x4 = (int) event.getX(idx2);
-            int y3 = (int) event.getY(idx2);
-            if (x4 < this.margin + this.border || x4 > (getWidth() - this.margin) - this.border || y3 < this.margin + this.border) {
-                return true;
-            }
-            if (y3 > this.whiteKeyHeight + this.margin + this.border) {
-                return true;
-            }
-            int x5 = x4 - (this.margin + this.border);
-            int y4 = y3 - (this.margin + this.border);
-            int x6 = this.scrollX + x5;
-            int o2 = x6 / (this.whiteKeyWidth * 7);
-            int ox2 = x6 % (this.whiteKeyWidth * 7);
-            int on2 = ox2 / this.whiteKeyWidth;
-            int note3 = WHITES[on2];
-            int val3 = ((y4 * 64) / this.whiteKeyHeight) + 63;
-            if (y4 < this.blackKeyHeight) {
-                if (on2 != 0 && on2 != 3 && ox2 < (OFFSETS[note3 - 1] * this.whiteKeyWidth) + this.blackKeyWidth) {
-                    note3--;
-                    val2 = ((y4 * 64) / this.blackKeyHeight) + 63;
-                } else if (on2 != 2 && on2 != 6 && ox2 > OFFSETS[note3 + 1] * this.whiteKeyWidth) {
-                    note3++;
-                    val2 = ((y4 * 64) / this.blackKeyHeight) + 63;
+            if (id2 >= 0 && id2 < this.eventStatus.length) {
+                int x4 = (int) event.getX(idx2);
+                int y3 = (int) event.getY(idx2);
+                if (x4 >= this.margin + this.border && x4 <= (getWidth() - this.margin) - this.border && y3 >= this.margin + this.border) {
+                    if (y3 <= this.whiteKeyHeight + this.margin + this.border) {
+                        int x5 = x4 - (this.margin + this.border);
+                        int y4 = y3 - (this.margin + this.border);
+                        int x6 = this.scrollX + x5;
+                        int o2 = x6 / (this.whiteKeyWidth * 7);
+                        int ox2 = x6 % (this.whiteKeyWidth * 7);
+                        int on2 = ox2 / this.whiteKeyWidth;
+                        int note3 = WHITES[on2];
+                        int val3 = ((y4 * 64) / this.whiteKeyHeight) + 63;
+                        if (y4 < this.blackKeyHeight) {
+                            if (on2 != 0 && on2 != 3 && ox2 < (OFFSETS[note3 - 1] * this.whiteKeyWidth) + this.blackKeyWidth) {
+                                note3--;
+                                int val4 = ((y4 * 64) / this.blackKeyHeight) + 63;
+                                val2 = val4;
+                            } else if (on2 != 2 && on2 != 6 && ox2 > OFFSETS[note3 + 1] * this.whiteKeyWidth) {
+                                note3++;
+                                int val5 = ((y4 * 64) / this.blackKeyHeight) + 63;
+                                val2 = val5;
+                            } else {
+                                val2 = val3;
+                            }
+                        } else {
+                            val2 = val3;
+                        }
+                        int note4 = note3 + (o2 * 12) + 24;
+                        if (this.eventStatus[id2] == note4) {
+                            return true;
+                        }
+                        if (this.pianoBoardListener != null) {
+                            if (this.eventStatus[id2] > 0) {
+                                this.pianoBoardListener.onKeysChanged(this.eventStatus[id2], 0);
+                            }
+                            this.pianoBoardListener.onKeysChanged(note4, val2);
+                        }
+                        drawNote(this.eventStatus[id2], false);
+                        drawNote(note4, true);
+                        this.eventStatus[id2] = note4;
+                    } else {
+                        return true;
+                    }
                 } else {
-                    val2 = val3;
+                    return true;
                 }
-            } else {
-                val2 = val3;
             }
-            int note4 = note3 + (o2 * 12) + 24;
-            if (this.eventStatus[id2] == note4) {
-                return true;
-            }
-            if (this.pianoBoardListener != null) {
-                if (this.eventStatus[id2] > 0) {
-                    this.pianoBoardListener.onKeysChanged(this.eventStatus[id2], 0);
-                }
-                this.pianoBoardListener.onKeysChanged(note4, val2);
-            }
-            drawNote(this.eventStatus[id2], false);
-            drawNote(note4, true);
-            this.eventStatus[id2] = note4;
             return true;
         }
         if (!this.lockScroll) {

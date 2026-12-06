@@ -1,6 +1,6 @@
 package net.duceng.xmidi.widgets.score;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class DictInt {
     private int size = 0;
     private int lastpos = 0;

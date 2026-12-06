@@ -11,6 +11,7 @@ import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import net.duceng.midi.MetaTempo;
 import net.duceng.xsynth.R;
 
 /* JADX INFO: loaded from: classes2.dex */
@@ -42,7 +43,7 @@ public class MetronomeHand extends View {
     public MetronomeHand(Context context) {
         super(context);
         this.scale = 1.0f;
-        this.speed = 120;
+        this.speed = MetaTempo.DEFAULT_BPM;
         this.degree = 0.0f;
         this.degreeMax = DEGREE_MAX - (((DEGREE_MAX - DEGREE_MIN) * (this.speed - SPEED_MIN)) / (SPEED_MAX - SPEED_MIN));
         this.toRight = true;
@@ -53,7 +54,7 @@ public class MetronomeHand extends View {
     public MetronomeHand(Context context, AttributeSet attrs) {
         super(context, attrs);
         this.scale = 1.0f;
-        this.speed = 120;
+        this.speed = MetaTempo.DEFAULT_BPM;
         this.degree = 0.0f;
         this.degreeMax = DEGREE_MAX - (((DEGREE_MAX - DEGREE_MIN) * (this.speed - SPEED_MIN)) / (SPEED_MAX - SPEED_MIN));
         this.toRight = true;
@@ -64,7 +65,7 @@ public class MetronomeHand extends View {
     public MetronomeHand(Context context, AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
         this.scale = 1.0f;
-        this.speed = 120;
+        this.speed = MetaTempo.DEFAULT_BPM;
         this.degree = 0.0f;
         this.degreeMax = DEGREE_MAX - (((DEGREE_MAX - DEGREE_MIN) * (this.speed - SPEED_MIN)) / (SPEED_MAX - SPEED_MIN));
         this.toRight = true;

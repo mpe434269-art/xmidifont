@@ -1,1731 +1,2416 @@
+/*
+ *      LAME MP3 encoding engine
+ *
+ *      Copyright (c) 1999-2000 Mark Taylor
+ *      Copyright (c) 2000-2005 Takehiro Tominaga
+ *      Copyright (c) 2000-2005 Robert Hegemann
+ *      Copyright (c) 2000-2005 Gabriel Bouvigne
+ *      Copyright (c) 2000-2004 Alexander Leidinger
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Library General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the
+ * Free Software Foundation, Inc., 59 Temple Place - Suite 330,
+ * Boston, MA 02111-1307, USA.
+ */
+
+/* $Id: Lame.java,v 1.44 2012/03/23 10:02:29 kenchis Exp $ */
+
 package net.sourceforge.lame.mp3;
 
-import java.lang.reflect.Array;
-import net.duceng.xsynth.Synth;
 import net.sourceforge.lame.mpg.Interface;
 import net.sourceforge.lame.mpg.MPGLib;
 
-/* JADX INFO: loaded from: classes8.dex */
 public class Lame {
-    static final /* synthetic */ boolean $assertionsDisabled = false;
-    public static final int EXTREME = 1002;
-    public static final int EXTREME_FAST = 1005;
-    public static final int INSANE = 1003;
-    public static final long LAME_ID = -487877;
-    static final int LAME_MAXALBUMART = 131072;
-    public static final int LAME_MAXMP3BUFFER = 147456;
-    public static final int MEDIUM = 1006;
-    public static final int MEDIUM_FAST = 1007;
-    private static final int QUALITY_DEFAULT = 3;
-    public static final int QUALITY_HIGH = 2;
-    public static final int QUALITY_HIGHEST = 1;
-    public static final int QUALITY_LOW = 7;
-    public static final int QUALITY_LOWEST = 9;
-    public static final int QUALITY_MIDDLE = 5;
-    public static final int QUALITY_MIDDLE_LOW = 6;
-    public static final int R3MIX = 1000;
-    public static final int STANDARD = 1001;
-    public static final int STANDARD_FAST = 1004;
-    public static final int V0 = 500;
-    public static final int V1 = 490;
-    public static final int V2 = 480;
-    public static final int V3 = 470;
-    public static final int V4 = 460;
-    public static final int V5 = 450;
-    public static final int V6 = 440;
-    public static final int V7 = 430;
-    public static final int V8 = 420;
-    public static final int V9 = 410;
-    private MPGLib mpglib;
-    private Version version = new Version();
-    private LameGlobalFlags gfp = new LameGlobalFlags();
-    private GetAudio gaud = new GetAudio();
-    private GainAnalysis ga = new GainAnalysis();
-    private BitStream bs = new BitStream();
-    private Presets p = new Presets();
-    private QuantizePVT qupvt = new QuantizePVT();
-    private Quantize qu = new Quantize();
-    private VBRTag vbr = new VBRTag();
-    private ID3Tag id3 = new ID3Tag();
-    private Reservoir rv = new Reservoir();
-    private Takehiro tak = new Takehiro();
-    private Parse parse = new Parse();
-    private BRHist hist = new BRHist();
-    private PsyModel psy = new PsyModel();
-    private Encoder enc = new Encoder();
-    private MPGLib mpg = new MPGLib();
-    private Interface intf = new Interface();
+  // low mean bitrate in VBR mode
+  public static final int QUALITY_LOWEST = 9;
+  public static final int QUALITY_LOW = 7;
+  public static final int QUALITY_MIDDLE_LOW = 6;
+  public static final int QUALITY_MIDDLE = 5;
+  public static final int QUALITY_HIGH = 2;
+  // quality==0 not yet coded in LAME (3.83alpha)
+  // high mean bitrate in VBR // mode
+  public static final int QUALITY_HIGHEST = 1;
+  public static final long LAME_ID = 0xFFF88E3B;
+  public static final int V9 = 410;
+  public static final int V8 = 420;
+  public static final int V7 = 430;
+  public static final int V6 = 440;
+  public static final int V5 = 450;
+  public static final int V4 = 460;
+  public static final int V3 = 470;
+  public static final int V2 = 480;
+  public static final int V1 = 490;
+  public static final int V0 = 500;
+  public static final int R3MIX = 1000;
+  public static final int STANDARD = 1001;
+  public static final int EXTREME = 1002;
+  public static final int INSANE = 1003;
+  public static final int STANDARD_FAST = 1004;
+  public static final int EXTREME_FAST = 1005;
+  public static final int MEDIUM = 1006;
+  public static final int MEDIUM_FAST = 1007;
+  /**
+   * maximum size of albumart image (128KB), which affects LAME_MAXMP3BUFFER
+   * as well since lame_encode_buffer() also returns ID3v2 tag data
+   */
+  static final int LAME_MAXALBUMART = (128 * 1024);
+  /**
+   * maximum size of mp3buffer needed if you encode at most 1152 samples for
+   * each call to lame_encode_buffer. see lame_encode_buffer() below
+   * (LAME_MAXMP3BUFFER is now obsolete)
+   */
+  public static final int LAME_MAXMP3BUFFER = (16384 + LAME_MAXALBUMART);
+  private static final int QUALITY_DEFAULT = 3;
+  private LameGlobalFlags gfp;
+  private GainAnalysis ga;
+  private BitStream bs;
+  private Presets p;
+  private QuantizePVT qupvt;
+  private Quantize qu;
 
-    public Lame() {
-        this.enc.setModules(this.bs, this.psy, this.qupvt, this.vbr);
-        this.bs.setModules(this.ga, this.mpg, this.vbr);
-        this.id3.setModules(this.bs);
-        this.p.setModules(this);
-        this.qu.setModules(this.bs, this.rv, this.qupvt, this.tak);
-        this.qupvt.setModules(this.tak, this.rv, this.enc.psy);
-        this.rv.setModules(this.bs);
-        this.tak.setModules(this.qupvt);
-        this.vbr.setModules(this, this.bs);
-        this.gaud.setModules(this.parse, this.mpg);
-        this.parse.setModules(this.id3, this.p);
-        this.mpg.setModules(this.intf);
-        this.intf.setModules(this.vbr);
-        lame_init();
+	/* presets */
+  /* values from 8 to 320 should be reserved for abr bitrates */
+	/* for abr I'd suggest to directly use the targeted bitrate as a value */
+  private PsyModel psy;
+  private VBRTag vbr;
+  private ID3Tag id3;
+  private MPGLib mpglib;
+  private Encoder enc;
+  private GetAudio gaud;
+  private Reservoir rv;
+  private Takehiro tak;
+  private Parse parse;
+  private BRHist hist;
+
+	/* still there for compatibility */
+  private MPGLib mpg;
+  private Interface intf;
+  private Version version = new Version();
+  public Lame() {
+    gfp = new LameGlobalFlags();
+    gaud = new GetAudio();
+    ga = new GainAnalysis();
+    bs = new BitStream();
+    p = new Presets();
+    qupvt = new QuantizePVT();
+    qu = new Quantize();
+    vbr = new VBRTag();
+    id3 = new ID3Tag();
+    rv = new Reservoir();
+    tak = new Takehiro();
+    parse = new Parse();
+    hist = new BRHist();
+    psy = new PsyModel();
+    enc = new Encoder();
+
+    mpg = new MPGLib();
+    intf = new Interface();
+
+    enc.setModules(bs, psy, qupvt, vbr);
+    bs.setModules(ga, mpg, vbr);
+    id3.setModules(bs);
+    p.setModules(this);
+    qu.setModules(bs, rv, qupvt, tak);
+    qupvt.setModules(tak, rv, enc.psy);
+    rv.setModules(bs);
+    tak.setModules(qupvt);
+    vbr.setModules(this, bs);
+    gaud.setModules(parse, mpg);
+    parse.setModules(id3, p);
+
+    // decoder modules
+    mpg.setModules(intf);
+    intf.setModules(vbr);
+
+    lame_init();
+  }
+
+  public LameGlobalFlags getFlags() {
+    return gfp;
+  }
+
+  public Parse getParser() {
+    return parse;
+  }
+
+  public GetAudio getAudio() {
+    return gaud;
+  }
+
+  public VBRTag getVbr() {
+    return vbr;
+  }
+
+  public ID3Tag getId3() {
+    return id3;
+  }
+
+  public BRHist getHist() {
+    return hist;
+  }
+
+  private float filter_coef(final float x) {
+    if (x > 1.0)
+      return 0.0f;
+    if (x <= 0.0)
+      return 1.0f;
+
+    return (float) Math.cos(Math.PI / 2 * x);
+  }
+
+  private void lame_init_params_ppflt() {
+    final LameInternalFlags gfc = gfp.internal_flags;
+    /***************************************************************/
+		/* compute info needed for polyphase filter (filter type==0, default) */
+    /***************************************************************/
+
+    int lowpass_band = 32;
+    int highpass_band = -1;
+
+    if (gfc.lowpass1 > 0) {
+      int minband = 999;
+      for (int band = 0; band <= 31; band++) {
+        float freq = (float) (band / 31.0);
+				/* this band and above will be zeroed: */
+        if (freq >= gfc.lowpass2) {
+          lowpass_band = Math.min(lowpass_band, band);
+        }
+        if (gfc.lowpass1 < freq && freq < gfc.lowpass2) {
+          minband = Math.min(minband, band);
+        }
+      }
+
+			/*
+			 * compute the *actual* transition band implemented by the polyphase
+			 * filter
+			 */
+      if (minband == 999) {
+        gfc.lowpass1 = (lowpass_band - .75f) / 31.0f;
+      } else {
+        gfc.lowpass1 = (minband - .75f) / 31.0f;
+      }
+      gfc.lowpass2 = lowpass_band / 31.0f;
     }
 
-    public LameGlobalFlags getFlags() {
-        return this.gfp;
+		/*
+		 * make sure highpass filter is within 90% of what the effective
+		 * highpass frequency will be
+		 */
+    if (gfc.highpass2 > 0) {
+      if (gfc.highpass2 < .9 * (.75 / 31.0)) {
+        gfc.highpass1 = 0;
+        gfc.highpass2 = 0;
+        System.err.println("Warning: highpass filter disabled.  "
+            + "highpass frequency too small\n");
+      }
     }
 
-    public Parse getParser() {
-        return this.parse;
+    if (gfc.highpass2 > 0) {
+      int maxband = -1;
+      for (int band = 0; band <= 31; band++) {
+        float freq = band / 31.0f;
+				/* this band and below will be zereod */
+        if (freq <= gfc.highpass1) {
+          highpass_band = Math.max(highpass_band, band);
+        }
+        if (gfc.highpass1 < freq && freq < gfc.highpass2) {
+          maxband = Math.max(maxband, band);
+        }
+      }
+			/*
+			 * compute the *actual* transition band implemented by the polyphase
+			 * filter
+			 */
+      gfc.highpass1 = highpass_band / 31.0f;
+      if (maxband == -1) {
+        gfc.highpass2 = (highpass_band + .75f) / 31.0f;
+      } else {
+        gfc.highpass2 = (maxband + .75f) / 31.0f;
+      }
     }
 
-    public GetAudio getAudio() {
-        return this.gaud;
+    for (int band = 0; band < 32; band++) {
+      double fc1, fc2;
+      float freq = band / 31.0f;
+      if (gfc.highpass2 > gfc.highpass1) {
+        fc1 = filter_coef((gfc.highpass2 - freq)
+            / (gfc.highpass2 - gfc.highpass1 + 1e-20f));
+      } else {
+        fc1 = 1.0;
+      }
+      if (gfc.lowpass2 > gfc.lowpass1) {
+        fc2 = filter_coef((freq - gfc.lowpass1)
+            / (gfc.lowpass2 - gfc.lowpass1 + 1e-20f));
+      } else {
+        fc2 = 1.0;
+      }
+      gfc.amp_filter[band] = (float) (fc1 * fc2);
     }
+  }
 
-    public VBRTag getVbr() {
-        return this.vbr;
+  private void optimum_bandwidth(final LowPassHighPass lh, final int bitrate) {
+    /**
+     * <PRE>
+     *  Input:
+     *      bitrate     total bitrate in kbps
+     *
+     *   Output:
+     *      lowerlimit: best lowpass frequency limit for input filter in Hz
+     *      upperlimit: best highpass frequency limit for input filter in Hz
+     * </PRE>
+     */
+    final BandPass freq_map[] = new BandPass[]{new BandPass(8, 2000),
+        new BandPass(16, 3700), new BandPass(24, 3900),
+        new BandPass(32, 5500), new BandPass(40, 7000),
+        new BandPass(48, 7500), new BandPass(56, 10000),
+        new BandPass(64, 11000), new BandPass(80, 13500),
+        new BandPass(96, 15100), new BandPass(112, 15600),
+        new BandPass(128, 17000), new BandPass(160, 17500),
+        new BandPass(192, 18600), new BandPass(224, 19400),
+        new BandPass(256, 19700), new BandPass(320, 20500)};
+
+    int table_index = nearestBitrateFullIndex(bitrate);
+    lh.lowerlimit = freq_map[table_index].lowpass;
+  }
+
+  private int optimum_samplefreq(final int lowpassfreq,
+                                 final int input_samplefreq) {
+		/*
+		 * Rules:
+		 *
+		 * - if possible, sfb21 should NOT be used
+		 */
+    int suggested_samplefreq = 44100;
+
+    if (input_samplefreq >= 48000)
+      suggested_samplefreq = 48000;
+    else if (input_samplefreq >= 44100)
+      suggested_samplefreq = 44100;
+    else if (input_samplefreq >= 32000)
+      suggested_samplefreq = 32000;
+    else if (input_samplefreq >= 24000)
+      suggested_samplefreq = 24000;
+    else if (input_samplefreq >= 22050)
+      suggested_samplefreq = 22050;
+    else if (input_samplefreq >= 16000)
+      suggested_samplefreq = 16000;
+    else if (input_samplefreq >= 12000)
+      suggested_samplefreq = 12000;
+    else if (input_samplefreq >= 11025)
+      suggested_samplefreq = 11025;
+    else if (input_samplefreq >= 8000)
+      suggested_samplefreq = 8000;
+
+    if (lowpassfreq == -1)
+      return suggested_samplefreq;
+
+    if (lowpassfreq <= 15960)
+      suggested_samplefreq = 44100;
+    if (lowpassfreq <= 15250)
+      suggested_samplefreq = 32000;
+    if (lowpassfreq <= 11220)
+      suggested_samplefreq = 24000;
+    if (lowpassfreq <= 9970)
+      suggested_samplefreq = 22050;
+    if (lowpassfreq <= 7230)
+      suggested_samplefreq = 16000;
+    if (lowpassfreq <= 5420)
+      suggested_samplefreq = 12000;
+    if (lowpassfreq <= 4510)
+      suggested_samplefreq = 11025;
+    if (lowpassfreq <= 3970)
+      suggested_samplefreq = 8000;
+
+    if (input_samplefreq < suggested_samplefreq) {
+			/*
+			 * choose a valid MPEG sample frequency above the input sample
+			 * frequency to avoid SFB21/12 bitrate bloat rh 061115
+			 */
+      if (input_samplefreq > 44100) {
+        return 48000;
+      }
+      if (input_samplefreq > 32000) {
+        return 44100;
+      }
+      if (input_samplefreq > 24000) {
+        return 32000;
+      }
+      if (input_samplefreq > 22050) {
+        return 24000;
+      }
+      if (input_samplefreq > 16000) {
+        return 22050;
+      }
+      if (input_samplefreq > 12000) {
+        return 16000;
+      }
+      if (input_samplefreq > 11025) {
+        return 12000;
+      }
+      if (input_samplefreq > 8000) {
+        return 11025;
+      }
+      return 8000;
     }
+    return suggested_samplefreq;
+  }
 
-    public ID3Tag getId3() {
-        return this.id3;
-    }
+  /**
+   * set internal feature flags. USER should not access these since some
+   * combinations will produce strange results
+   */
+  private void lame_init_qval() {
+    final LameInternalFlags gfc = gfp.internal_flags;
 
-    public BRHist getHist() {
-        return this.hist;
-    }
+    switch (gfp.getQuality()) {
+      default:
+      case 9: /* no psymodel, no noise shaping */
+        gfc.psymodel = 0;
+        gfc.noise_shaping = 0;
+        gfc.noise_shaping_amp = 0;
+        gfc.noise_shaping_stop = 0;
+        gfc.use_best_huffman = 0;
+        gfc.full_outer_loop = 0;
+        break;
 
-    private float filter_coef(float x) {
-        if (x > 1.0d) {
-            return 0.0f;
-        }
-        if (x <= 0.0d) {
-            return 1.0f;
-        }
-        return (float) Math.cos(((double) x) * 1.5707963267948966d);
-    }
-
-    private void lame_init_params_ppflt() {
-        double fc1;
-        double fc2;
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        int lowpass_band = 32;
-        int highpass_band = -1;
-        if (gfc.lowpass1 > 0.0f) {
-            int minband = 999;
-            for (int band = 0; band <= 31; band++) {
-                float freq = (float) (((double) band) / 31.0d);
-                if (freq >= gfc.lowpass2) {
-                    lowpass_band = Math.min(lowpass_band, band);
-                }
-                if (gfc.lowpass1 < freq && freq < gfc.lowpass2) {
-                    minband = Math.min(minband, band);
-                }
-            }
-            if (minband == 999) {
-                gfc.lowpass1 = (lowpass_band - 0.75f) / 31.0f;
-            } else {
-                gfc.lowpass1 = (minband - 0.75f) / 31.0f;
-            }
-            gfc.lowpass2 = lowpass_band / 31.0f;
-        }
-        if (gfc.highpass2 > 0.0f && gfc.highpass2 < 0.021774193548387097d) {
-            gfc.highpass1 = 0.0f;
-            gfc.highpass2 = 0.0f;
-            System.err.println("Warning: highpass filter disabled.  highpass frequency too small\n");
-        }
-        if (gfc.highpass2 > 0.0f) {
-            int maxband = -1;
-            for (int band2 = 0; band2 <= 31; band2++) {
-                float freq2 = band2 / 31.0f;
-                if (freq2 <= gfc.highpass1) {
-                    highpass_band = Math.max(highpass_band, band2);
-                }
-                if (gfc.highpass1 < freq2 && freq2 < gfc.highpass2) {
-                    maxband = Math.max(maxband, band2);
-                }
-            }
-            gfc.highpass1 = highpass_band / 31.0f;
-            if (maxband == -1) {
-                gfc.highpass2 = (highpass_band + 0.75f) / 31.0f;
-            } else {
-                gfc.highpass2 = (maxband + 0.75f) / 31.0f;
-            }
-        }
-        for (int band3 = 0; band3 < 32; band3++) {
-            float freq3 = band3 / 31.0f;
-            if (gfc.highpass2 > gfc.highpass1) {
-                fc1 = filter_coef((gfc.highpass2 - freq3) / ((gfc.highpass2 - gfc.highpass1) + 1.0E-20f));
-            } else {
-                fc1 = 1.0d;
-            }
-            if (gfc.lowpass2 > gfc.lowpass1) {
-                fc2 = filter_coef((freq3 - gfc.lowpass1) / ((gfc.lowpass2 - gfc.lowpass1) + 1.0E-20f));
-            } else {
-                fc2 = 1.0d;
-            }
-            gfc.amp_filter[band3] = (float) (fc1 * fc2);
-        }
-    }
-
-    private void optimum_bandwidth(LowPassHighPass lh, int bitrate) {
-        BandPass[] freq_map = {new BandPass(8, 2000), new BandPass(16, 3700), new BandPass(24, 3900), new BandPass(32, 5500), new BandPass(40, 7000), new BandPass(48, 7500), new BandPass(56, 10000), new BandPass(64, 11000), new BandPass(80, 13500), new BandPass(96, 15100), new BandPass(112, 15600), new BandPass(Synth.WAH_PROGRAM, 17000), new BandPass(160, 17500), new BandPass(192, 18600), new BandPass(224, 19400), new BandPass(256, 19700), new BandPass(LameInternalFlags.BPC, 20500)};
-        int table_index = nearestBitrateFullIndex(bitrate);
-        lh.lowerlimit = freq_map[table_index].lowpass;
-    }
-
-    private int optimum_samplefreq(int lowpassfreq, int input_samplefreq) {
-        int suggested_samplefreq = 44100;
-        if (input_samplefreq >= 48000) {
-            suggested_samplefreq = 48000;
-        } else if (input_samplefreq >= 44100) {
-            suggested_samplefreq = 44100;
-        } else if (input_samplefreq >= 32000) {
-            suggested_samplefreq = 32000;
-        } else if (input_samplefreq >= 24000) {
-            suggested_samplefreq = 24000;
-        } else if (input_samplefreq >= 22050) {
-            suggested_samplefreq = 22050;
-        } else if (input_samplefreq >= 16000) {
-            suggested_samplefreq = 16000;
-        } else if (input_samplefreq >= 12000) {
-            suggested_samplefreq = 12000;
-        } else if (input_samplefreq >= 11025) {
-            suggested_samplefreq = 11025;
-        } else if (input_samplefreq >= 8000) {
-            suggested_samplefreq = 8000;
-        }
-        if (lowpassfreq == -1) {
-            return suggested_samplefreq;
-        }
-        if (lowpassfreq <= 15960) {
-            suggested_samplefreq = 44100;
-        }
-        if (lowpassfreq <= 15250) {
-            suggested_samplefreq = 32000;
-        }
-        if (lowpassfreq <= 11220) {
-            suggested_samplefreq = 24000;
-        }
-        if (lowpassfreq <= 9970) {
-            suggested_samplefreq = 22050;
-        }
-        if (lowpassfreq <= 7230) {
-            suggested_samplefreq = 16000;
-        }
-        if (lowpassfreq <= 5420) {
-            suggested_samplefreq = 12000;
-        }
-        if (lowpassfreq <= 4510) {
-            suggested_samplefreq = 11025;
-        }
-        if (lowpassfreq <= 3970) {
-            suggested_samplefreq = 8000;
-        }
-        if (input_samplefreq < suggested_samplefreq) {
-            if (input_samplefreq > 44100) {
-                return 48000;
-            }
-            if (input_samplefreq > 32000) {
-                return 44100;
-            }
-            if (input_samplefreq > 24000) {
-                return 32000;
-            }
-            if (input_samplefreq > 22050) {
-                return 24000;
-            }
-            if (input_samplefreq > 16000) {
-                return 22050;
-            }
-            if (input_samplefreq > 12000) {
-                return 16000;
-            }
-            if (input_samplefreq > 11025) {
-                return 12000;
-            }
-            return input_samplefreq > 8000 ? 11025 : 8000;
-        }
-        return suggested_samplefreq;
-    }
-
-    private void lame_init_qval() {
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        switch (this.gfp.getQuality()) {
-            case 0:
-                gfc.psymodel = 1;
-                if (gfc.noise_shaping == 0) {
-                    gfc.noise_shaping = 1;
-                }
-                if (gfc.substep_shaping == 0) {
-                    gfc.substep_shaping = 2;
-                }
-                gfc.noise_shaping_amp = 2;
-                gfc.noise_shaping_stop = 1;
-                if (gfc.subblock_gain == -1) {
-                    gfc.subblock_gain = 1;
-                }
-                gfc.use_best_huffman = 1;
-                gfc.full_outer_loop = 0;
-                return;
-            case 1:
-                gfc.psymodel = 1;
-                if (gfc.noise_shaping == 0) {
-                    gfc.noise_shaping = 1;
-                }
-                if (gfc.substep_shaping == 0) {
-                    gfc.substep_shaping = 2;
-                }
-                gfc.noise_shaping_amp = 2;
-                gfc.noise_shaping_stop = 1;
-                if (gfc.subblock_gain == -1) {
-                    gfc.subblock_gain = 1;
-                }
-                gfc.use_best_huffman = 1;
-                gfc.full_outer_loop = 0;
-                return;
-            case 2:
-                gfc.psymodel = 1;
-                if (gfc.noise_shaping == 0) {
-                    gfc.noise_shaping = 1;
-                }
-                if (gfc.substep_shaping == 0) {
-                    gfc.substep_shaping = 2;
-                }
-                gfc.noise_shaping_amp = 1;
-                gfc.noise_shaping_stop = 1;
-                if (gfc.subblock_gain == -1) {
-                    gfc.subblock_gain = 1;
-                }
-                gfc.use_best_huffman = 1;
-                gfc.full_outer_loop = 0;
-                return;
-            case 3:
-                gfc.psymodel = 1;
-                if (gfc.noise_shaping == 0) {
-                    gfc.noise_shaping = 1;
-                }
-                gfc.noise_shaping_amp = 1;
-                gfc.noise_shaping_stop = 1;
-                if (gfc.subblock_gain == -1) {
-                    gfc.subblock_gain = 1;
-                }
-                gfc.use_best_huffman = 1;
-                gfc.full_outer_loop = 0;
-                return;
-            case 4:
-                gfc.psymodel = 1;
-                if (gfc.noise_shaping == 0) {
-                    gfc.noise_shaping = 1;
-                }
-                gfc.noise_shaping_amp = 0;
-                gfc.noise_shaping_stop = 0;
-                if (gfc.subblock_gain == -1) {
-                    gfc.subblock_gain = 1;
-                }
-                gfc.use_best_huffman = 1;
-                gfc.full_outer_loop = 0;
-                return;
-            case 5:
-                gfc.psymodel = 1;
-                if (gfc.noise_shaping == 0) {
-                    gfc.noise_shaping = 1;
-                }
-                gfc.noise_shaping_amp = 0;
-                gfc.noise_shaping_stop = 0;
-                if (gfc.subblock_gain == -1) {
-                    gfc.subblock_gain = 1;
-                }
-                gfc.use_best_huffman = 0;
-                gfc.full_outer_loop = 0;
-                return;
-            case 6:
-                gfc.psymodel = 1;
-                if (gfc.noise_shaping == 0) {
-                    gfc.noise_shaping = 1;
-                }
-                gfc.noise_shaping_amp = 0;
-                gfc.noise_shaping_stop = 0;
-                if (gfc.subblock_gain == -1) {
-                    gfc.subblock_gain = 1;
-                }
-                gfc.use_best_huffman = 0;
-                gfc.full_outer_loop = 0;
-                return;
-            case 7:
-                break;
-            case 8:
-                this.gfp.setQuality(7);
-                break;
-            default:
-                gfc.psymodel = 0;
-                gfc.noise_shaping = 0;
-                gfc.noise_shaping_amp = 0;
-                gfc.noise_shaping_stop = 0;
-                gfc.use_best_huffman = 0;
-                gfc.full_outer_loop = 0;
-                return;
-        }
+      case 8:
+        gfp.setQuality(7);
+        //$FALL-THROUGH$
+      case 7:
+			/*
+			 * use psymodel (for short block and m/s switching), but no noise
+			 * shapping
+			 */
         gfc.psymodel = 1;
         gfc.noise_shaping = 0;
         gfc.noise_shaping_amp = 0;
         gfc.noise_shaping_stop = 0;
         gfc.use_best_huffman = 0;
         gfc.full_outer_loop = 0;
+        break;
+
+      case 6:
+        gfc.psymodel = 1;
+        if (gfc.noise_shaping == 0)
+          gfc.noise_shaping = 1;
+        gfc.noise_shaping_amp = 0;
+        gfc.noise_shaping_stop = 0;
+        if (gfc.subblock_gain == -1)
+          gfc.subblock_gain = 1;
+        gfc.use_best_huffman = 0;
+        gfc.full_outer_loop = 0;
+        break;
+
+      case 5:
+        gfc.psymodel = 1;
+        if (gfc.noise_shaping == 0)
+          gfc.noise_shaping = 1;
+        gfc.noise_shaping_amp = 0;
+        gfc.noise_shaping_stop = 0;
+        if (gfc.subblock_gain == -1)
+          gfc.subblock_gain = 1;
+        gfc.use_best_huffman = 0;
+        gfc.full_outer_loop = 0;
+        break;
+
+      case 4:
+        gfc.psymodel = 1;
+        if (gfc.noise_shaping == 0)
+          gfc.noise_shaping = 1;
+        gfc.noise_shaping_amp = 0;
+        gfc.noise_shaping_stop = 0;
+        if (gfc.subblock_gain == -1)
+          gfc.subblock_gain = 1;
+        gfc.use_best_huffman = 1;
+        gfc.full_outer_loop = 0;
+        break;
+
+      case 3:
+        gfc.psymodel = 1;
+        if (gfc.noise_shaping == 0)
+          gfc.noise_shaping = 1;
+        gfc.noise_shaping_amp = 1;
+        gfc.noise_shaping_stop = 1;
+        if (gfc.subblock_gain == -1)
+          gfc.subblock_gain = 1;
+        gfc.use_best_huffman = 1;
+        gfc.full_outer_loop = 0;
+        break;
+
+      case 2:
+        gfc.psymodel = 1;
+        if (gfc.noise_shaping == 0)
+          gfc.noise_shaping = 1;
+        if (gfc.substep_shaping == 0)
+          gfc.substep_shaping = 2;
+        gfc.noise_shaping_amp = 1;
+        gfc.noise_shaping_stop = 1;
+        if (gfc.subblock_gain == -1)
+          gfc.subblock_gain = 1;
+        gfc.use_best_huffman = 1; /* inner loop */
+        gfc.full_outer_loop = 0;
+        break;
+
+      case 1:
+        gfc.psymodel = 1;
+        if (gfc.noise_shaping == 0)
+          gfc.noise_shaping = 1;
+        if (gfc.substep_shaping == 0)
+          gfc.substep_shaping = 2;
+        gfc.noise_shaping_amp = 2;
+        gfc.noise_shaping_stop = 1;
+        if (gfc.subblock_gain == -1)
+          gfc.subblock_gain = 1;
+        gfc.use_best_huffman = 1;
+        gfc.full_outer_loop = 0;
+        break;
+
+      case 0:
+        gfc.psymodel = 1;
+        if (gfc.noise_shaping == 0)
+          gfc.noise_shaping = 1;
+        if (gfc.substep_shaping == 0)
+          gfc.substep_shaping = 2;
+        gfc.noise_shaping_amp = 2;
+        gfc.noise_shaping_stop = 1;
+        if (gfc.subblock_gain == -1)
+          gfc.subblock_gain = 1;
+        gfc.use_best_huffman = 1;
+			/*
+			 * type 2 disabled because of it slowness, in favor of full outer
+			 * loop search
+			 */
+        gfc.full_outer_loop = 0;
+			/*
+			 * full outer loop search disabled because of audible distortions it
+			 * may generate rh 060629
+			 */
+        break;
     }
 
-    private double linear_int(double a, double b, double m) {
-        return ((b - a) * m) + a;
+  }
+
+  private double linear_int(final double a, final double b, final double m) {
+    return a + m * (b - a);
+  }
+
+  /**
+   * @param bRate legal rates from 8 to 320
+   */
+  private int FindNearestBitrate(final int bRate, int version,
+                                 final int samplerate) {
+		/* MPEG-1 or MPEG-2 LSF */
+    if (samplerate < 16000)
+      version = 2;
+
+    int bitrate = Tables.bitrate_table[version][1];
+
+    for (int i = 2; i <= 14; i++) {
+      if (Tables.bitrate_table[version][i] > 0) {
+        if (Math.abs(Tables.bitrate_table[version][i] - bRate) < Math
+            .abs(bitrate - bRate))
+          bitrate = Tables.bitrate_table[version][i];
+      }
+    }
+    return bitrate;
+  }
+
+  /**
+   * Used to find table index when we need bitrate-based values determined
+   * using tables
+   * <p/>
+   * bitrate in kbps
+   * <p/>
+   * Gabriel Bouvigne 2002-11-03
+   */
+  public final int nearestBitrateFullIndex(final int bitrate) {
+		/* borrowed from DM abr presets */
+
+    final int full_bitrate_table[] = {8, 16, 24, 32, 40, 48, 56, 64, 80,
+        96, 112, 128, 160, 192, 224, 256, 320};
+
+    int lower_range = 0, lower_range_kbps = 0, upper_range = 0, upper_range_kbps = 0;
+
+		/* We assume specified bitrate will be 320kbps */
+    upper_range_kbps = full_bitrate_table[16];
+    upper_range = 16;
+    lower_range_kbps = full_bitrate_table[16];
+    lower_range = 16;
+
+		/*
+		 * Determine which significant bitrates the value specified falls
+		 * between, if loop ends without breaking then we were correct above
+		 * that the value was 320
+		 */
+    for (int b = 0; b < 16; b++) {
+      if ((Math.max(bitrate, full_bitrate_table[b + 1])) != bitrate) {
+        upper_range_kbps = full_bitrate_table[b + 1];
+        upper_range = b + 1;
+        lower_range_kbps = full_bitrate_table[b];
+        lower_range = (b);
+        break; /* We found upper range */
+      }
     }
 
-    private int FindNearestBitrate(int bRate, int version, int samplerate) {
-        if (samplerate < 16000) {
-            version = 2;
-        }
-        int bitrate = Tables.bitrate_table[version][1];
-        for (int i = 2; i <= 14; i++) {
-            if (Tables.bitrate_table[version][i] > 0 && Math.abs(Tables.bitrate_table[version][i] - bRate) < Math.abs(bitrate - bRate)) {
-                bitrate = Tables.bitrate_table[version][i];
-            }
-        }
-        return bitrate;
+		/* Determine which range the value specified is closer to */
+    if ((upper_range_kbps - bitrate) > (bitrate - lower_range_kbps)) {
+      return lower_range;
     }
+    return upper_range;
+  }
 
-    public final int nearestBitrateFullIndex(int bitrate) {
-        int[] full_bitrate_table = {8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, Synth.WAH_PROGRAM, 160, 192, 224, 256, LameInternalFlags.BPC};
-        int upper_range_kbps = full_bitrate_table[16];
-        int upper_range = 16;
-        int lower_range_kbps = full_bitrate_table[16];
-        int lower_range = 16;
-        for (int b = 0; b < 16; b++) {
-            if (Math.max(bitrate, full_bitrate_table[b + 1]) != bitrate) {
-                upper_range_kbps = full_bitrate_table[b + 1];
-                upper_range = b + 1;
-                lower_range_kbps = full_bitrate_table[b];
-                lower_range = b;
-                break;
-            }
-        }
-        if (upper_range_kbps - bitrate > bitrate - lower_range_kbps) {
-            return lower_range;
-        }
-        return upper_range;
-    }
+  /**
+   * map frequency to a valid MP3 sample frequency
+   * <p/>
+   * Robert Hegemann 2000-07-01
+   */
+  private int map2MP3Frequency(final int freq) {
+    if (freq <= 8000)
+      return 8000;
+    if (freq <= 11025)
+      return 11025;
+    if (freq <= 12000)
+      return 12000;
+    if (freq <= 16000)
+      return 16000;
+    if (freq <= 22050)
+      return 22050;
+    if (freq <= 24000)
+      return 24000;
+    if (freq <= 32000)
+      return 32000;
+    if (freq <= 44100)
+      return 44100;
 
-    private int map2MP3Frequency(int freq) {
-        if (freq <= 8000) {
-            return 8000;
-        }
-        if (freq <= 11025) {
-            return 11025;
-        }
-        if (freq <= 12000) {
-            return 12000;
-        }
-        if (freq <= 16000) {
-            return 16000;
-        }
-        if (freq <= 22050) {
-            return 22050;
-        }
-        if (freq <= 24000) {
-            return 24000;
-        }
-        if (freq <= 32000) {
-            return 32000;
-        }
-        if (freq <= 44100) {
-            return 44100;
-        }
-        return 48000;
-    }
+    return 48000;
+  }
 
-    private int SmpFrqIndex(int sample_freq) {
-        switch (sample_freq) {
-            case 8000:
-                this.gfp.setMpegVersion(0);
-                return 2;
-            case 11025:
-                this.gfp.setMpegVersion(0);
-                return 0;
-            case 12000:
-                this.gfp.setMpegVersion(0);
-                return 1;
-            case 16000:
-                this.gfp.setMpegVersion(0);
-                return 2;
-            case 22050:
-                this.gfp.setMpegVersion(0);
-                return 0;
-            case 24000:
-                this.gfp.setMpegVersion(0);
-                return 1;
-            case 32000:
-                this.gfp.setMpegVersion(1);
-                return 2;
-            case 44100:
-                this.gfp.setMpegVersion(1);
-                return 0;
-            case 48000:
-                this.gfp.setMpegVersion(1);
-                return 1;
-            default:
-                this.gfp.setMpegVersion(0);
-                return -1;
-        }
-    }
-
-    public final int BitrateIndex(int bRate, int version, int samplerate) {
-        if (samplerate < 16000) {
-            version = 2;
-        }
-        for (int i = 0; i <= 14; i++) {
-            if (Tables.bitrate_table[version][i] > 0 && Tables.bitrate_table[version][i] == bRate) {
-                return i;
-            }
-        }
+  /**
+   * convert samp freq in Hz to index
+   */
+  private int SmpFrqIndex(final int sample_freq) {
+    switch (sample_freq) {
+      case 44100:
+        gfp.setMpegVersion(1);
+        return 0;
+      case 48000:
+        gfp.setMpegVersion(1);
+        return 1;
+      case 32000:
+        gfp.setMpegVersion(1);
+        return 2;
+      case 22050:
+        gfp.setMpegVersion(0);
+        return 0;
+      case 24000:
+        gfp.setMpegVersion(0);
+        return 1;
+      case 16000:
+        gfp.setMpegVersion(0);
+        return 2;
+      case 11025:
+        gfp.setMpegVersion(0);
+        return 0;
+      case 12000:
+        gfp.setMpegVersion(0);
+        return 1;
+      case 8000:
+        gfp.setMpegVersion(0);
+        return 2;
+      default:
+        gfp.setMpegVersion(0);
         return -1;
     }
+  }
 
-    private float blackman(float x, float fcn, int l) {
-        float wcn = (float) (((double) fcn) * 3.141592653589793d);
-        float x2 = x / l;
-        if (x2 < 0.0f) {
-            x2 = 0.0f;
+  /**
+   * @param bRate   legal rates from 32 to 448 kbps
+   * @param version MPEG-1 or MPEG-2/2.5 LSF
+   */
+  public final int BitrateIndex(final int bRate, int version,
+                                final int samplerate) {
+		/* convert bitrate in kbps to index */
+    if (samplerate < 16000)
+      version = 2;
+    for (int i = 0; i <= 14; i++) {
+      if (Tables.bitrate_table[version][i] > 0) {
+        if (Tables.bitrate_table[version][i] == bRate) {
+          return i;
         }
-        if (x2 > 1.0f) {
-            x2 = 1.0f;
-        }
-        float x3 = x2 - 0.5f;
-        float bkwn = (0.42f - (((float) Math.cos(((double) (2.0f * x2)) * 3.141592653589793d)) * 0.5f)) + (((float) Math.cos(((double) (4.0f * x2)) * 3.141592653589793d)) * 0.08f);
-        if (Math.abs(x3) < 1.0E-9d) {
-            return (float) (((double) wcn) / 3.141592653589793d);
-        }
-        return (float) ((((double) bkwn) * Math.sin((l * wcn) * x3)) / ((((double) l) * 3.141592653589793d) * ((double) x3)));
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * Resampling via FIR filter, blackman window.
+   */
+  private float blackman(float x, final float fcn, final int l) {
+		/*
+		 * This algorithm from: SIGNAL PROCESSING ALGORITHMS IN FORTRAN AND C
+		 * S.D. Stearns and R.A. David, Prentice-Hall, 1992
+		 */
+    float wcn = (float) (Math.PI * fcn);
+
+    x /= l;
+    if (x < 0)
+      x = 0;
+    if (x > 1)
+      x = 1;
+    float x2 = x - .5f;
+
+    float bkwn = 0.42f - 0.5f * (float) Math.cos(2 * x * Math.PI) + 0.08f
+        * (float) Math.cos(4 * x * Math.PI);
+    if (Math.abs(x2) < 1e-9)
+      return (float) (wcn / Math.PI);
+    else
+      return (float) (bkwn * Math.sin(l * wcn * x2) / (Math.PI * l * x2));
+  }
+
+  /**
+   * Greatest common divisor.
+   * <p/>
+   * Joint work of Euclid and M. Hendry
+   */
+  private int gcd(final int i, final int j) {
+    return j != 0 ? gcd(j, i % j) : i;
+  }
+
+  private int fill_buffer_resample(
+      final float[] outbuf, final int outbufPos, final int desired_len,
+      final float[] inbuf, final int in_bufferPos, final int len,
+      final NumUsed num_used, final int ch) {
+    final LameInternalFlags gfc = gfp.internal_flags;
+    int i, j = 0, k;
+		/* number of convolution functions to pre-compute */
+    int bpc = gfp.getOutSampleRate()
+        / gcd(gfp.getOutSampleRate(), gfp.getInSampleRate());
+    if (bpc > LameInternalFlags.BPC)
+      bpc = LameInternalFlags.BPC;
+
+    float intratio = (Math.abs(gfc.resample_ratio
+        - Math.floor(.5 + gfc.resample_ratio)) < .0001) ? 1 : 0;
+    float fcn = 1.00f / (float) gfc.resample_ratio;
+    if (fcn > 1.00)
+      fcn = 1.00f;
+    int filter_l = 31;
+    if (0 == filter_l % 2)
+      --filter_l; /* must be odd */
+    filter_l += intratio; /* unless resample_ratio=int, it must be even */
+
+    int BLACKSIZE = filter_l + 1; /* size of data needed for FIR */
+
+    if (gfc.fill_buffer_resample_init == 0) {
+      gfc.inbuf_old[0] = new float[BLACKSIZE];
+      gfc.inbuf_old[1] = new float[BLACKSIZE];
+      for (i = 0; i <= 2 * bpc; ++i)
+        gfc.blackfilt[i] = new float[BLACKSIZE];
+
+      gfc.itime[0] = 0;
+      gfc.itime[1] = 0;
+
+			/* precompute blackman filter coefficients */
+      for (j = 0; j <= 2 * bpc; j++) {
+        float sum = 0.f;
+        float offset = (j - bpc) / (2.f * bpc);
+        for (i = 0; i <= filter_l; i++)
+          sum += gfc.blackfilt[j][i] = blackman(i - offset, fcn,
+              filter_l);
+        for (i = 0; i <= filter_l; i++)
+          gfc.blackfilt[j][i] /= sum;
+      }
+      gfc.fill_buffer_resample_init = 1;
     }
 
-    private int gcd(int i, int j) {
-        return j != 0 ? gcd(j, i % j) : i;
+    float[] inbuf_old = gfc.inbuf_old[ch];
+
+		/* time of j'th element in inbuf = itime + j/ifreq; */
+		/* time of k'th element in outbuf = j/ofreq */
+    for (k = 0; k < desired_len; k++) {
+      double time0;
+      int joff;
+
+      time0 = k * gfc.resample_ratio; /* time of k'th output sample */
+      j = (int) Math.floor(time0 - gfc.itime[ch]);
+
+			/* check if we need more input data */
+      if ((filter_l + j - filter_l / 2) >= len)
+        break;
+
+			/* blackman filter. by default, window centered at j+.5(filter_l%2) */
+			/* but we want a window centered at time0. */
+      float offset = (float) (time0 - gfc.itime[ch] - (j + .5 * (filter_l % 2)));
+      assert (Math.abs(offset) <= .501);
+
+			/* find the closest precomputed window for this offset: */
+      joff = (int) Math.floor((offset * 2 * bpc) + bpc + .5);
+
+      float xvalue = 0.f;
+      for (i = 0; i <= filter_l; ++i) {
+        int j2 = i + j - filter_l / 2;
+        float y;
+        assert (j2 < len);
+        assert (j2 + BLACKSIZE >= 0);
+        y = (j2 < 0) ? inbuf_old[BLACKSIZE + j2] : inbuf[in_bufferPos
+            + j2];
+        xvalue += y * gfc.blackfilt[joff][i];
+      }
+      outbuf[outbufPos + k] = xvalue;
     }
 
-    private int fill_buffer_resample(float[] outbuf, int outbufPos, int desired_len, float[] inbuf, int in_bufferPos, int len, NumUsed num_used, int ch) {
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        int j = 0;
-        int bpc = this.gfp.getOutSampleRate() / gcd(this.gfp.getOutSampleRate(), this.gfp.getInSampleRate());
-        if (bpc > 320) {
-            bpc = LameInternalFlags.BPC;
+		/* k = number of samples added to outbuf */
+		/* last k sample used data from [j-filter_l/2,j+filter_l-filter_l/2] */
+
+		/* how many samples of input data were used: */
+    num_used.num_used = Math.min(len, filter_l + j - filter_l / 2);
+
+		/*
+		 * adjust our input time counter. Incriment by the number of samples
+		 * used, then normalize so that next output sample is at time 0, next
+		 * input buffer is at time itime[ch]
+		 */
+    gfc.itime[ch] += num_used.num_used - k * gfc.resample_ratio;
+
+		/* save the last BLACKSIZE samples into the inbuf_old buffer */
+    if (num_used.num_used >= BLACKSIZE) {
+      for (i = 0; i < BLACKSIZE; i++)
+        inbuf_old[i] = inbuf[in_bufferPos + num_used.num_used + i
+            - BLACKSIZE];
+    } else {
+			/* shift in num_used.num_used samples into inbuf_old */
+      int n_shift = BLACKSIZE - num_used.num_used; /*
+														 * number of samples to
+														 * shift
+														 */
+
+			/*
+			 * shift n_shift samples by num_used.num_used, to make room for the
+			 * num_used new samples
+			 */
+      for (i = 0; i < n_shift; ++i)
+        inbuf_old[i] = inbuf_old[i + num_used.num_used];
+
+			/* shift in the num_used.num_used samples */
+      for (j = 0; i < BLACKSIZE; ++i, ++j)
+        inbuf_old[i] = inbuf[in_bufferPos + j];
+
+      assert (j == num_used.num_used);
+    }
+    return k; /* return the number samples created at the new samplerate */
+  }
+
+  private void fill_buffer(float mfbuf[][],
+                           final float in_buffer[][], final int in_bufferPos,
+                           final int nsamples, final InOut io) {
+    final LameInternalFlags gfc = gfp.internal_flags;
+
+		/* copy in new samples into mfbuf, with resampling if necessary */
+    if ((gfc.resample_ratio < .9999) || (gfc.resample_ratio > 1.0001)) {
+      for (int ch = 0; ch < gfc.channels_out; ch++) {
+        NumUsed numUsed = new NumUsed();
+        io.n_out = fill_buffer_resample(mfbuf[ch], gfc.mf_size,
+            gfp.getFrameSize(), in_buffer[ch], in_bufferPos, nsamples,
+            numUsed, ch);
+        io.n_in = numUsed.num_used;
+      }
+    } else {
+      io.n_out = Math.min(gfp.getFrameSize(), nsamples);
+      io.n_in = io.n_out;
+      for (int i = 0; i < io.n_out; ++i) {
+        mfbuf[0][gfc.mf_size + i] = in_buffer[0][in_bufferPos + i];
+        if (gfc.channels_out == 2)
+          mfbuf[1][gfc.mf_size + i] = in_buffer[1][in_bufferPos + i];
+      }
+    }
+  }
+
+  /**
+   * *****************************************************************
+   * initialize internal params based on data in gf (globalflags struct filled
+   * in by calling program)
+   * <p/>
+   * OUTLINE:
+   * <p/>
+   * We first have some complex code to determine bitrate, output samplerate
+   * and mode. It is complicated by the fact that we allow the user to set
+   * some or all of these parameters, and need to determine best possible
+   * values for the rest of them:
+   * <p/>
+   * 1. set some CPU related flags 2. check if we are mono.mono, stereo.mono
+   * or stereo.stereo 3. compute bitrate and output samplerate: user may have
+   * set compression ratio user may have set a bitrate user may have set a
+   * output samplerate 4. set some options which depend on output samplerate
+   * 5. compute the actual compression ratio 6. set mode based on compression
+   * ratio
+   * <p/>
+   * The remaining code is much simpler - it just sets options based on the
+   * mode & compression ratio:
+   * <p/>
+   * set allow_diff_short based on mode select lowpass filter based on
+   * compression ratio & mode set the bitrate index, and min/max bitrates for
+   * VBR modes disable VBR tag if it is not appropriate initialize the
+   * bitstream initialize scalefac_band data set sideinfo_len (based on
+   * channels, CRC, out_samplerate) write an id3v2 tag into the bitstream
+   * write VBR tag into the bitstream set mpeg1/2 flag estimate the number of
+   * frames (based on a lot of data)
+   * <p/>
+   * now we set more flags: nspsytune: see code VBR modes see code CBR/ABR see
+   * code
+   * <p/>
+   * Finally, we set the algorithm flags based on the gfp.quality value
+   * lame_init_qval(gfp);
+   * <p/>
+   * ******************************************************************
+   */
+  public final int initParams() {
+    LameInternalFlags gfc = gfp.internal_flags;
+
+    gfc.Class_ID = 0;
+    if (gfc.ATH == null)
+      gfc.ATH = new ATH();
+    if (gfc.PSY == null)
+      gfc.PSY = new PSY();
+    if (gfc.rgdata == null)
+      gfc.rgdata = new ReplayGain();
+
+    gfc.channels_in = gfp.getInNumChannels();
+    if (gfc.channels_in == 1)
+      gfp.setMode(MPEGMode.MONO);
+    gfc.channels_out = (gfp.getMode() == MPEGMode.MONO) ? 1 : 2;
+    gfc.mode_ext = Encoder.MPG_MD_MS_LR;
+    if (gfp.getMode() == MPEGMode.MONO)
+      gfp.force_ms = false;
+		/*
+		 * don't allow forced mid/side stereo for mono output
+		 */
+
+    if (gfp.getVBR() == VbrMode.vbr_off && gfp.VBR_mean_bitrate_kbps != 128
+        && gfp.getBitRate() == 0)
+      gfp.setBitRate(gfp.VBR_mean_bitrate_kbps);
+
+    if (gfp.getVBR() == VbrMode.vbr_off || gfp.getVBR() == VbrMode.vbr_mtrh
+        || gfp.getVBR() == VbrMode.vbr_mt) {
+			/* these modes can handle free format condition */
+    } else {
+      gfp.free_format = false; /* mode can't be mixed with free format */
+    }
+
+    if (gfp.getVBR() == VbrMode.vbr_off && gfp.getBitRate() == 0) {
+			/* no bitrate or compression ratio specified, use 11.025 */
+      if (BitStream.EQ(gfp.compression_ratio, 0))
+        gfp.compression_ratio = 11.025f;
+			/*
+			 * rate to compress a CD down to exactly 128000 bps
+			 */
+    }
+
+		/* find bitrate if user specify a compression ratio */
+    if (gfp.getVBR() == VbrMode.vbr_off && gfp.compression_ratio > 0) {
+
+      if (gfp.getOutSampleRate() == 0)
+        gfp.setOutSampleRate(map2MP3Frequency((int) (0.97 * gfp.getInSampleRate())));
+			/*
+			 * round up with a margin of 3 %
+			 */
+
+			/*
+			 * choose a bitrate for the output samplerate which achieves
+			 * specified compression ratio
+			 */
+      gfp.setBitRate((int) (gfp.getOutSampleRate() * 16 * gfc.channels_out / (1.e3f * gfp.compression_ratio)));
+
+			/* we need the version for the bitrate table look up */
+      gfc.samplerate_index = SmpFrqIndex(gfp.getOutSampleRate());
+
+      if (!gfp.free_format) /*
+								 * for non Free Format find the nearest allowed
+								 * bitrate
+								 */
+        gfp.setBitRate(FindNearestBitrate(gfp.getBitRate(), gfp.getMpegVersion(),
+            gfp.getOutSampleRate()));
+    }
+
+    if (gfp.getOutSampleRate() != 0) {
+      if (gfp.getOutSampleRate() < 16000) {
+        gfp.VBR_mean_bitrate_kbps = Math.max(gfp.VBR_mean_bitrate_kbps,
+            8);
+        gfp.VBR_mean_bitrate_kbps = Math.min(gfp.VBR_mean_bitrate_kbps,
+            64);
+      } else if (gfp.getOutSampleRate() < 32000) {
+        gfp.VBR_mean_bitrate_kbps = Math.max(gfp.VBR_mean_bitrate_kbps,
+            8);
+        gfp.VBR_mean_bitrate_kbps = Math.min(gfp.VBR_mean_bitrate_kbps,
+            160);
+      } else {
+        gfp.VBR_mean_bitrate_kbps = Math.max(gfp.VBR_mean_bitrate_kbps,
+            32);
+        gfp.VBR_mean_bitrate_kbps = Math.min(gfp.VBR_mean_bitrate_kbps,
+            320);
+      }
+    }
+
+    /****************************************************************/
+		/* if a filter has not been enabled, see if we should add one: */
+    /****************************************************************/
+    if (gfp.lowpassfreq == 0) {
+      double lowpass = 16000;
+
+      switch (gfp.getVBR()) {
+        case vbr_off: {
+          LowPassHighPass lh = new LowPassHighPass();
+          optimum_bandwidth(lh, gfp.getBitRate());
+          lowpass = lh.lowerlimit;
+          break;
         }
-        float intratio = Math.abs(gfc.resample_ratio - Math.floor(gfc.resample_ratio + 0.5d)) < 1.0E-4d ? 1.0f : 0.0f;
-        float fcn = 1.0f / ((float) gfc.resample_ratio);
-        if (fcn > 1.0d) {
-            fcn = 1.0f;
+        case vbr_abr: {
+          LowPassHighPass lh = new LowPassHighPass();
+          optimum_bandwidth(lh, gfp.VBR_mean_bitrate_kbps);
+          lowpass = lh.lowerlimit;
+          break;
         }
-        int filter_l = 31;
-        if (31 % 2 == 0) {
-            filter_l = 31 - 1;
+        case vbr_rh: {
+          final int x[] = {19500, 19000, 18600, 18000, 17500, 16000,
+              15600, 14900, 12500, 10000, 3950};
+          if (0 <= gfp.getVBRQuality() && gfp.getVBRQuality() <= 9) {
+            double a = x[gfp.getVBRQuality()], b = x[gfp.getVBRQuality() + 1], m = gfp.VBR_q_frac;
+            lowpass = linear_int(a, b, m);
+          } else {
+            lowpass = 19500;
+          }
+          break;
         }
-        int filter_l2 = (int) (filter_l + intratio);
-        int BLACKSIZE = filter_l2 + 1;
-        float f = 2.0f;
-        if (gfc.fill_buffer_resample_init == 0) {
-            gfc.inbuf_old[0] = new float[BLACKSIZE];
-            gfc.inbuf_old[1] = new float[BLACKSIZE];
-            for (int i = 0; i <= bpc * 2; i++) {
-                gfc.blackfilt[i] = new float[BLACKSIZE];
-            }
-            gfc.itime[0] = 0.0d;
-            gfc.itime[1] = 0.0d;
-            j = 0;
-            while (j <= bpc * 2) {
-                float sum = 0.0f;
-                float offset = (j - bpc) / (bpc * f);
-                for (int i2 = 0; i2 <= filter_l2; i2++) {
-                    float[] fArr = gfc.blackfilt[j];
-                    float fBlackman = blackman(i2 - offset, fcn, filter_l2);
-                    fArr[i2] = fBlackman;
-                    sum += fBlackman;
-                }
-                for (int i3 = 0; i3 <= filter_l2; i3++) {
-                    float[] fArr2 = gfc.blackfilt[j];
-                    fArr2[i3] = fArr2[i3] / sum;
-                }
-                j++;
-                f = 2.0f;
-            }
-            gfc.fill_buffer_resample_init = 1;
+        default: {
+          final int x[] = {19500, 19000, 18500, 18000, 17500, 16500,
+              15500, 14500, 12500, 9500, 3950};
+          if (0 <= gfp.getVBRQuality() && gfp.getVBRQuality() <= 9) {
+            double a = x[gfp.getVBRQuality()], b = x[gfp.getVBRQuality() + 1], m = gfp.VBR_q_frac;
+            lowpass = linear_int(a, b, m);
+          } else {
+            lowpass = 19500;
+          }
         }
-        float[] inbuf_old = gfc.inbuf_old[ch];
-        int k = 0;
-        while (k < desired_len) {
-            float intratio2 = intratio;
-            float fcn2 = fcn;
-            double time0 = ((double) k) * gfc.resample_ratio;
-            j = (int) Math.floor(time0 - gfc.itime[ch]);
-            if ((filter_l2 + j) - (filter_l2 / 2) >= len) {
-                break;
-            }
-            float offset2 = (float) ((time0 - gfc.itime[ch]) - (((double) j) + (((double) (filter_l2 % 2)) * 0.5d)));
-            if (Math.abs(offset2) > 0.501d) {
-                throw new AssertionError();
-            }
-            int joff = (int) Math.floor(((double) ((offset2 * 2.0f * bpc) + bpc)) + 0.5d);
-            float xvalue = 0.0f;
-            for (int i4 = 0; i4 <= filter_l2; i4++) {
-                int j2 = (i4 + j) - (filter_l2 / 2);
-                if (j2 >= len) {
-                    throw new AssertionError();
-                }
-                if (j2 + BLACKSIZE < 0) {
-                    throw new AssertionError();
-                }
-                float y = j2 < 0 ? inbuf_old[BLACKSIZE + j2] : inbuf[in_bufferPos + j2];
-                xvalue += gfc.blackfilt[joff][i4] * y;
-            }
-            outbuf[outbufPos + k] = xvalue;
-            k++;
-            fcn = fcn2;
-            intratio = intratio2;
+      }
+      if (gfp.getMode() == MPEGMode.MONO
+          && (gfp.getVBR() == VbrMode.vbr_off || gfp.getVBR() == VbrMode.vbr_abr))
+        lowpass *= 1.5;
+
+      gfp.lowpassfreq = (int) lowpass;
+    }
+
+    if (gfp.getOutSampleRate() == 0) {
+      if (2 * gfp.lowpassfreq > gfp.getInSampleRate()) {
+        gfp.lowpassfreq = gfp.getInSampleRate() / 2;
+      }
+      gfp.setOutSampleRate(optimum_samplefreq((int) gfp.lowpassfreq,
+          gfp.getInSampleRate()));
+    }
+
+    gfp.lowpassfreq = Math.min(20500, gfp.lowpassfreq);
+    gfp.lowpassfreq = Math.min(gfp.getOutSampleRate() / 2, gfp.lowpassfreq);
+
+    if (gfp.getVBR() == VbrMode.vbr_off) {
+      gfp.compression_ratio = gfp.getOutSampleRate() * 16 * gfc.channels_out
+          / (1.e3f * gfp.getBitRate());
+    }
+    if (gfp.getVBR() == VbrMode.vbr_abr) {
+      gfp.compression_ratio = gfp.getOutSampleRate() * 16 * gfc.channels_out
+          / (1.e3f * gfp.VBR_mean_bitrate_kbps);
+    }
+
+		/*
+		 * do not compute ReplayGain values and do not find the peak sample if
+		 * we can't store them
+		 */
+    if (!gfp.bWriteVbrTag) {
+      gfp.setFindReplayGain(false);
+      gfp.decode_on_the_fly = false;
+      gfc.findPeakSample = false;
+    }
+    gfc.findReplayGain = gfp.isFindReplayGain();
+    gfc.decode_on_the_fly = gfp.decode_on_the_fly;
+
+    if (gfc.decode_on_the_fly)
+      gfc.findPeakSample = true;
+
+    if (gfc.findReplayGain) {
+      if (ga.InitGainAnalysis(gfc.rgdata, gfp.getOutSampleRate()) == GainAnalysis.INIT_GAIN_ANALYSIS_ERROR) {
+        gfp.internal_flags = null;
+        return -6;
+      }
+    }
+
+    if (gfc.decode_on_the_fly && !gfp.decode_only) {
+      if (gfc.hip != null) {
+        mpglib.hip_decode_exit(gfc.hip);
+      }
+      gfc.hip = mpglib.hip_decode_init();
+    }
+
+    gfc.mode_gr = gfp.getOutSampleRate() <= 24000 ? 1 : 2;
+		/*
+		 * Number of granules per frame
+		 */
+    gfp.setFrameSize(576 * gfc.mode_gr);
+    gfp.setEncoderDelay(Encoder.ENCDELAY);
+
+    gfc.resample_ratio = (double) gfp.getInSampleRate() / gfp.getOutSampleRate();
+
+    /**
+     * <PRE>
+     *  sample freq       bitrate     compression ratio
+     *     [kHz]      [kbps/channel]   for 16 bit input
+     *     44.1            56               12.6
+     *     44.1            64               11.025
+     *     44.1            80                8.82
+     *     22.05           24               14.7
+     *     22.05           32               11.025
+     *     22.05           40                8.82
+     *     16              16               16.0
+     *     16              24               10.667
+     * </PRE>
+     */
+    /**
+     * <PRE>
+     *  For VBR, take a guess at the compression_ratio.
+     *  For example:
+     *
+     *    VBR_q    compression     like
+     *     -        4.4         320 kbps/44 kHz
+     *   0...1      5.5         256 kbps/44 kHz
+     *     2        7.3         192 kbps/44 kHz
+     *     4        8.8         160 kbps/44 kHz
+     *     6       11           128 kbps/44 kHz
+     *     9       14.7          96 kbps
+     *
+     *  for lower bitrates, downsample with --resample
+     * </PRE>
+     */
+    switch (gfp.getVBR()) {
+      case vbr_mt:
+      case vbr_rh:
+      case vbr_mtrh: {
+			/* numbers are a bit strange, but they determine the lowpass value */
+        final float cmp[] = {5.7f, 6.5f, 7.3f, 8.2f, 10f, 11.9f, 13f, 14f,
+            15f, 16.5f};
+        gfp.compression_ratio = cmp[gfp.getVBRQuality()];
+      }
+      break;
+      case vbr_abr:
+        gfp.compression_ratio = gfp.getOutSampleRate() * 16 * gfc.channels_out
+            / (1.e3f * gfp.VBR_mean_bitrate_kbps);
+        break;
+      default:
+        gfp.compression_ratio = gfp.getOutSampleRate() * 16 * gfc.channels_out
+            / (1.e3f * gfp.getBitRate());
+        break;
+    }
+
+		/*
+		 * mode = -1 (not set by user) or mode = MONO (because of only 1 input
+		 * channel). If mode has not been set, then select J-STEREO
+		 */
+    if (gfp.getMode() == MPEGMode.NOT_SET) {
+      gfp.setMode(MPEGMode.JOINT_STEREO);
+    }
+
+		/* apply user driven high pass filter */
+    if (gfp.highpassfreq > 0) {
+      gfc.highpass1 = 2.f * gfp.highpassfreq;
+
+      if (gfp.highpasswidth >= 0)
+        gfc.highpass2 = 2.f * (gfp.highpassfreq + gfp.highpasswidth);
+      else
+				/* 0% above on default */
+        gfc.highpass2 = (1 + 0.00f) * 2.f * gfp.highpassfreq;
+
+      gfc.highpass1 /= gfp.getOutSampleRate();
+      gfc.highpass2 /= gfp.getOutSampleRate();
+    } else {
+      gfc.highpass1 = 0;
+      gfc.highpass2 = 0;
+    }
+		/* apply user driven low pass filter */
+    if (gfp.lowpassfreq > 0) {
+      gfc.lowpass2 = 2.f * gfp.lowpassfreq;
+      if (gfp.lowpasswidth >= 0) {
+        gfc.lowpass1 = 2.f * (gfp.lowpassfreq - gfp.lowpasswidth);
+        if (gfc.lowpass1 < 0) /* has to be >= 0 */
+          gfc.lowpass1 = 0;
+      } else { /* 0% below on default */
+        gfc.lowpass1 = (1 - 0.00f) * 2.f * gfp.lowpassfreq;
+      }
+      gfc.lowpass1 /= gfp.getOutSampleRate();
+      gfc.lowpass2 /= gfp.getOutSampleRate();
+    } else {
+      gfc.lowpass1 = 0;
+      gfc.lowpass2 = 0;
+    }
+
+    /**********************************************************************/
+		/* compute info needed for polyphase filter (filter type==0, default) */
+    /**********************************************************************/
+    lame_init_params_ppflt();
+
+    /*******************************************************
+     * samplerate and bitrate index
+     *******************************************************/
+    gfc.samplerate_index = SmpFrqIndex(gfp.getOutSampleRate());
+    if (gfc.samplerate_index < 0) {
+      gfp.internal_flags = null;
+      return -1;
+    }
+
+    if (gfp.getVBR() == VbrMode.vbr_off) {
+      if (gfp.free_format) {
+        gfc.bitrate_index = 0;
+      } else {
+        gfp.setBitRate(FindNearestBitrate(gfp.getBitRate(), gfp.getMpegVersion(),
+            gfp.getOutSampleRate()));
+        gfc.bitrate_index = BitrateIndex(gfp.getBitRate(), gfp.getMpegVersion(),
+            gfp.getOutSampleRate());
+        if (gfc.bitrate_index <= 0) {
+          gfp.internal_flags = null;
+          return -1;
         }
-        num_used.num_used = Math.min(len, (filter_l2 + j) - (filter_l2 / 2));
-        double[] dArr = gfc.itime;
-        dArr[ch] = dArr[ch] + (((double) num_used.num_used) - (((double) k) * gfc.resample_ratio));
-        if (num_used.num_used >= BLACKSIZE) {
-            for (int i5 = 0; i5 < BLACKSIZE; i5++) {
-                inbuf_old[i5] = inbuf[((in_bufferPos + num_used.num_used) + i5) - BLACKSIZE];
-            }
+      }
+    } else {
+      gfc.bitrate_index = 1;
+    }
+
+		/* for CBR, we will write an "info" tag. */
+
+    if (gfp.analysis)
+      gfp.bWriteVbrTag = false;
+
+		/* some file options not allowed if output is: not specified or stdout */
+    if (gfc.pinfo != null)
+      gfp.bWriteVbrTag = false; /* disable Xing VBR tag */
+
+    bs.init_bit_stream_w(gfc);
+
+    int j = gfc.samplerate_index + (3 * gfp.getMpegVersion()) + 6
+        * (gfp.getOutSampleRate() < 16000 ? 1 : 0);
+    for (int i = 0; i < Encoder.SBMAX_l + 1; i++)
+      gfc.scalefac_band.l[i] = qupvt.sfBandIndex[j].l[i];
+
+    for (int i = 0; i < Encoder.PSFB21 + 1; i++) {
+      final int size = (gfc.scalefac_band.l[22] - gfc.scalefac_band.l[21])
+          / Encoder.PSFB21;
+      final int start = gfc.scalefac_band.l[21] + i * size;
+      gfc.scalefac_band.psfb21[i] = start;
+    }
+    gfc.scalefac_band.psfb21[Encoder.PSFB21] = 576;
+
+    for (int i = 0; i < Encoder.SBMAX_s + 1; i++)
+      gfc.scalefac_band.s[i] = qupvt.sfBandIndex[j].s[i];
+
+    for (int i = 0; i < Encoder.PSFB12 + 1; i++) {
+      final int size = (gfc.scalefac_band.s[13] - gfc.scalefac_band.s[12])
+          / Encoder.PSFB12;
+      final int start = gfc.scalefac_band.s[12] + i * size;
+      gfc.scalefac_band.psfb12[i] = start;
+    }
+    gfc.scalefac_band.psfb12[Encoder.PSFB12] = 192;
+
+		/* determine the mean bitrate for main data */
+    if (gfp.getMpegVersion() == 1) /* MPEG 1 */
+      gfc.sideinfo_len = (gfc.channels_out == 1) ? 4 + 17 : 4 + 32;
+    else
+			/* MPEG 2 */
+      gfc.sideinfo_len = (gfc.channels_out == 1) ? 4 + 9 : 4 + 17;
+
+    if (gfp.error_protection)
+      gfc.sideinfo_len += 2;
+
+    lame_init_bitstream();
+
+    gfc.Class_ID = LAME_ID;
+
+    {
+      int k;
+
+      for (k = 0; k < 19; k++)
+        gfc.nsPsy.pefirbuf[k] = 700 * gfc.mode_gr * gfc.channels_out;
+
+      if (gfp.ATHtype == -1)
+        gfp.ATHtype = 4;
+    }
+
+    assert (gfp.getVBRQuality() <= 9);
+    assert (gfp.getVBRQuality() >= 0);
+
+    switch (gfp.getVBR()) {
+
+      case vbr_mt:
+        gfp.setVBR(VbrMode.vbr_mtrh);
+        //$FALL-THROUGH$
+      case vbr_mtrh: {
+        if (gfp.useTemporal == null) {
+          gfp.useTemporal = false; /* off by default for this VBR mode */
+        }
+
+        p.apply_preset(gfp, 500 - (gfp.getVBRQuality() * 10), 0);
+        /**
+         * <PRE>
+         *   The newer VBR code supports only a limited
+         * 	 subset of quality levels:
+         * 	 9-5=5 are the same, uses x^3/4 quantization
+         *   4-0=0 are the same  5 plus best huffman divide code
+         * </PRE>
+         */
+        if (gfp.getQuality() < 0)
+          gfp.setQuality(QUALITY_DEFAULT);
+        if (gfp.getQuality() < QUALITY_MIDDLE)
+          gfp.setQuality(0);
+        if (gfp.getQuality() > QUALITY_MIDDLE)
+          gfp.setQuality(QUALITY_MIDDLE);
+
+        gfc.PSY.mask_adjust = gfp.maskingadjust;
+        gfc.PSY.mask_adjust_short = gfp.maskingadjust_short;
+
+			/*
+			 * sfb21 extra only with MPEG-1 at higher sampling rates
+			 */
+        if (gfp.experimentalY)
+          gfc.sfb21_extra = false;
+        else
+          gfc.sfb21_extra = (gfp.getOutSampleRate() > 44000);
+
+        gfc.iteration_loop = new VBRNewIterationLoop(qu);
+        break;
+
+      }
+      case vbr_rh: {
+
+        p.apply_preset(gfp, 500 - (gfp.getVBRQuality() * 10), 0);
+
+        gfc.PSY.mask_adjust = gfp.maskingadjust;
+        gfc.PSY.mask_adjust_short = gfp.maskingadjust_short;
+
+			/*
+			 * sfb21 extra only with MPEG-1 at higher sampling rates
+			 */
+        if (gfp.experimentalY)
+          gfc.sfb21_extra = false;
+        else
+          gfc.sfb21_extra = (gfp.getOutSampleRate() > 44000);
+
+			/*
+			 * VBR needs at least the output of GPSYCHO, so we have to garantee
+			 * that by setting a minimum quality level, actually level 6 does
+			 * it. down to level 6
+			 */
+        if (gfp.getQuality() > QUALITY_MIDDLE_LOW)
+          gfp.setQuality(QUALITY_MIDDLE_LOW);
+
+        if (gfp.getQuality() < 0)
+          gfp.setQuality(QUALITY_DEFAULT);
+
+        gfc.iteration_loop = new VBROldIterationLoop(qu);
+        break;
+      }
+
+      default: /* cbr/abr */ {
+        VbrMode vbrmode;
+
+			/*
+			 * no sfb21 extra with CBR code
+			 */
+        gfc.sfb21_extra = false;
+
+        if (gfp.getQuality() < 0)
+          gfp.setQuality(QUALITY_DEFAULT);
+
+        vbrmode = gfp.getVBR();
+        if (vbrmode == VbrMode.vbr_off)
+          gfp.VBR_mean_bitrate_kbps = gfp.getBitRate();
+			/* second, set parameters depending on bitrate */
+        p.apply_preset(gfp, gfp.VBR_mean_bitrate_kbps, 0);
+        gfp.setVBR(vbrmode);
+
+        gfc.PSY.mask_adjust = gfp.maskingadjust;
+        gfc.PSY.mask_adjust_short = gfp.maskingadjust_short;
+
+        if (vbrmode == VbrMode.vbr_off) {
+          gfc.iteration_loop = new CBRNewIterationLoop(qu);
         } else {
-            int i6 = num_used.num_used;
-            int n_shift = BLACKSIZE - i6;
-            int i7 = 0;
-            while (i7 < n_shift) {
-                inbuf_old[i7] = inbuf_old[num_used.num_used + i7];
-                i7++;
-            }
-            int j3 = 0;
-            while (i7 < BLACKSIZE) {
-                inbuf_old[i7] = inbuf[in_bufferPos + j3];
-                i7++;
-                j3++;
-            }
-            if (j3 != num_used.num_used) {
-                throw new AssertionError();
-            }
+          gfc.iteration_loop = new ABRIterationLoop(qu);
         }
-        return k;
+        break;
+      }
     }
 
-    private void fill_buffer(float[][] mfbuf, float[][] in_buffer, int in_bufferPos, int nsamples, InOut io) {
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        if (gfc.resample_ratio < 0.9999d || gfc.resample_ratio > 1.0001d) {
-            for (int ch = 0; ch < gfc.channels_out; ch++) {
-                NumUsed numUsed = new NumUsed();
-                io.n_out = fill_buffer_resample(mfbuf[ch], gfc.mf_size, this.gfp.getFrameSize(), in_buffer[ch], in_bufferPos, nsamples, numUsed, ch);
-                io.n_in = numUsed.num_used;
-            }
-            return;
-        }
-        io.n_out = Math.min(this.gfp.getFrameSize(), nsamples);
-        io.n_in = io.n_out;
-        for (int i = 0; i < io.n_out; i++) {
-            mfbuf[0][gfc.mf_size + i] = in_buffer[0][in_bufferPos + i];
-            if (gfc.channels_out == 2) {
-                mfbuf[1][gfc.mf_size + i] = in_buffer[1][in_bufferPos + i];
-            }
-        }
+		/* initialize default values common for all modes */
+
+    if (gfp.getVBR() != VbrMode.vbr_off) { /* choose a min/max bitrate for VBR */
+			/* if the user didn't specify VBR_max_bitrate: */
+      gfc.VBR_min_bitrate = 1;
+			/*
+			 * default: allow 8 kbps (MPEG-2) or 32 kbps (MPEG-1)
+			 */
+      gfc.VBR_max_bitrate = 14;
+			/*
+			 * default: allow 160 kbps (MPEG-2) or 320 kbps (MPEG-1)
+			 */
+      if (gfp.getOutSampleRate() < 16000)
+        gfc.VBR_max_bitrate = 8; /* default: allow 64 kbps (MPEG-2.5) */
+      if (gfp.VBR_min_bitrate_kbps != 0) {
+        gfp.VBR_min_bitrate_kbps = FindNearestBitrate(
+            gfp.VBR_min_bitrate_kbps, gfp.getMpegVersion(),
+            gfp.getOutSampleRate());
+        gfc.VBR_min_bitrate = BitrateIndex(gfp.VBR_min_bitrate_kbps,
+            gfp.getMpegVersion(), gfp.getOutSampleRate());
+        if (gfc.VBR_min_bitrate < 0)
+          return -1;
+      }
+      if (gfp.VBR_max_bitrate_kbps != 0) {
+        gfp.VBR_max_bitrate_kbps = FindNearestBitrate(
+            gfp.VBR_max_bitrate_kbps, gfp.getMpegVersion(),
+            gfp.getOutSampleRate());
+        gfc.VBR_max_bitrate = BitrateIndex(gfp.VBR_max_bitrate_kbps,
+            gfp.getMpegVersion(), gfp.getOutSampleRate());
+        if (gfc.VBR_max_bitrate < 0)
+          return -1;
+      }
+      gfp.VBR_min_bitrate_kbps = Tables.bitrate_table[gfp.getMpegVersion()][gfc.VBR_min_bitrate];
+      gfp.VBR_max_bitrate_kbps = Tables.bitrate_table[gfp.getMpegVersion()][gfc.VBR_max_bitrate];
+      gfp.VBR_mean_bitrate_kbps = Math.min(
+          Tables.bitrate_table[gfp.getMpegVersion()][gfc.VBR_max_bitrate],
+          gfp.VBR_mean_bitrate_kbps);
+      gfp.VBR_mean_bitrate_kbps = Math.max(
+          Tables.bitrate_table[gfp.getMpegVersion()][gfc.VBR_min_bitrate],
+          gfp.VBR_mean_bitrate_kbps);
     }
 
-    public final int initParams() {
-        int i;
-        double lowpass;
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        gfc.Class_ID = 0L;
-        if (gfc.ATH == null) {
-            gfc.ATH = new ATH();
-        }
-        if (gfc.PSY == null) {
-            gfc.PSY = new PSY();
-        }
-        if (gfc.rgdata == null) {
-            gfc.rgdata = new ReplayGain();
-        }
-        gfc.channels_in = this.gfp.getInNumChannels();
-        if (gfc.channels_in == 1) {
-            this.gfp.setMode(MPEGMode.MONO);
-        }
-        gfc.channels_out = this.gfp.getMode() == MPEGMode.MONO ? 1 : 2;
-        gfc.mode_ext = 2;
-        if (this.gfp.getMode() == MPEGMode.MONO) {
-            this.gfp.force_ms = $assertionsDisabled;
-        }
-        if (this.gfp.getVBR() == VbrMode.vbr_off && this.gfp.VBR_mean_bitrate_kbps != 128 && this.gfp.getBitRate() == 0) {
-            this.gfp.setBitRate(this.gfp.VBR_mean_bitrate_kbps);
-        }
-        if (this.gfp.getVBR() != VbrMode.vbr_off && this.gfp.getVBR() != VbrMode.vbr_mtrh && this.gfp.getVBR() != VbrMode.vbr_mt) {
-            this.gfp.free_format = $assertionsDisabled;
-        }
-        if (this.gfp.getVBR() == VbrMode.vbr_off && this.gfp.getBitRate() == 0 && BitStream.EQ(this.gfp.compression_ratio, 0.0f)) {
-            this.gfp.compression_ratio = 11.025f;
-        }
-        if (this.gfp.getVBR() == VbrMode.vbr_off && this.gfp.compression_ratio > 0.0f) {
-            if (this.gfp.getOutSampleRate() == 0) {
-                this.gfp.setOutSampleRate(map2MP3Frequency((int) (((double) this.gfp.getInSampleRate()) * 0.97d)));
-            }
-            this.gfp.setBitRate((int) (((this.gfp.getOutSampleRate() * 16) * gfc.channels_out) / (this.gfp.compression_ratio * 1000.0f)));
-            gfc.samplerate_index = SmpFrqIndex(this.gfp.getOutSampleRate());
-            if (!this.gfp.free_format) {
-                this.gfp.setBitRate(FindNearestBitrate(this.gfp.getBitRate(), this.gfp.getMpegVersion(), this.gfp.getOutSampleRate()));
-            }
-        }
-        if (this.gfp.getOutSampleRate() != 0) {
-            if (this.gfp.getOutSampleRate() < 16000) {
-                this.gfp.VBR_mean_bitrate_kbps = Math.max(this.gfp.VBR_mean_bitrate_kbps, 8);
-                this.gfp.VBR_mean_bitrate_kbps = Math.min(this.gfp.VBR_mean_bitrate_kbps, 64);
-            } else if (this.gfp.getOutSampleRate() < 32000) {
-                this.gfp.VBR_mean_bitrate_kbps = Math.max(this.gfp.VBR_mean_bitrate_kbps, 8);
-                this.gfp.VBR_mean_bitrate_kbps = Math.min(this.gfp.VBR_mean_bitrate_kbps, 160);
-            } else {
-                this.gfp.VBR_mean_bitrate_kbps = Math.max(this.gfp.VBR_mean_bitrate_kbps, 32);
-                this.gfp.VBR_mean_bitrate_kbps = Math.min(this.gfp.VBR_mean_bitrate_kbps, LameInternalFlags.BPC);
-            }
-        }
-        if (this.gfp.lowpassfreq != 0) {
-            i = 9;
-        } else {
-            switch (this.gfp.getVBR()) {
-                case vbr_off:
-                    i = 9;
-                    LowPassHighPass lh = new LowPassHighPass();
-                    optimum_bandwidth(lh, this.gfp.getBitRate());
-                    double lowpass2 = lh.lowerlimit;
-                    lowpass = lowpass2;
-                    break;
-                case vbr_abr:
-                    i = 9;
-                    LowPassHighPass lh2 = new LowPassHighPass();
-                    optimum_bandwidth(lh2, this.gfp.VBR_mean_bitrate_kbps);
-                    double lowpass3 = lh2.lowerlimit;
-                    lowpass = lowpass3;
-                    break;
-                case vbr_rh:
-                    int[] x = {19500, 19000, 18600, 18000, 17500, 16000, 15600, 14900, 12500, 10000, 3950};
-                    if (this.gfp.getVBRQuality() < 0 || this.gfp.getVBRQuality() > 9) {
-                        i = 9;
-                        lowpass = 19500.0d;
-                    } else {
-                        double a = x[this.gfp.getVBRQuality()];
-                        double b = x[this.gfp.getVBRQuality() + 1];
-                        double m = this.gfp.VBR_q_frac;
-                        i = 9;
-                        lowpass = linear_int(a, b, m);
-                    }
-                    break;
-                default:
-                    i = 9;
-                    int[] x2 = {19500, 19000, 18500, 18000, 17500, 16500, 15500, 14500, 12500, 9500, 3950};
-                    if (this.gfp.getVBRQuality() >= 0 && this.gfp.getVBRQuality() <= 9) {
-                        double a2 = x2[this.gfp.getVBRQuality()];
-                        double d = x2[this.gfp.getVBRQuality() + 1];
-                        double m2 = this.gfp.VBR_q_frac;
-                        lowpass = linear_int(a2, d, m2);
-                    } else {
-                        lowpass = 19500.0d;
-                    }
-                    break;
-            }
-            if (this.gfp.getMode() == MPEGMode.MONO && (this.gfp.getVBR() == VbrMode.vbr_off || this.gfp.getVBR() == VbrMode.vbr_abr)) {
-                lowpass *= 1.5d;
-            }
-            this.gfp.lowpassfreq = (int) lowpass;
-        }
-        if (this.gfp.getOutSampleRate() == 0) {
-            if (this.gfp.lowpassfreq * 2 > this.gfp.getInSampleRate()) {
-                this.gfp.lowpassfreq = this.gfp.getInSampleRate() / 2;
-            }
-            this.gfp.setOutSampleRate(optimum_samplefreq(this.gfp.lowpassfreq, this.gfp.getInSampleRate()));
-        }
-        this.gfp.lowpassfreq = Math.min(20500, this.gfp.lowpassfreq);
-        this.gfp.lowpassfreq = Math.min(this.gfp.getOutSampleRate() / 2, this.gfp.lowpassfreq);
-        if (this.gfp.getVBR() == VbrMode.vbr_off) {
-            this.gfp.compression_ratio = ((this.gfp.getOutSampleRate() * 16) * gfc.channels_out) / (this.gfp.getBitRate() * 1000.0f);
-        }
-        if (this.gfp.getVBR() == VbrMode.vbr_abr) {
-            this.gfp.compression_ratio = ((this.gfp.getOutSampleRate() * 16) * gfc.channels_out) / (this.gfp.VBR_mean_bitrate_kbps * 1000.0f);
-        }
-        if (!this.gfp.bWriteVbrTag) {
-            this.gfp.setFindReplayGain($assertionsDisabled);
-            this.gfp.decode_on_the_fly = $assertionsDisabled;
-            gfc.findPeakSample = $assertionsDisabled;
-        }
-        gfc.findReplayGain = this.gfp.isFindReplayGain();
-        gfc.decode_on_the_fly = this.gfp.decode_on_the_fly;
-        if (gfc.decode_on_the_fly) {
-            gfc.findPeakSample = true;
-        }
-        if (gfc.findReplayGain && this.ga.InitGainAnalysis(gfc.rgdata, this.gfp.getOutSampleRate()) == 0) {
-            this.gfp.internal_flags = null;
-            return -6;
-        }
-        if (gfc.decode_on_the_fly && !this.gfp.decode_only) {
-            if (gfc.hip != null) {
-                this.mpglib.hip_decode_exit(gfc.hip);
-            }
-            gfc.hip = this.mpglib.hip_decode_init();
-        }
-        gfc.mode_gr = this.gfp.getOutSampleRate() <= 24000 ? 1 : 2;
-        this.gfp.setFrameSize(gfc.mode_gr * Encoder.ENCDELAY);
-        this.gfp.setEncoderDelay(Encoder.ENCDELAY);
-        gfc.resample_ratio = ((double) this.gfp.getInSampleRate()) / ((double) this.gfp.getOutSampleRate());
-        switch (this.gfp.getVBR()) {
-            case vbr_abr:
-                this.gfp.compression_ratio = ((this.gfp.getOutSampleRate() * 16) * gfc.channels_out) / (this.gfp.VBR_mean_bitrate_kbps * 1000.0f);
-                break;
-            case vbr_rh:
-            case vbr_mt:
-            case vbr_mtrh:
-                float[] cmp = {5.7f, 6.5f, 7.3f, 8.2f, 10.0f, 11.9f, 13.0f, 14.0f, 15.0f, 16.5f};
-                this.gfp.compression_ratio = cmp[this.gfp.getVBRQuality()];
-                break;
-            default:
-                this.gfp.compression_ratio = ((this.gfp.getOutSampleRate() * 16) * gfc.channels_out) / (this.gfp.getBitRate() * 1000.0f);
-                break;
-        }
-        if (this.gfp.getMode() == MPEGMode.NOT_SET) {
-            this.gfp.setMode(MPEGMode.JOINT_STEREO);
-        }
-        if (this.gfp.highpassfreq > 0) {
-            gfc.highpass1 = this.gfp.highpassfreq * 2.0f;
-            if (this.gfp.highpasswidth >= 0) {
-                gfc.highpass2 = (this.gfp.highpassfreq + this.gfp.highpasswidth) * 2.0f;
-            } else {
-                gfc.highpass2 = this.gfp.highpassfreq * 2.0f;
-            }
-            gfc.highpass1 /= this.gfp.getOutSampleRate();
-            gfc.highpass2 /= this.gfp.getOutSampleRate();
-        } else {
-            gfc.highpass1 = 0.0f;
-            gfc.highpass2 = 0.0f;
-        }
-        if (this.gfp.lowpassfreq > 0) {
-            gfc.lowpass2 = this.gfp.lowpassfreq * 2.0f;
-            if (this.gfp.lowpasswidth >= 0) {
-                gfc.lowpass1 = (this.gfp.lowpassfreq - this.gfp.lowpasswidth) * 2.0f;
-                if (gfc.lowpass1 < 0.0f) {
-                    gfc.lowpass1 = 0.0f;
-                }
-            } else {
-                gfc.lowpass1 = this.gfp.lowpassfreq * 2.0f;
-            }
-            gfc.lowpass1 /= this.gfp.getOutSampleRate();
-            gfc.lowpass2 /= this.gfp.getOutSampleRate();
-        } else {
-            gfc.lowpass1 = 0.0f;
-            gfc.lowpass2 = 0.0f;
-        }
-        lame_init_params_ppflt();
-        gfc.samplerate_index = SmpFrqIndex(this.gfp.getOutSampleRate());
-        if (gfc.samplerate_index < 0) {
-            this.gfp.internal_flags = null;
-            return -1;
-        }
-        if (this.gfp.getVBR() == VbrMode.vbr_off) {
-            if (this.gfp.free_format) {
-                gfc.bitrate_index = 0;
-            } else {
-                this.gfp.setBitRate(FindNearestBitrate(this.gfp.getBitRate(), this.gfp.getMpegVersion(), this.gfp.getOutSampleRate()));
-                gfc.bitrate_index = BitrateIndex(this.gfp.getBitRate(), this.gfp.getMpegVersion(), this.gfp.getOutSampleRate());
-                if (gfc.bitrate_index <= 0) {
-                    this.gfp.internal_flags = null;
-                    return -1;
-                }
-            }
-        } else {
-            gfc.bitrate_index = 1;
-        }
-        if (this.gfp.analysis) {
-            this.gfp.bWriteVbrTag = $assertionsDisabled;
-        }
-        if (gfc.pinfo != null) {
-            this.gfp.bWriteVbrTag = $assertionsDisabled;
-        }
-        this.bs.init_bit_stream_w(gfc);
-        int j = gfc.samplerate_index + (this.gfp.getMpegVersion() * 3) + ((this.gfp.getOutSampleRate() < 16000 ? 1 : 0) * 6);
-        for (int i2 = 0; i2 < 23; i2++) {
-            gfc.scalefac_band.l[i2] = this.qupvt.sfBandIndex[j].l[i2];
-        }
-        int i3 = 0;
-        while (true) {
-            if (i3 < 7) {
-                int size = (gfc.scalefac_band.l[22] - gfc.scalefac_band.l[21]) / 6;
-                int start = gfc.scalefac_band.l[21] + (i3 * size);
-                gfc.scalefac_band.psfb21[i3] = start;
-                i3++;
-            } else {
-                gfc.scalefac_band.psfb21[6] = 576;
-                for (int i4 = 0; i4 < 14; i4++) {
-                    gfc.scalefac_band.s[i4] = this.qupvt.sfBandIndex[j].s[i4];
-                }
-                for (int i5 = 0; i5 < 7; i5++) {
-                    int size2 = (gfc.scalefac_band.s[13] - gfc.scalefac_band.s[12]) / 6;
-                    int start2 = gfc.scalefac_band.s[12] + (i5 * size2);
-                    gfc.scalefac_band.psfb12[i5] = start2;
-                }
-                gfc.scalefac_band.psfb12[6] = 192;
-                if (this.gfp.getMpegVersion() == 1) {
-                    gfc.sideinfo_len = gfc.channels_out != 1 ? 36 : 21;
-                } else {
-                    gfc.sideinfo_len = gfc.channels_out == 1 ? 13 : 21;
-                }
-                if (this.gfp.error_protection) {
-                    gfc.sideinfo_len += 2;
-                }
-                lame_init_bitstream();
-                gfc.Class_ID = LAME_ID;
-                for (int k = 0; k < 19; k++) {
-                    gfc.nsPsy.pefirbuf[k] = gfc.mode_gr * 700 * gfc.channels_out;
-                }
-                if (this.gfp.ATHtype == -1) {
-                    this.gfp.ATHtype = 4;
-                }
-                if (this.gfp.getVBRQuality() > i) {
-                    throw new AssertionError();
-                }
-                if (this.gfp.getVBRQuality() >= 0) {
-                    switch (this.gfp.getVBR()) {
-                        case vbr_rh:
-                            this.p.apply_preset(this.gfp, 500 - (this.gfp.getVBRQuality() * 10), 0);
-                            gfc.PSY.mask_adjust = this.gfp.maskingadjust;
-                            gfc.PSY.mask_adjust_short = this.gfp.maskingadjust_short;
-                            if (this.gfp.experimentalY) {
-                                gfc.sfb21_extra = $assertionsDisabled;
-                            } else {
-                                gfc.sfb21_extra = this.gfp.getOutSampleRate() > 44000;
-                            }
-                            if (this.gfp.getQuality() > 6) {
-                                this.gfp.setQuality(6);
-                            }
-                            if (this.gfp.getQuality() < 0) {
-                                this.gfp.setQuality(3);
-                            }
-                            gfc.iteration_loop = new VBROldIterationLoop(this.qu);
-                            break;
-                        case vbr_mt:
-                            this.gfp.setVBR(VbrMode.vbr_mtrh);
-                        case vbr_mtrh:
-                            if (this.gfp.useTemporal == null) {
-                                this.gfp.useTemporal = Boolean.valueOf($assertionsDisabled);
-                            }
-                            this.p.apply_preset(this.gfp, 500 - (this.gfp.getVBRQuality() * 10), 0);
-                            if (this.gfp.getQuality() < 0) {
-                                this.gfp.setQuality(3);
-                            }
-                            if (this.gfp.getQuality() < 5) {
-                                this.gfp.setQuality(0);
-                            }
-                            if (this.gfp.getQuality() > 5) {
-                                this.gfp.setQuality(5);
-                            }
-                            gfc.PSY.mask_adjust = this.gfp.maskingadjust;
-                            gfc.PSY.mask_adjust_short = this.gfp.maskingadjust_short;
-                            if (this.gfp.experimentalY) {
-                                gfc.sfb21_extra = $assertionsDisabled;
-                            } else {
-                                gfc.sfb21_extra = this.gfp.getOutSampleRate() > 44000;
-                            }
-                            gfc.iteration_loop = new VBRNewIterationLoop(this.qu);
-                            break;
-                        default:
-                            gfc.sfb21_extra = $assertionsDisabled;
-                            if (this.gfp.getQuality() < 0) {
-                                this.gfp.setQuality(3);
-                            }
-                            VbrMode vbrmode = this.gfp.getVBR();
-                            if (vbrmode == VbrMode.vbr_off) {
-                                this.gfp.VBR_mean_bitrate_kbps = this.gfp.getBitRate();
-                            }
-                            this.p.apply_preset(this.gfp, this.gfp.VBR_mean_bitrate_kbps, 0);
-                            this.gfp.setVBR(vbrmode);
-                            gfc.PSY.mask_adjust = this.gfp.maskingadjust;
-                            gfc.PSY.mask_adjust_short = this.gfp.maskingadjust_short;
-                            if (vbrmode == VbrMode.vbr_off) {
-                                gfc.iteration_loop = new CBRNewIterationLoop(this.qu);
-                            } else {
-                                gfc.iteration_loop = new ABRIterationLoop(this.qu);
-                            }
-                            break;
-                    }
-                    if (this.gfp.getVBR() != VbrMode.vbr_off) {
-                        gfc.VBR_min_bitrate = 1;
-                        gfc.VBR_max_bitrate = 14;
-                        if (this.gfp.getOutSampleRate() < 16000) {
-                            gfc.VBR_max_bitrate = 8;
-                        }
-                        if (this.gfp.VBR_min_bitrate_kbps != 0) {
-                            this.gfp.VBR_min_bitrate_kbps = FindNearestBitrate(this.gfp.VBR_min_bitrate_kbps, this.gfp.getMpegVersion(), this.gfp.getOutSampleRate());
-                            gfc.VBR_min_bitrate = BitrateIndex(this.gfp.VBR_min_bitrate_kbps, this.gfp.getMpegVersion(), this.gfp.getOutSampleRate());
-                            if (gfc.VBR_min_bitrate < 0) {
-                                return -1;
-                            }
-                        }
-                        if (this.gfp.VBR_max_bitrate_kbps != 0) {
-                            this.gfp.VBR_max_bitrate_kbps = FindNearestBitrate(this.gfp.VBR_max_bitrate_kbps, this.gfp.getMpegVersion(), this.gfp.getOutSampleRate());
-                            gfc.VBR_max_bitrate = BitrateIndex(this.gfp.VBR_max_bitrate_kbps, this.gfp.getMpegVersion(), this.gfp.getOutSampleRate());
-                            if (gfc.VBR_max_bitrate < 0) {
-                                return -1;
-                            }
-                        }
-                        this.gfp.VBR_min_bitrate_kbps = Tables.bitrate_table[this.gfp.getMpegVersion()][gfc.VBR_min_bitrate];
-                        this.gfp.VBR_max_bitrate_kbps = Tables.bitrate_table[this.gfp.getMpegVersion()][gfc.VBR_max_bitrate];
-                        this.gfp.VBR_mean_bitrate_kbps = Math.min(Tables.bitrate_table[this.gfp.getMpegVersion()][gfc.VBR_max_bitrate], this.gfp.VBR_mean_bitrate_kbps);
-                        this.gfp.VBR_mean_bitrate_kbps = Math.max(Tables.bitrate_table[this.gfp.getMpegVersion()][gfc.VBR_min_bitrate], this.gfp.VBR_mean_bitrate_kbps);
-                    }
-                    if (this.gfp.tune) {
-                        gfc.PSY.mask_adjust += this.gfp.tune_value_a;
-                        gfc.PSY.mask_adjust_short += this.gfp.tune_value_a;
-                    }
-                    lame_init_qval();
-                    if (this.gfp.athaa_type >= 0) {
-                        gfc.ATH.useAdjust = this.gfp.athaa_type;
-                    } else {
-                        gfc.ATH.useAdjust = 3;
-                    }
-                    gfc.ATH.aaSensitivityP = (float) Math.pow(10.0d, ((double) this.gfp.athaa_sensitivity) / (-10.0d));
-                    if (this.gfp.short_blocks == null) {
-                        this.gfp.short_blocks = ShortBlock.short_block_allowed;
-                    }
-                    if (this.gfp.short_blocks == ShortBlock.short_block_allowed && (this.gfp.getMode() == MPEGMode.JOINT_STEREO || this.gfp.getMode() == MPEGMode.STEREO)) {
-                        this.gfp.short_blocks = ShortBlock.short_block_coupled;
-                    }
-                    if (this.gfp.quant_comp < 0) {
-                        this.gfp.quant_comp = 1;
-                    }
-                    if (this.gfp.quant_comp_short < 0) {
-                        this.gfp.quant_comp_short = 0;
-                    }
-                    if (this.gfp.msfix < 0.0f) {
-                        this.gfp.msfix = 0.0f;
-                    }
-                    this.gfp.exp_nspsytune |= 1;
-                    if (this.gfp.internal_flags.nsPsy.attackthre < 0.0f) {
-                        this.gfp.internal_flags.nsPsy.attackthre = 4.4f;
-                    }
-                    if (this.gfp.internal_flags.nsPsy.attackthre_s < 0.0f) {
-                        this.gfp.internal_flags.nsPsy.attackthre_s = 25.0f;
-                    }
-                    if (this.gfp.scale < 0.0f) {
-                        this.gfp.scale = 1.0f;
-                    }
-                    if (this.gfp.ATHtype < 0) {
-                        this.gfp.ATHtype = 4;
-                    }
-                    if (this.gfp.ATHcurve < 0.0f) {
-                        this.gfp.ATHcurve = 4.0f;
-                    }
-                    if (this.gfp.athaa_loudapprox < 0) {
-                        this.gfp.athaa_loudapprox = 2;
-                    }
-                    if (this.gfp.interChRatio < 0.0f) {
-                        this.gfp.interChRatio = 0.0f;
-                    }
-                    if (this.gfp.useTemporal == null) {
-                        this.gfp.useTemporal = true;
-                    }
-                    gfc.frac_SpF = 0;
-                    gfc.slot_lag = 0;
-                    if (this.gfp.getVBR() == VbrMode.vbr_off) {
-                        int mpegVersion = (int) (((((long) (this.gfp.getMpegVersion() + 1)) * 72000) * ((long) this.gfp.getBitRate())) % ((long) this.gfp.getOutSampleRate()));
-                        gfc.frac_SpF = mpegVersion;
-                        gfc.slot_lag = mpegVersion;
-                    }
-                    this.qupvt.iteration_init(this.gfp);
-                    this.psy.psymodel_init(this.gfp);
-                    return 0;
-                }
-                throw new AssertionError();
-            }
-        }
+		/* just another daily changing developer switch */
+    if (gfp.tune) {
+      gfc.PSY.mask_adjust += gfp.tune_value_a;
+      gfc.PSY.mask_adjust_short += gfp.tune_value_a;
     }
 
-    public final void lame_print_config() {
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        double out_samplerate = this.gfp.getOutSampleRate();
-        double in_samplerate = ((double) this.gfp.getOutSampleRate()) * gfc.resample_ratio;
-        System.out.println(this.version.getVersion());
-        if (this.gfp.getInNumChannels() == 2 && gfc.channels_out == 1) {
-            System.out.printf("Autoconverting from stereo to mono. Setting encoding to mono mode.\n", new Object[0]);
-        }
-        if (BitStream.NEQ((float) gfc.resample_ratio, 1.0f)) {
-            System.out.printf("Resampling:  input %g kHz  output %g kHz\n", Double.valueOf(in_samplerate * 0.001d), Double.valueOf(0.001d * out_samplerate));
-        }
-        if (gfc.highpass2 > 0.0d) {
-            System.out.printf("Using polyphase highpass filter, transition band: %5.0f Hz - %5.0f Hz\n", Double.valueOf(((double) gfc.highpass1) * 0.5d * out_samplerate), Double.valueOf(((double) gfc.highpass2) * 0.5d * out_samplerate));
-        }
-        if (0.0d < gfc.lowpass1 || 0.0d < gfc.lowpass2) {
-            System.out.printf("Using polyphase lowpass filter, transition band: %5.0f Hz - %5.0f Hz\n", Double.valueOf(((double) gfc.lowpass1) * 0.5d * out_samplerate), Double.valueOf(((double) gfc.lowpass2) * 0.5d * out_samplerate));
-        } else {
-            System.out.printf("polyphase lowpass filter disabled\n", new Object[0]);
-        }
-        if (this.gfp.free_format) {
-            System.err.printf("Warning: many decoders cannot handle free format bitstreams\n", new Object[0]);
-            if (this.gfp.getBitRate() > 320) {
-                System.err.printf("Warning: many decoders cannot handle free format bitrates >320 kbps (see documentation)\n", new Object[0]);
-            }
-        }
+		/* initialize internal qval settings */
+    lame_init_qval();
+
+		/*
+		 * automatic ATH adjustment on
+		 */
+    if (gfp.athaa_type < 0)
+      gfc.ATH.useAdjust = 3;
+    else
+      gfc.ATH.useAdjust = gfp.athaa_type;
+
+		/* initialize internal adaptive ATH settings -jd */
+    gfc.ATH.aaSensitivityP = (float) Math.pow(10.0, gfp.athaa_sensitivity
+        / -10.0);
+
+    if (gfp.short_blocks == null) {
+      gfp.short_blocks = ShortBlock.short_block_allowed;
     }
 
-    public final void lame_print_internals() {
-        String pc;
-        String pc2;
-        String pc3;
-        String pc4;
-        String pc5;
-        String pc6;
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        System.err.printf("\nmisc:\n\n", new Object[0]);
-        System.err.printf("\tscaling: %g\n", Float.valueOf(this.gfp.scale));
-        System.err.printf("\tch0 (left) scaling: %g\n", Float.valueOf(this.gfp.scale_left));
-        System.err.printf("\tch1 (right) scaling: %g\n", Float.valueOf(this.gfp.scale_right));
-        switch (gfc.use_best_huffman) {
-            case 1:
-                pc = "best (outside loop)";
-                break;
-            case 2:
-                pc = "best (inside loop, slow)";
-                break;
-            default:
-                pc = "normal";
-                break;
-        }
-        System.err.printf("\thuffman search: %s\n", pc);
-        System.err.printf("\texperimental Y=%d\n", Boolean.valueOf(this.gfp.experimentalY));
-        System.err.printf("\t...\n", new Object[0]);
-        System.err.printf("\nstream format:\n\n", new Object[0]);
-        switch (this.gfp.getMpegVersion()) {
-            case 0:
-                pc2 = "2.5";
-                break;
-            case 1:
-                pc2 = "1";
-                break;
-            case 2:
-                pc2 = "2";
-                break;
-            default:
-                pc2 = "?";
-                break;
-        }
-        System.err.printf("\tMPEG-%s Layer 3\n", pc2);
-        switch (this.gfp.getMode()) {
-            case JOINT_STEREO:
-                pc3 = "joint stereo";
-                break;
-            case STEREO:
-                pc3 = "stereo";
-                break;
-            case DUAL_CHANNEL:
-                pc3 = "dual channel";
-                break;
-            case MONO:
-                pc3 = "mono";
-                break;
-            case NOT_SET:
-                pc3 = "not set (error)";
-                break;
-            default:
-                pc3 = "unknown (error)";
-                break;
-        }
-        System.err.printf("\t%d channel - %s\n", Integer.valueOf(gfc.channels_out), pc3);
-        switch (this.gfp.getVBR()) {
-            case vbr_off:
-                pc4 = "off";
-                break;
-            default:
-                pc4 = "all";
-                break;
-        }
-        System.err.printf("\tpadding: %s\n", pc4);
-        if (VbrMode.vbr_default == this.gfp.getVBR()) {
-            pc5 = "(default)";
-        } else if (this.gfp.free_format) {
-            pc5 = "(free format)";
-        } else {
-            pc5 = "";
-        }
-        switch (this.gfp.getVBR()) {
-            case vbr_off:
-                System.err.printf("\tconstant bitrate - CBR %s\n", pc5);
-                break;
-            case vbr_abr:
-                System.err.printf("\tvariable bitrate - ABR %s\n", pc5);
-                break;
-            case vbr_rh:
-                System.err.printf("\tvariable bitrate - VBR rh %s\n", pc5);
-                break;
-            case vbr_mt:
-                System.err.printf("\tvariable bitrate - VBR mt %s\n", pc5);
-                break;
-            case vbr_mtrh:
-                System.err.printf("\tvariable bitrate - VBR mtrh %s\n", pc5);
-                break;
-            default:
-                System.err.printf("\t ?? oops, some new one ?? \n", new Object[0]);
-                break;
-        }
-        if (this.gfp.bWriteVbrTag) {
-            System.err.printf("\tusing LAME Tag\n", new Object[0]);
-        }
-        System.err.printf("\t...\n", new Object[0]);
-        System.err.printf("\npsychoacoustic:\n\n", new Object[0]);
-        switch (this.gfp.short_blocks) {
-            case short_block_allowed:
-                pc6 = "allowed";
-                break;
-            case short_block_coupled:
-                pc6 = "channel coupled";
-                break;
-            case short_block_dispensed:
-                pc6 = "dispensed";
-                break;
-            case short_block_forced:
-                pc6 = "forced";
-                break;
-            default:
-                pc6 = "?";
-                break;
-        }
-        System.err.printf("\tusing short blocks: %s\n", pc6);
-        System.err.printf("\tsubblock gain: %d\n", Integer.valueOf(gfc.subblock_gain));
-        System.err.printf("\tadjust masking: %g dB\n", Float.valueOf(gfc.PSY.mask_adjust));
-        System.err.printf("\tadjust masking short: %g dB\n", Float.valueOf(gfc.PSY.mask_adjust_short));
-        System.err.printf("\tquantization comparison: %d\n", Integer.valueOf(this.gfp.quant_comp));
-        System.err.printf("\t ^ comparison short blocks: %d\n", Integer.valueOf(this.gfp.quant_comp_short));
-        System.err.printf("\tnoise shaping: %d\n", Integer.valueOf(gfc.noise_shaping));
-        System.err.printf("\t ^ amplification: %d\n", Integer.valueOf(gfc.noise_shaping_amp));
-        System.err.printf("\t ^ stopping: %d\n", Integer.valueOf(gfc.noise_shaping_stop));
-        String pc7 = "using";
-        if (this.gfp.ATHshort) {
-            pc7 = "the only masking for short blocks";
-        }
-        if (this.gfp.ATHonly) {
-            pc7 = "the only masking";
-        }
-        if (this.gfp.noATH) {
-            pc7 = "not used";
-        }
-        System.err.printf("\tATH: %s\n", pc7);
-        System.err.printf("\t ^ type: %d\n", Integer.valueOf(this.gfp.ATHtype));
-        System.err.printf("\t ^ shape: %g%s\n", Float.valueOf(this.gfp.ATHcurve), " (only for type 4)");
-        System.err.printf("\t ^ level adjustement: %g\n", Float.valueOf(this.gfp.ATHlower));
-        System.err.printf("\t ^ adjust type: %d\n", Integer.valueOf(gfc.ATH.useAdjust));
-        System.err.printf("\t ^ adjust sensitivity power: %f\n", Float.valueOf(gfc.ATH.aaSensitivityP));
-        System.err.printf("\t ^ adapt threshold type: %d\n", Integer.valueOf(this.gfp.athaa_loudapprox));
-        System.err.printf("\texperimental psy tunings by Naoki Shibata\n", new Object[0]);
-        System.err.printf("\t   adjust masking bass=%g dB, alto=%g dB, treble=%g dB, sfb21=%g dB\n", Double.valueOf(Math.log10(gfc.nsPsy.longfact[0]) * 10.0d), Double.valueOf(Math.log10(gfc.nsPsy.longfact[7]) * 10.0d), Double.valueOf(Math.log10(gfc.nsPsy.longfact[14]) * 10.0d), Double.valueOf(Math.log10(gfc.nsPsy.longfact[21]) * 10.0d));
-        String pc8 = this.gfp.useTemporal.booleanValue() ? "yes" : "no";
-        System.err.printf("\tusing temporal masking effect: %s\n", pc8);
-        System.err.printf("\tinterchannel masking ratio: %g\n", Float.valueOf(this.gfp.interChRatio));
-        System.err.printf("\t...\n", new Object[0]);
-        System.err.printf("\n", new Object[0]);
+		/*
+		 * Note Jan/2003: Many hardware decoders cannot handle short blocks in
+		 * regular stereo mode unless they are coupled (same type in both
+		 * channels) it is a rare event (1 frame per min. or so) that LAME would
+		 * use uncoupled short blocks, so lets turn them off until we decide how
+		 * to handle this. No other encoders allow uncoupled short blocks, even
+		 * though it is in the standard.
+		 */
+		/*
+		 * rh 20040217: coupling makes no sense for mono and dual-mono streams
+		 */
+    if (gfp.short_blocks == ShortBlock.short_block_allowed
+        && (gfp.getMode() == MPEGMode.JOINT_STEREO || gfp.getMode() == MPEGMode.STEREO)) {
+      gfp.short_blocks = ShortBlock.short_block_coupled;
     }
 
-    private int lame_encode_frame(float[] inbuf_l, float[] inbuf_r, byte[] mp3buf, int mp3bufPos, int mp3buf_size) {
-        int ret = this.enc.lame_encode_mp3_frame(this.gfp, inbuf_l, inbuf_r, mp3buf, mp3bufPos, mp3buf_size);
-        this.gfp.frameNum++;
-        return ret;
+    if (gfp.quant_comp < 0)
+      gfp.quant_comp = 1;
+    if (gfp.quant_comp_short < 0)
+      gfp.quant_comp_short = 0;
+
+    if (gfp.msfix < 0)
+      gfp.msfix = 0;
+
+		/* select psychoacoustic model */
+    gfp.exp_nspsytune = gfp.exp_nspsytune | 1;
+
+    if (gfp.internal_flags.nsPsy.attackthre < 0)
+      gfp.internal_flags.nsPsy.attackthre = PsyModel.NSATTACKTHRE;
+    if (gfp.internal_flags.nsPsy.attackthre_s < 0)
+      gfp.internal_flags.nsPsy.attackthre_s = PsyModel.NSATTACKTHRE_S;
+
+    if (gfp.scale < 0)
+      gfp.scale = 1;
+
+    if (gfp.ATHtype < 0)
+      gfp.ATHtype = 4;
+
+    if (gfp.ATHcurve < 0)
+      gfp.ATHcurve = 4;
+
+    if (gfp.athaa_loudapprox < 0)
+      gfp.athaa_loudapprox = 2;
+
+    if (gfp.interChRatio < 0)
+      gfp.interChRatio = 0;
+
+    if (gfp.useTemporal == null)
+      gfp.useTemporal = true; /* on by default */
+
+		/*
+		 * padding method as described in
+		 * "MPEG-Layer3 / Bitstream Syntax and Decoding" by Martin Sieler, Ralph
+		 * Sperschneider
+		 *
+		 * note: there is no padding for the very first frame
+		 *
+		 * Robert Hegemann 2000-06-22
+		 */
+    gfc.slot_lag = gfc.frac_SpF = 0;
+    if (gfp.getVBR() == VbrMode.vbr_off)
+      gfc.slot_lag = gfc.frac_SpF = (int) (((gfp.getMpegVersion() + 1) * 72000L * gfp.getBitRate()) % gfp.getOutSampleRate());
+
+    qupvt.iteration_init(gfp);
+    psy.psymodel_init(gfp);
+
+    return 0;
+  }
+
+  /**
+   * Prints some selected information about the coding parameters via the
+   * macro command MSGF(), which is currently mapped to lame_errorf (reports
+   * via a error function?), which is a printf-like function for <stderr>.
+   */
+  public final void lame_print_config() {
+    final LameInternalFlags gfc = gfp.internal_flags;
+    double out_samplerate = gfp.getOutSampleRate();
+    double in_samplerate = gfp.getOutSampleRate() * gfc.resample_ratio;
+
+    System.out.println(version.getVersion());
+
+    if (gfp.getInNumChannels() == 2 && gfc.channels_out == 1 /* mono */) {
+      System.out
+          .printf("Autoconverting from stereo to mono. Setting encoding to mono mode.\n");
     }
 
-    private void update_inbuffer_size(LameInternalFlags gfc, int nsamples) {
-        if (gfc.in_buffer_0 == null || gfc.in_buffer_nsamples < nsamples) {
-            gfc.in_buffer_0 = new float[nsamples];
-            gfc.in_buffer_1 = new float[nsamples];
-            gfc.in_buffer_nsamples = nsamples;
-        }
+    if (BitStream.NEQ((float) gfc.resample_ratio, 1.f)) {
+      System.out.printf("Resampling:  input %g kHz  output %g kHz\n",
+          1.e-3 * in_samplerate, 1.e-3 * out_samplerate);
     }
 
-    private int calcNeeded() {
-        int mf_needed = Math.max((this.gfp.getFrameSize() + Encoder.BLKSIZE) - 272, (this.gfp.getFrameSize() + 512) - 32);
-        if (3984 < mf_needed) {
-            throw new AssertionError();
-        }
-        return mf_needed;
+    if (gfc.highpass2 > 0.) {
+      System.out
+          .printf("Using polyphase highpass filter, transition band: %5.0f Hz - %5.0f Hz\n",
+              0.5 * gfc.highpass1 * out_samplerate, 0.5
+                  * gfc.highpass2 * out_samplerate);
+    }
+    if (0. < gfc.lowpass1 || 0. < gfc.lowpass2) {
+      System.out
+          .printf("Using polyphase lowpass filter, transition band: %5.0f Hz - %5.0f Hz\n",
+              0.5 * gfc.lowpass1 * out_samplerate, 0.5
+                  * gfc.lowpass2 * out_samplerate);
+    } else {
+      System.out.printf("polyphase lowpass filter disabled\n");
     }
 
-    private int lame_encode_buffer_sample(float[] buffer_l, float[] buffer_r, int nsamples, byte[] mp3buf, int mp3bufPos, int mp3buf_size) {
-        char c;
-        int buf_size;
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        int i = 2;
-        float[][] mfbuf = new float[2][];
-        float[][] in_buffer = new float[2][];
-        if (gfc.Class_ID != LAME_ID) {
-            return -3;
-        }
-        if (nsamples == 0) {
-            return 0;
-        }
-        int mp3out = this.bs.copy_buffer(gfc, mp3buf, mp3bufPos, mp3buf_size, 0);
-        if (mp3out < 0) {
-            return mp3out;
-        }
-        int mp3bufPos2 = mp3bufPos + mp3out;
-        int mp3size = 0 + mp3out;
-        in_buffer[0] = buffer_l;
-        char c2 = 1;
-        in_buffer[1] = buffer_r;
-        if (BitStream.NEQ(this.gfp.scale, 0.0f) && BitStream.NEQ(this.gfp.scale, 1.0f)) {
-            for (int i2 = 0; i2 < nsamples; i2++) {
-                float[] fArr = in_buffer[0];
-                fArr[i2] = fArr[i2] * this.gfp.scale;
-                if (gfc.channels_out == 2) {
-                    float[] fArr2 = in_buffer[1];
-                    fArr2[i2] = fArr2[i2] * this.gfp.scale;
-                }
-            }
-        }
-        if (BitStream.NEQ(this.gfp.scale_left, 0.0f) && BitStream.NEQ(this.gfp.scale_left, 1.0f)) {
-            for (int i3 = 0; i3 < nsamples; i3++) {
-                float[] fArr3 = in_buffer[0];
-                fArr3[i3] = fArr3[i3] * this.gfp.scale_left;
-            }
-        }
-        if (BitStream.NEQ(this.gfp.scale_right, 0.0f) && BitStream.NEQ(this.gfp.scale_right, 1.0f)) {
-            for (int i4 = 0; i4 < nsamples; i4++) {
-                float[] fArr4 = in_buffer[1];
-                fArr4[i4] = fArr4[i4] * this.gfp.scale_right;
-            }
-        }
-        if (this.gfp.getInNumChannels() == 2 && gfc.channels_out == 1) {
-            for (int i5 = 0; i5 < nsamples; i5++) {
-                in_buffer[0][i5] = (in_buffer[0][i5] + in_buffer[1][i5]) * 0.5f;
-                in_buffer[1][i5] = 0.0f;
-            }
-        }
-        int mf_needed = calcNeeded();
-        mfbuf[0] = gfc.mfbuf[0];
-        mfbuf[1] = gfc.mfbuf[1];
-        int nsamples2 = nsamples;
-        int mp3size2 = mp3size;
-        int mp3bufPos3 = mp3bufPos2;
-        int in_bufferPos = 0;
-        while (nsamples2 > 0) {
-            float[][] in_buffer_ptr = new float[i][];
-            in_buffer_ptr[0] = in_buffer[0];
-            in_buffer_ptr[c2] = in_buffer[c2];
-            InOut inOut = new InOut();
-            float[][] in_buffer2 = in_buffer;
-            fill_buffer(mfbuf, in_buffer_ptr, in_bufferPos, nsamples2, inOut);
-            int n_in = inOut.n_in;
-            int n_out = inOut.n_out;
-            if (gfc.findReplayGain && !gfc.decode_on_the_fly && this.ga.AnalyzeSamples(gfc.rgdata, mfbuf[0], gfc.mf_size, mfbuf[c2], gfc.mf_size, n_out, gfc.channels_out) == 0) {
-                return -6;
-            }
-            nsamples2 -= n_in;
-            in_bufferPos += n_in;
-            int i6 = gfc.channels_out;
-            gfc.mf_size += n_out;
-            if (gfc.mf_size > 3984) {
-                throw new AssertionError();
-            }
-            if (gfc.mf_samples_to_encode < 1) {
-                gfc.mf_samples_to_encode = 1728;
-            }
-            gfc.mf_samples_to_encode += n_out;
-            if (gfc.mf_size >= mf_needed) {
-                int buf_size2 = mp3buf_size - mp3size2;
-                if (mp3buf_size != 0) {
-                    buf_size = buf_size2;
-                } else {
-                    buf_size = 0;
-                }
-                c = 1;
-                int ret = lame_encode_frame(mfbuf[0], mfbuf[1], mp3buf, mp3bufPos3, buf_size);
-                if (ret < 0) {
-                    return ret;
-                }
-                mp3bufPos3 += ret;
-                mp3size2 += ret;
-                gfc.mf_size -= this.gfp.getFrameSize();
-                gfc.mf_samples_to_encode -= this.gfp.getFrameSize();
-                for (int ch = 0; ch < gfc.channels_out; ch++) {
-                    for (int i7 = 0; i7 < gfc.mf_size; i7++) {
-                        mfbuf[ch][i7] = mfbuf[ch][this.gfp.getFrameSize() + i7];
-                    }
-                }
-            } else {
-                c = 1;
-            }
-            c2 = c;
-            in_buffer = in_buffer2;
-            i = 2;
-        }
-        if (nsamples2 != 0) {
-            throw new AssertionError();
-        }
-        return mp3size2;
+    if (gfp.free_format) {
+      System.err
+          .printf("Warning: many decoders cannot handle free format bitstreams\n");
+      if (gfp.getBitRate() > 320) {
+        System.err
+            .printf("Warning: many decoders cannot handle free format bitrates >320 kbps (see documentation)\n");
+      }
+    }
+  }
+
+	/*
+	 * copy in new samples from in_buffer into mfbuf, with resampling if
+	 * necessary. n_in = number of samples from the input buffer that were used.
+	 * n_out = number of samples copied into mfbuf
+	 */
+
+  /**
+   * rh: some pretty printing is very welcome at this point! so, if someone is
+   * willing to do so, please do it! add more, if you see more...
+   */
+  public final void lame_print_internals() {
+    final LameInternalFlags gfc = gfp.internal_flags;
+
+		/*
+		 * compiler/processor optimizations, operational, etc.
+		 */
+    System.err.printf("\nmisc:\n\n");
+
+    System.err.printf("\tscaling: %g\n", gfp.scale);
+    System.err.printf("\tch0 (left) scaling: %g\n", gfp.scale_left);
+    System.err.printf("\tch1 (right) scaling: %g\n", gfp.scale_right);
+    String pc;
+    switch (gfc.use_best_huffman) {
+      default:
+        pc = "normal";
+        break;
+      case 1:
+        pc = "best (outside loop)";
+        break;
+      case 2:
+        pc = "best (inside loop, slow)";
+        break;
+    }
+    System.err.printf("\thuffman search: %s\n", pc);
+    System.err.printf("\texperimental Y=%d\n", gfp.experimentalY);
+    System.err.printf("\t...\n");
+
+		/*
+		 * everything controlling the stream format
+		 */
+    System.err.printf("\nstream format:\n\n");
+    switch (gfp.getMpegVersion()) {
+      case 0:
+        pc = "2.5";
+        break;
+      case 1:
+        pc = "1";
+        break;
+      case 2:
+        pc = "2";
+        break;
+      default:
+        pc = "?";
+        break;
+    }
+    System.err.printf("\tMPEG-%s Layer 3\n", pc);
+    switch (gfp.getMode()) {
+      case JOINT_STEREO:
+        pc = "joint stereo";
+        break;
+      case STEREO:
+        pc = "stereo";
+        break;
+      case DUAL_CHANNEL:
+        pc = "dual channel";
+        break;
+      case MONO:
+        pc = "mono";
+        break;
+      case NOT_SET:
+        pc = "not set (error)";
+        break;
+      default:
+        pc = "unknown (error)";
+        break;
+    }
+    System.err.printf("\t%d channel - %s\n", gfc.channels_out, pc);
+
+    switch (gfp.getVBR()) {
+      case vbr_off:
+        pc = "off";
+        break;
+      default:
+        pc = "all";
+        break;
+    }
+    System.err.printf("\tpadding: %s\n", pc);
+
+    if (VbrMode.vbr_default == gfp.getVBR())
+      pc = "(default)";
+    else if (gfp.free_format)
+      pc = "(free format)";
+    else
+      pc = "";
+    switch (gfp.getVBR()) {
+      case vbr_off:
+        System.err.printf("\tconstant bitrate - CBR %s\n", pc);
+        break;
+      case vbr_abr:
+        System.err.printf("\tvariable bitrate - ABR %s\n", pc);
+        break;
+      case vbr_rh:
+        System.err.printf("\tvariable bitrate - VBR rh %s\n", pc);
+        break;
+      case vbr_mt:
+        System.err.printf("\tvariable bitrate - VBR mt %s\n", pc);
+        break;
+      case vbr_mtrh:
+        System.err.printf("\tvariable bitrate - VBR mtrh %s\n", pc);
+        break;
+      default:
+        System.err.printf("\t ?? oops, some new one ?? \n");
+        break;
+    }
+    if (gfp.bWriteVbrTag) {
+      System.err.printf("\tusing LAME Tag\n");
+    }
+    System.err.printf("\t...\n");
+
+		/*
+		 * everything controlling psychoacoustic settings, like ATH, etc.
+		 */
+    System.err.printf("\npsychoacoustic:\n\n");
+
+    switch (gfp.short_blocks) {
+      default:
+        pc = "?";
+        break;
+      case short_block_allowed:
+        pc = "allowed";
+        break;
+      case short_block_coupled:
+        pc = "channel coupled";
+        break;
+      case short_block_dispensed:
+        pc = "dispensed";
+        break;
+      case short_block_forced:
+        pc = "forced";
+        break;
+    }
+    System.err.printf("\tusing short blocks: %s\n", pc);
+    System.err.printf("\tsubblock gain: %d\n", gfc.subblock_gain);
+    System.err.printf("\tadjust masking: %g dB\n", gfc.PSY.mask_adjust);
+    System.err.printf("\tadjust masking short: %g dB\n",
+        gfc.PSY.mask_adjust_short);
+    System.err.printf("\tquantization comparison: %d\n", gfp.quant_comp);
+    System.err.printf("\t ^ comparison short blocks: %d\n",
+        gfp.quant_comp_short);
+    System.err.printf("\tnoise shaping: %d\n", gfc.noise_shaping);
+    System.err.printf("\t ^ amplification: %d\n", gfc.noise_shaping_amp);
+    System.err.printf("\t ^ stopping: %d\n", gfc.noise_shaping_stop);
+
+    pc = "using";
+    if (gfp.ATHshort)
+      pc = "the only masking for short blocks";
+    if (gfp.ATHonly)
+      pc = "the only masking";
+    if (gfp.noATH)
+      pc = "not used";
+    System.err.printf("\tATH: %s\n", pc);
+    System.err.printf("\t ^ type: %d\n", gfp.ATHtype);
+    System.err.printf("\t ^ shape: %g%s\n", gfp.ATHcurve,
+        " (only for type 4)");
+    System.err.printf("\t ^ level adjustement: %g\n", gfp.ATHlower);
+    System.err.printf("\t ^ adjust type: %d\n", gfc.ATH.useAdjust);
+    System.err.printf("\t ^ adjust sensitivity power: %f\n",
+        gfc.ATH.aaSensitivityP);
+    System.err.printf("\t ^ adapt threshold type: %d\n",
+        gfp.athaa_loudapprox);
+
+    System.err.printf("\texperimental psy tunings by Naoki Shibata\n");
+    System.err
+        .printf("\t   adjust masking bass=%g dB, alto=%g dB, treble=%g dB, sfb21=%g dB\n",
+            10 * Math.log10(gfc.nsPsy.longfact[0]),
+            10 * Math.log10(gfc.nsPsy.longfact[7]),
+            10 * Math.log10(gfc.nsPsy.longfact[14]),
+            10 * Math.log10(gfc.nsPsy.longfact[21]));
+
+    pc = gfp.useTemporal ? "yes" : "no";
+    System.err.printf("\tusing temporal masking effect: %s\n", pc);
+    System.err.printf("\tinterchannel masking ratio: %g\n",
+        gfp.interChRatio);
+    System.err.printf("\t...\n");
+
+		/*
+		 * that's all ?
+		 */
+    System.err.printf("\n");
+  }
+
+  /**
+   * routine to feed exactly one frame (gfp.framesize) worth of data to the
+   * encoding engine. All buffering, resampling, etc, handled by calling
+   * program.
+   */
+  private int lame_encode_frame(
+      final float inbuf_l[], final float inbuf_r[], final byte[] mp3buf,
+      final int mp3bufPos, final int mp3buf_size) {
+    int ret = enc.lame_encode_mp3_frame(gfp, inbuf_l, inbuf_r, mp3buf,
+        mp3bufPos, mp3buf_size);
+    gfp.frameNum++;
+    return ret;
+  }
+
+  private void update_inbuffer_size(final LameInternalFlags gfc,
+                                    final int nsamples) {
+    if (gfc.in_buffer_0 == null || gfc.in_buffer_nsamples < nsamples) {
+      gfc.in_buffer_0 = new float[nsamples];
+      gfc.in_buffer_1 = new float[nsamples];
+      gfc.in_buffer_nsamples = nsamples;
+    }
+  }
+
+  private int calcNeeded() {
+    int mf_needed = Encoder.BLKSIZE + gfp.getFrameSize() - Encoder.FFTOFFSET;
+		/*
+		 * amount needed for FFT
+		 */
+    mf_needed = Math.max(mf_needed, 512 + gfp.getFrameSize() - 32);
+    assert (LameInternalFlags.MFSIZE >= mf_needed);
+
+    return mf_needed;
+  }
+
+  /**
+   * <PRE>
+   * THE MAIN LAME ENCODING INTERFACE
+   * mt 3/00
+   * <p/>
+   * input pcm data, output (maybe) mp3 frames.
+   * This routine handles all buffering, resampling and filtering for you.
+   * The required mp3buffer_size can be computed from num_samples,
+   * samplerate and encoding rate, but here is a worst case estimate:
+   * <p/>
+   * mp3buffer_size in bytes = 1.25*num_samples + 7200
+   * <p/>
+   * return code = number of bytes output in mp3buffer.  can be 0
+   * <p/>
+   * NOTE: this routine uses LAME's internal PCM data representation,
+   * 'sample_t'.  It should not be used by any application.
+   * applications should use lame_encode_buffer(),
+   * lame_encode_buffer_float()
+   * lame_encode_buffer_int()
+   * etc... depending on what type of data they are working with.
+   * </PRE>
+   */
+  private int lame_encode_buffer_sample(
+      final float buffer_l[], final float buffer_r[], int nsamples,
+      final byte[] mp3buf, int mp3bufPos, final int mp3buf_size) {
+    final LameInternalFlags gfc = gfp.internal_flags;
+    int mp3size = 0, ret, i, ch, mf_needed;
+    int mp3out;
+    float mfbuf[][] = new float[2][];
+    float in_buffer[][] = new float[2][];
+
+    if (gfc.Class_ID != LAME_ID)
+      return -3;
+
+    if (nsamples == 0)
+      return 0;
+
+		/* copy out any tags that may have been written into bitstream */
+    mp3out = bs.copy_buffer(gfc, mp3buf, mp3bufPos, mp3buf_size, 0);
+    if (mp3out < 0)
+      return mp3out; /* not enough buffer space */
+    mp3bufPos += mp3out;
+    mp3size += mp3out;
+
+    in_buffer[0] = buffer_l;
+    in_buffer[1] = buffer_r;
+
+		/* Apply user defined re-scaling */
+
+		/* user selected scaling of the samples */
+    if (BitStream.NEQ(gfp.scale, 0) && BitStream.NEQ(gfp.scale, 1.0f)) {
+      for (i = 0; i < nsamples; ++i) {
+        in_buffer[0][i] *= gfp.scale;
+        if (gfc.channels_out == 2)
+          in_buffer[1][i] *= gfp.scale;
+      }
     }
 
-    private int lame_encode_buffer(short[] buffer_l, short[] buffer_r, int nsamples, byte[] mp3buf, int mp3bufPos, int mp3buf_size) {
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        float[][] in_buffer = new float[2][];
-        if (gfc.Class_ID != LAME_ID) {
-            return -3;
-        }
-        if (nsamples == 0) {
-            return 0;
-        }
-        update_inbuffer_size(gfc, nsamples);
-        in_buffer[0] = gfc.in_buffer_0;
-        in_buffer[1] = gfc.in_buffer_1;
-        for (int i = 0; i < nsamples; i++) {
-            in_buffer[0][i] = buffer_l[i];
-            if (gfc.channels_in > 1) {
-                in_buffer[1][i] = buffer_r[i];
-            }
-        }
-        return lame_encode_buffer_sample(in_buffer[0], in_buffer[1], nsamples, mp3buf, mp3bufPos, mp3buf_size);
+		/* user selected scaling of the channel 0 (left) samples */
+    if (BitStream.NEQ(gfp.scale_left, 0)
+        && BitStream.NEQ(gfp.scale_left, 1.0f)) {
+      for (i = 0; i < nsamples; ++i) {
+        in_buffer[0][i] *= gfp.scale_left;
+      }
     }
 
-    public int encodeBuffer(float[] buffer_l, float[] buffer_r, int nsamples, byte[] mp3buf) {
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        float[][] in_buffer = new float[2][];
-        if (gfc.Class_ID != LAME_ID) {
-            return -3;
-        }
-        if (nsamples == 0) {
-            return 0;
-        }
-        update_inbuffer_size(gfc, nsamples);
-        in_buffer[0] = gfc.in_buffer_0;
-        in_buffer[1] = gfc.in_buffer_1;
-        for (int i = 0; i < nsamples; i++) {
-            in_buffer[0][i] = buffer_l[i] * 1.5258789E-5f;
-            if (gfc.channels_in > 1) {
-                in_buffer[1][i] = buffer_r[i] * 1.5258789E-5f;
-            }
-        }
-        return lame_encode_buffer_sample(in_buffer[0], in_buffer[1], nsamples, mp3buf, 0, mp3buf.length);
+		/* user selected scaling of the channel 1 (right) samples */
+    if (BitStream.NEQ(gfp.scale_right, 0)
+        && BitStream.NEQ(gfp.scale_right, 1.0f)) {
+      for (i = 0; i < nsamples; ++i) {
+        in_buffer[1][i] *= gfp.scale_right;
+      }
     }
 
-    public final int lame_encode_flush_nogap(byte[] mp3buffer, int mp3buffer_size) {
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        this.bs.flush_bitstream(this.gfp);
-        return this.bs.copy_buffer(gfc, mp3buffer, 0, mp3buffer_size, 1);
+		/* Downsample to Mono if 2 channels in and 1 channel out */
+    if (gfp.getInNumChannels() == 2 && gfc.channels_out == 1) {
+      for (i = 0; i < nsamples; ++i) {
+        in_buffer[0][i] = 0.5f * ((float) in_buffer[0][i] + in_buffer[1][i]);
+        in_buffer[1][i] = 0.0f;
+      }
     }
 
-    public final void lame_init_bitstream() {
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        this.gfp.frameNum = 0;
-        if (this.gfp.isWriteId3tagAutomatic()) {
-            this.id3.id3tag_write_v2(this.gfp);
-        }
-        gfc.bitrate_stereoMode_Hist = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 16, 5);
-        gfc.bitrate_blockType_Hist = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 16, 6);
-        gfc.PeakSample = 0.0f;
-        if (this.gfp.bWriteVbrTag) {
-            this.vbr.InitVbrTag(this.gfp);
-        }
+    mf_needed = calcNeeded();
+
+    mfbuf[0] = gfc.mfbuf[0];
+    mfbuf[1] = gfc.mfbuf[1];
+
+    int in_bufferPos = 0;
+    while (nsamples > 0) {
+      final float in_buffer_ptr[][] = new float[2][];
+      int n_in = 0; /* number of input samples processed with fill_buffer */
+      int n_out = 0; /* number of samples output with fill_buffer */
+			/* n_in <> n_out if we are resampling */
+
+      in_buffer_ptr[0] = in_buffer[0];
+      in_buffer_ptr[1] = in_buffer[1];
+			/* copy in new samples into mfbuf, with resampling */
+      InOut inOut = new InOut();
+      fill_buffer(mfbuf, in_buffer_ptr, in_bufferPos, nsamples,
+          inOut);
+      n_in = inOut.n_in;
+      n_out = inOut.n_out;
+
+			/* compute ReplayGain of resampled input if requested */
+      if (gfc.findReplayGain && !gfc.decode_on_the_fly)
+        if (ga.AnalyzeSamples(gfc.rgdata, mfbuf[0], gfc.mf_size,
+            mfbuf[1], gfc.mf_size, n_out, gfc.channels_out) == GainAnalysis.GAIN_ANALYSIS_ERROR)
+          return -6;
+
+			/* update in_buffer counters */
+      nsamples -= n_in;
+      in_bufferPos += n_in;
+      if (gfc.channels_out == 2)
+        ;// in_bufferPos += n_in;
+
+			/* update mfbuf[] counters */
+      gfc.mf_size += n_out;
+      assert (gfc.mf_size <= LameInternalFlags.MFSIZE);
+
+			/*
+			 * lame_encode_flush may have set gfc.mf_sample_to_encode to 0 so we
+			 * have to reinitialize it here when that happened.
+			 */
+      if (gfc.mf_samples_to_encode < 1) {
+        gfc.mf_samples_to_encode = Encoder.ENCDELAY + Encoder.POSTDELAY;
+      }
+      gfc.mf_samples_to_encode += n_out;
+
+      if (gfc.mf_size >= mf_needed) {
+				/* encode the frame. */
+				/* mp3buf = pointer to current location in buffer */
+				/* mp3buf_size = size of original mp3 output buffer */
+				/* = 0 if we should not worry about the */
+				/* buffer size because calling program is */
+				/* to lazy to compute it */
+				/* mp3size = size of data written to buffer so far */
+				/* mp3buf_size-mp3size = amount of space avalable */
+
+        int buf_size = mp3buf_size - mp3size;
+        if (mp3buf_size == 0)
+          buf_size = 0;
+
+        ret = lame_encode_frame(mfbuf[0], mfbuf[1], mp3buf,
+            mp3bufPos, buf_size);
+
+        if (ret < 0)
+          return ret;
+        mp3bufPos += ret;
+        mp3size += ret;
+
+				/* shift out old samples */
+        gfc.mf_size -= gfp.getFrameSize();
+        gfc.mf_samples_to_encode -= gfp.getFrameSize();
+        for (ch = 0; ch < gfc.channels_out; ch++)
+          for (i = 0; i < gfc.mf_size; i++)
+            mfbuf[ch][i] = mfbuf[ch][i + gfp.getFrameSize()];
+      }
+    }
+    assert (nsamples == 0);
+
+    return mp3size;
+  }
+
+  private int lame_encode_buffer(
+      final short buffer_l[], final short buffer_r[], final int nsamples,
+      final byte[] mp3buf, final int mp3bufPos, final int mp3buf_size) {
+    final LameInternalFlags gfc = gfp.internal_flags;
+    float in_buffer[][] = new float[2][];
+
+    if (gfc.Class_ID != LAME_ID)
+      return -3;
+
+    if (nsamples == 0)
+      return 0;
+
+    update_inbuffer_size(gfc, nsamples);
+
+    in_buffer[0] = gfc.in_buffer_0;
+    in_buffer[1] = gfc.in_buffer_1;
+
+		/* make a copy of input buffer, changing type to sample_t */
+    for (int i = 0; i < nsamples; i++) {
+      in_buffer[0][i] = buffer_l[i];
+      if (gfc.channels_in > 1)
+        in_buffer[1][i] = buffer_r[i];
     }
 
-    public final int encodeFlush(byte[] mp3buffer) {
-        int end_padding;
-        int mp3buffer_size_remaining;
-        int mp3buffer_size_remaining2;
-        int bunch;
-        int mp3buffer_size_remaining3;
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        int frame_num = 1;
-        short[][] sArr = (short[][]) Array.newInstance((Class<?>) Short.TYPE, 2, Encoder.POSTDELAY);
-        int samples_to_encode = gfc.mf_samples_to_encode - Encoder.POSTDELAY;
-        int mf_needed = calcNeeded();
-        if (gfc.mf_samples_to_encode < 1) {
-            return 0;
-        }
-        int samples_to_encode2 = this.gfp.getInSampleRate() != this.gfp.getOutSampleRate() ? (int) (((double) samples_to_encode) + ((((double) this.gfp.getOutSampleRate()) * 16.0d) / ((double) this.gfp.getInSampleRate()))) : samples_to_encode;
-        int end_padding2 = this.gfp.getFrameSize() - (samples_to_encode2 % this.gfp.getFrameSize());
-        if (end_padding2 >= 576) {
-            end_padding = end_padding2;
-        } else {
-            end_padding = end_padding2 + this.gfp.getFrameSize();
-        }
-        this.gfp.encoder_padding = end_padding;
-        int frames_left = (samples_to_encode2 + end_padding) / this.gfp.getFrameSize();
-        int imp3 = 0;
-        int frames_left2 = frames_left;
-        int mp3count = 0;
-        int mp3bufferPos = 0;
-        while (frames_left2 > 0 && imp3 >= 0) {
-            int bunch2 = mf_needed - gfc.mf_size;
-            int frame_num2 = this.gfp.frameNum;
-            int bunch3 = (bunch2 * this.gfp.getInSampleRate()) / this.gfp.getOutSampleRate();
-            if (bunch3 > 1152) {
-                bunch3 = Encoder.POSTDELAY;
-            }
-            if (bunch3 >= frame_num) {
-                bunch = bunch3;
-            } else {
-                bunch = 1;
-            }
-            int bunch4 = mp3buffer.length;
-            int mp3buffer_size_remaining4 = bunch4 - mp3count;
-            if (mp3buffer.length != 0) {
-                mp3buffer_size_remaining3 = mp3buffer_size_remaining4;
-            } else {
-                mp3buffer_size_remaining3 = 0;
-            }
-            int frame_num3 = mp3buffer_size_remaining3;
-            imp3 = lame_encode_buffer(sArr[0], sArr[frame_num], bunch, mp3buffer, mp3bufferPos, frame_num3);
-            mp3bufferPos += imp3;
-            mp3count += imp3;
-            frames_left2 -= frame_num2 != this.gfp.frameNum ? 1 : 0;
-            frame_num = 1;
-        }
-        gfc.mf_samples_to_encode = 0;
-        if (imp3 < 0) {
-            return imp3;
-        }
-        int mp3buffer_size_remaining5 = mp3buffer.length - mp3count;
-        if (mp3buffer.length != 0) {
-            mp3buffer_size_remaining = mp3buffer_size_remaining5;
-        } else {
-            mp3buffer_size_remaining = 0;
-        }
-        this.bs.flush_bitstream(this.gfp);
-        int imp4 = this.bs.copy_buffer(gfc, mp3buffer, mp3bufferPos, mp3buffer_size_remaining, 1);
-        if (imp4 < 0) {
-            return imp4;
-        }
-        int mp3bufferPos2 = mp3bufferPos + imp4;
-        int mp3count2 = mp3count + imp4;
-        int mp3buffer_size_remaining6 = mp3buffer.length - mp3count2;
-        if (mp3buffer.length != 0) {
-            mp3buffer_size_remaining2 = mp3buffer_size_remaining6;
-        } else {
-            mp3buffer_size_remaining2 = 0;
-        }
-        if (this.gfp.isWriteId3tagAutomatic()) {
-            this.id3.id3tag_write_v1(this.gfp);
-            int imp5 = this.bs.copy_buffer(gfc, mp3buffer, mp3bufferPos2, mp3buffer_size_remaining2, 0);
-            if (imp5 < 0) {
-                return imp5;
-            }
-            return mp3count2 + imp5;
-        }
-        return mp3count2;
+    return lame_encode_buffer_sample(in_buffer[0], in_buffer[1],
+        nsamples, mp3buf, mp3bufPos, mp3buf_size);
+  }
+
+  public int encodeBuffer(final float buffer_l[], final float buffer_r[],
+                          final int nsamples, byte[] mp3buf) {
+    final LameInternalFlags gfc = gfp.internal_flags;
+    float[][] in_buffer = new float[2][];
+
+    if (gfc.Class_ID != LAME_ID)
+      return -3;
+
+    if (nsamples == 0)
+      return 0;
+
+    update_inbuffer_size(gfc, nsamples);
+
+    in_buffer[0] = gfc.in_buffer_0;
+    in_buffer[1] = gfc.in_buffer_1;
+
+		/* make a copy of input buffer, changing type to sample_t */
+    for (int i = 0; i < nsamples; i++) {
+			/* internal code expects +/- 32768.0 */
+      in_buffer[0][i] = buffer_l[i] * (1.0f / (1L << (16)));
+      if (gfc.channels_in > 1)
+        in_buffer[1][i] = buffer_r[i] * (1.0f / (1L << (16)));
     }
 
-    public final int close() {
-        int ret = 0;
-        if (this.gfp != null && this.gfp.class_id == LAME_ID) {
-            LameInternalFlags gfc = this.gfp.internal_flags;
-            this.gfp.class_id = 0L;
-            if (gfc == null || gfc.Class_ID != LAME_ID) {
-                ret = -3;
-            }
-            gfc.Class_ID = 0L;
-            this.gfp.internal_flags = null;
-            this.gfp.lame_allocated_gfp = 0;
-        }
-        return ret;
+    return lame_encode_buffer_sample(in_buffer[0], in_buffer[1],
+        nsamples, mp3buf, 0, mp3buf.length);
+  }
+
+  /**
+   * Flush mp3 buffer, pad with ancillary data so last frame is complete.
+   * Reset reservoir size to 0 but keep all PCM samples and MDCT data in
+   * memory This option is used to break a large file into several mp3 files
+   * that when concatenated together will decode with no gaps Because we set
+   * the reservoir=0, they will also decode seperately with no errors.
+   */
+  public final int lame_encode_flush_nogap(
+      final byte[] mp3buffer, final int mp3buffer_size) {
+    final LameInternalFlags gfc = gfp.internal_flags;
+    bs.flush_bitstream(gfp);
+    return bs.copy_buffer(gfc, mp3buffer, 0, mp3buffer_size, 1);
+  }
+
+  /*
+   * called by Lame.initParams. You can also call this after flush_nogap if
+   * you want to write new id3v2 and Xing VBR tags into the bitstream
+   */
+  public final void lame_init_bitstream() {
+    final LameInternalFlags gfc = gfp.internal_flags;
+    gfp.frameNum = 0;
+
+    if (gfp.isWriteId3tagAutomatic()) {
+      id3.id3tag_write_v2(gfp);
+    }
+		/* initialize histogram data optionally used by frontend */
+
+    gfc.bitrate_stereoMode_Hist = new int[16][4 + 1];
+    gfc.bitrate_blockType_Hist = new int[16][4 + 1 + 1];
+
+    gfc.PeakSample = 0.0f;
+
+		/* Write initial VBR Header to bitstream and init VBR data */
+    if (gfp.bWriteVbrTag)
+      vbr.InitVbrTag(gfp);
+  }
+
+  /**
+   * flush internal PCM sample buffers, then mp3 buffers then write id3 v1
+   * tags into bitstream.
+   */
+  public final int encodeFlush(final byte[] mp3buffer) {
+    final LameInternalFlags gfc = gfp.internal_flags;
+    short buffer[][] = new short[2][1152];
+    int imp3 = 0, mp3count, mp3buffer_size_remaining;
+
+		/*
+		 * we always add POSTDELAY=288 padding to make sure granule with real
+		 * data can be complety decoded (because of 50% overlap with next
+		 * granule
+		 */
+    int end_padding;
+    int frames_left;
+    int samples_to_encode = gfc.mf_samples_to_encode - Encoder.POSTDELAY;
+    int mf_needed = calcNeeded();
+
+		/* Was flush already called? */
+    if (gfc.mf_samples_to_encode < 1) {
+      return 0;
+    }
+    mp3count = 0;
+
+    if (gfp.getInSampleRate() != gfp.getOutSampleRate()) {
+			/*
+			 * delay due to resampling; needs to be fixed, if resampling code
+			 * gets changed
+			 */
+      samples_to_encode += 16. * gfp.getOutSampleRate() / gfp.getInSampleRate();
+    }
+    end_padding = gfp.getFrameSize() - (samples_to_encode % gfp.getFrameSize());
+    if (end_padding < 576)
+      end_padding += gfp.getFrameSize();
+    gfp.encoder_padding = end_padding;
+
+    frames_left = (samples_to_encode + end_padding) / gfp.getFrameSize();
+
+    int mp3bufferPos = 0;
+		/*
+		 * send in a frame of 0 padding until all internal sample buffers are
+		 * flushed
+		 */
+    while (frames_left > 0 && imp3 >= 0) {
+      int bunch = mf_needed - gfc.mf_size;
+      int frame_num = gfp.frameNum;
+
+      bunch *= gfp.getInSampleRate();
+      bunch /= gfp.getOutSampleRate();
+      if (bunch > 1152)
+        bunch = 1152;
+      if (bunch < 1)
+        bunch = 1;
+
+      mp3buffer_size_remaining = mp3buffer.length - mp3count;
+
+			/* if user specifed buffer size = 0, dont check size */
+      if (mp3buffer.length == 0)
+        mp3buffer_size_remaining = 0;
+
+      imp3 = lame_encode_buffer(buffer[0], buffer[1], bunch,
+          mp3buffer, mp3bufferPos, mp3buffer_size_remaining);
+
+      mp3bufferPos += imp3;
+      mp3count += imp3;
+      frames_left -= (frame_num != gfp.frameNum) ? 1 : 0;
+    }
+		/*
+		 * Set gfc.mf_samples_to_encode to 0, so we may detect and break loops
+		 * calling it more than once in a row.
+		 */
+    gfc.mf_samples_to_encode = 0;
+
+    if (imp3 < 0) {
+			/* some type of fatal error */
+      return imp3;
     }
 
-    private void lame_init_old() {
-        this.gfp.class_id = LAME_ID;
-        LameGlobalFlags lameGlobalFlags = this.gfp;
-        LameInternalFlags gfc = new LameInternalFlags();
-        lameGlobalFlags.internal_flags = gfc;
-        this.gfp.setMode(MPEGMode.NOT_SET);
-        this.gfp.original = 1;
-        this.gfp.setInSampleRate(44100);
-        this.gfp.setInNumChannels(2);
-        this.gfp.num_samples = -1;
-        this.gfp.bWriteVbrTag = true;
-        this.gfp.setQuality(-1);
-        this.gfp.short_blocks = null;
-        gfc.subblock_gain = -1;
-        this.gfp.lowpassfreq = 0;
-        this.gfp.highpassfreq = 0;
-        this.gfp.lowpasswidth = -1;
-        this.gfp.highpasswidth = -1;
-        this.gfp.setVBR(VbrMode.vbr_off);
-        this.gfp.setVBRQuality(4);
-        this.gfp.ATHcurve = -1.0f;
-        this.gfp.VBR_mean_bitrate_kbps = Synth.WAH_PROGRAM;
-        this.gfp.VBR_min_bitrate_kbps = 0;
-        this.gfp.VBR_max_bitrate_kbps = 0;
-        this.gfp.VBR_hard_min = 0;
-        gfc.VBR_min_bitrate = 1;
-        gfc.VBR_max_bitrate = 13;
-        this.gfp.quant_comp = -1;
-        this.gfp.quant_comp_short = -1;
-        this.gfp.msfix = -1.0f;
-        gfc.resample_ratio = 1.0d;
-        gfc.OldValue[0] = 180;
-        gfc.OldValue[1] = 180;
-        gfc.CurrentStep[0] = 4;
-        gfc.CurrentStep[1] = 4;
-        gfc.masking_lower = 1.0f;
-        gfc.nsPsy.attackthre = -1.0f;
-        gfc.nsPsy.attackthre_s = -1.0f;
-        this.gfp.scale = -1.0f;
-        this.gfp.athaa_type = -1;
-        this.gfp.ATHtype = -1;
-        this.gfp.athaa_loudapprox = -1;
-        this.gfp.athaa_sensitivity = 0.0f;
-        this.gfp.useTemporal = null;
-        this.gfp.interChRatio = -1.0f;
-        gfc.mf_samples_to_encode = 1728;
-        this.gfp.encoder_padding = 0;
-        gfc.mf_size = Encoder.DECDELAY;
-        this.gfp.setFindReplayGain($assertionsDisabled);
-        this.gfp.decode_on_the_fly = $assertionsDisabled;
-        gfc.decode_on_the_fly = $assertionsDisabled;
-        gfc.findReplayGain = $assertionsDisabled;
-        gfc.findPeakSample = $assertionsDisabled;
-        gfc.RadioGain = 0;
-        gfc.AudiophileGain = 0;
-        gfc.noclipGainChange = 0;
-        gfc.noclipScale = -1.0f;
-        this.gfp.preset = 0;
-        this.gfp.setWriteId3tagAutomatic(true);
+    mp3buffer_size_remaining = mp3buffer.length - mp3count;
+		/* if user specifed buffer size = 0, dont check size */
+    if (mp3buffer.length == 0)
+      mp3buffer_size_remaining = 0;
+
+		/* mp3 related stuff. bit buffer might still contain some mp3 data */
+    bs.flush_bitstream(gfp);
+    imp3 = bs.copy_buffer(gfc, mp3buffer, mp3bufferPos,
+        mp3buffer_size_remaining, 1);
+    if (imp3 < 0) {
+			/* some type of fatal error */
+      return imp3;
     }
+    mp3bufferPos += imp3;
+    mp3count += imp3;
+    mp3buffer_size_remaining = mp3buffer.length - mp3count;
+		/* if user specifed buffer size = 0, dont check size */
+    if (mp3buffer.length == 0)
+      mp3buffer_size_remaining = 0;
 
-    private final void lame_init() {
-        lame_init_old();
-        this.gfp.lame_allocated_gfp = 1;
+    if (gfp.isWriteId3tagAutomatic()) {
+			/* write a id3 tag to the bitstream */
+      id3.id3tag_write_v1(gfp);
+
+      imp3 = bs.copy_buffer(gfc, mp3buffer, mp3bufferPos,
+          mp3buffer_size_remaining, 0);
+
+      if (imp3 < 0) {
+        return imp3;
+      }
+      mp3count += imp3;
     }
+    return mp3count;
+  }
 
-    public final void lame_bitrate_kbps(int[] bitrate_kbps) {
-        if (bitrate_kbps == null || this.gfp == null) {
-            return;
-        }
-        LameInternalFlags gfc = this.gfp.internal_flags;
-        if (gfc == null) {
-            return;
-        }
-        if (this.gfp.free_format) {
-            for (int i = 0; i < 14; i++) {
-                bitrate_kbps[i] = -1;
-            }
-            bitrate_kbps[0] = this.gfp.getBitRate();
-            return;
-        }
-        for (int i2 = 0; i2 < 14; i2++) {
-            bitrate_kbps[i2] = Tables.bitrate_table[this.gfp.getMpegVersion()][i2 + 1];
-        }
+  /**
+   * frees internal buffers
+   */
+  public final int close() {
+    int ret = 0;
+    if (gfp != null && gfp.class_id == LAME_ID) {
+      final LameInternalFlags gfc = gfp.internal_flags;
+      gfp.class_id = 0;
+      if (null == gfc || gfc.Class_ID != LAME_ID) {
+        ret = -3;
+      }
+      gfc.Class_ID = 0;
+      gfp.internal_flags = null;
+      gfp.lame_allocated_gfp = 0;
     }
+    return ret;
+  }
 
-    public final void lame_bitrate_hist(int[] bitrate_count) {
-        LameInternalFlags gfc;
-        if (bitrate_count == null || this.gfp == null || (gfc = this.gfp.internal_flags) == null) {
-            return;
-        }
-        if (this.gfp.free_format) {
-            for (int i = 0; i < 14; i++) {
-                bitrate_count[i] = 0;
-            }
-            bitrate_count[0] = gfc.bitrate_stereoMode_Hist[0][4];
-            return;
-        }
-        for (int i2 = 0; i2 < 14; i2++) {
-            bitrate_count[i2] = gfc.bitrate_stereoMode_Hist[i2 + 1][4];
-        }
+  private void lame_init_old() {
+    LameInternalFlags gfc;
+
+    gfp.class_id = LAME_ID;
+
+    gfc = gfp.internal_flags = new LameInternalFlags();
+
+		/* Global flags. set defaults here for non-zero values */
+		/* see lame.h for description */
+		/*
+		 * set integer values to -1 to mean that LAME will compute the best
+		 * value, UNLESS the calling program as set it (and the value is no
+		 * longer -1)
+		 */
+
+    gfp.setMode(MPEGMode.NOT_SET);
+    gfp.original = 1;
+    gfp.setInSampleRate(44100);
+    gfp.setInNumChannels(2);
+    gfp.num_samples = -1;
+
+    gfp.bWriteVbrTag = true;
+    gfp.setQuality(-1);
+    gfp.short_blocks = null;
+    gfc.subblock_gain = -1;
+
+    gfp.lowpassfreq = 0;
+    gfp.highpassfreq = 0;
+    gfp.lowpasswidth = -1;
+    gfp.highpasswidth = -1;
+
+    gfp.setVBR(VbrMode.vbr_off);
+    gfp.setVBRQuality(4);
+    gfp.ATHcurve = -1;
+    gfp.VBR_mean_bitrate_kbps = 128;
+    gfp.VBR_min_bitrate_kbps = 0;
+    gfp.VBR_max_bitrate_kbps = 0;
+    gfp.VBR_hard_min = 0;
+    gfc.VBR_min_bitrate = 1; /* not 0 ????? */
+    gfc.VBR_max_bitrate = 13; /* not 14 ????? */
+
+    gfp.quant_comp = -1;
+    gfp.quant_comp_short = -1;
+
+    gfp.msfix = -1;
+
+    gfc.resample_ratio = 1;
+
+    gfc.OldValue[0] = 180;
+    gfc.OldValue[1] = 180;
+    gfc.CurrentStep[0] = 4;
+    gfc.CurrentStep[1] = 4;
+    gfc.masking_lower = 1;
+    gfc.nsPsy.attackthre = -1;
+    gfc.nsPsy.attackthre_s = -1;
+
+    gfp.scale = -1;
+
+    gfp.athaa_type = -1;
+    gfp.ATHtype = -1; /* default = -1 = set in Lame.initParams */
+    gfp.athaa_loudapprox = -1; /* 1 = flat loudness approx. (total energy) */
+		/* 2 = equal loudness curve */
+    gfp.athaa_sensitivity = 0.0f; /* no offset */
+    gfp.useTemporal = null;
+    gfp.interChRatio = -1;
+
+		/*
+		 * The reason for int mf_samples_to_encode = ENCDELAY + POSTDELAY;
+		 * ENCDELAY = internal encoder delay. And then we have to add
+		 * POSTDELAY=288 because of the 50% MDCT overlap. A 576 MDCT granule
+		 * decodes to 1152 samples. To synthesize the 576 samples centered under
+		 * this granule we need the previous granule for the first 288 samples
+		 * (no problem), and the next granule for the next 288 samples (not
+		 * possible if this is last granule). So we need to pad with 288 samples
+		 * to make sure we can encode the 576 samples we are interested in.
+		 */
+    gfc.mf_samples_to_encode = Encoder.ENCDELAY + Encoder.POSTDELAY;
+    gfp.encoder_padding = 0;
+    gfc.mf_size = Encoder.ENCDELAY - Encoder.MDCTDELAY;
+		/*
+		 * we pad input with this many 0's
+		 */
+
+    gfp.setFindReplayGain(false);
+    gfp.decode_on_the_fly = false;
+
+    gfc.decode_on_the_fly = false;
+    gfc.findReplayGain = false;
+    gfc.findPeakSample = false;
+
+    gfc.RadioGain = 0;
+    gfc.AudiophileGain = 0;
+    gfc.noclipGainChange = 0;
+    gfc.noclipScale = -1.0f;
+
+    gfp.preset = 0;
+
+    gfp.setWriteId3tagAutomatic(true);
+  }
+
+  private final void lame_init() {
+    lame_init_old();
+
+    gfp.lame_allocated_gfp = 1;
+  }
+
+  /**
+   * <PRE>
+   * histogram of used bitrate indexes:
+   * One has to weight them to calculate the average bitrate in kbps
+   * <p/>
+   * bitrate indices:
+   * there are 14 possible bitrate indices, 0 has the special meaning
+   * "free format" which is not possible to mix with VBR and 15 is forbidden
+   * anyway.
+   * <p/>
+   * stereo modes:
+   * 0: LR   number of left-right encoded frames
+   * 1: LR-I number of left-right and intensity encoded frames
+   * 2: MS   number of mid-side encoded frames
+   * 3: MS-I number of mid-side and intensity encoded frames
+   * <p/>
+   * 4: number of encoded frames
+   * </PRE>
+   */
+  public final void lame_bitrate_kbps(final int bitrate_kbps[]) {
+    final LameInternalFlags gfc;
+
+    if (null == bitrate_kbps)
+      return;
+    if (null == gfp)
+      return;
+    gfc = gfp.internal_flags;
+    if (null == gfc)
+      return;
+
+    if (gfp.free_format) {
+      for (int i = 0; i < 14; i++)
+        bitrate_kbps[i] = -1;
+      bitrate_kbps[0] = gfp.getBitRate();
+    } else {
+      for (int i = 0; i < 14; i++)
+        bitrate_kbps[i] = Tables.bitrate_table[gfp.getMpegVersion()][i + 1];
     }
+  }
 
-    public final void lame_stereo_mode_hist(int[] stmode_count) {
-        LameInternalFlags gfc;
-        if (stmode_count == null || this.gfp == null || (gfc = this.gfp.internal_flags) == null) {
-            return;
-        }
-        for (int i = 0; i < 4; i++) {
-            stmode_count[i] = gfc.bitrate_stereoMode_Hist[15][i];
-        }
+  public final void lame_bitrate_hist(final int bitrate_count[]) {
+
+    if (null == bitrate_count)
+      return;
+    if (null == gfp)
+      return;
+    final LameInternalFlags gfc = gfp.internal_flags;
+    if (null == gfc)
+      return;
+
+    if (gfp.free_format) {
+      for (int i = 0; i < 14; i++)
+        bitrate_count[i] = 0;
+      bitrate_count[0] = gfc.bitrate_stereoMode_Hist[0][4];
+    } else {
+      for (int i = 0; i < 14; i++)
+        bitrate_count[i] = gfc.bitrate_stereoMode_Hist[i + 1][4];
     }
+  }
 
-    public final void lame_bitrate_stereo_mode_hist(int[][] bitrate_stmode_count) {
-        LameInternalFlags gfc;
-        if (bitrate_stmode_count == null || this.gfp == null || (gfc = this.gfp.internal_flags) == null) {
-            return;
-        }
-        if (this.gfp.free_format) {
-            for (int j = 0; j < 14; j++) {
-                for (int i = 0; i < 4; i++) {
-                    bitrate_stmode_count[j][i] = 0;
-                }
-            }
-            for (int i2 = 0; i2 < 4; i2++) {
-                bitrate_stmode_count[0][i2] = gfc.bitrate_stereoMode_Hist[0][i2];
-            }
-            return;
-        }
-        for (int j2 = 0; j2 < 14; j2++) {
-            for (int i3 = 0; i3 < 4; i3++) {
-                bitrate_stmode_count[j2][i3] = gfc.bitrate_stereoMode_Hist[j2 + 1][i3];
-            }
-        }
+  public final void lame_stereo_mode_hist(final int stmode_count[]) {
+    if (null == stmode_count)
+      return;
+    if (null == gfp)
+      return;
+    final LameInternalFlags gfc = gfp.internal_flags;
+    if (null == gfc)
+      return;
+
+    for (int i = 0; i < 4; i++) {
+      stmode_count[i] = gfc.bitrate_stereoMode_Hist[15][i];
     }
+  }
 
-    public final void lame_block_type_hist(int[] btype_count) {
-        LameInternalFlags gfc;
-        if (btype_count == null || this.gfp == null || (gfc = this.gfp.internal_flags) == null) {
-            return;
-        }
-        for (int i = 0; i < 6; i++) {
-            btype_count[i] = gfc.bitrate_blockType_Hist[15][i];
-        }
+  public final void lame_bitrate_stereo_mode_hist(final int bitrate_stmode_count[][]) {
+    if (null == bitrate_stmode_count)
+      return;
+    if (null == gfp)
+      return;
+    final LameInternalFlags gfc = gfp.internal_flags;
+    if (null == gfc)
+      return;
+
+    if (gfp.free_format) {
+      for (int j = 0; j < 14; j++)
+        for (int i = 0; i < 4; i++)
+          bitrate_stmode_count[j][i] = 0;
+      for (int i = 0; i < 4; i++)
+        bitrate_stmode_count[0][i] = gfc.bitrate_stereoMode_Hist[0][i];
+    } else {
+      for (int j = 0; j < 14; j++)
+        for (int i = 0; i < 4; i++)
+          bitrate_stmode_count[j][i] = gfc.bitrate_stereoMode_Hist[j + 1][i];
     }
+  }
 
-    public final void lame_bitrate_block_type_hist(int[][] bitrate_btype_count) {
-        LameInternalFlags gfc;
-        if (bitrate_btype_count == null || this.gfp == null || (gfc = this.gfp.internal_flags) == null) {
-            return;
-        }
-        if (this.gfp.free_format) {
-            for (int j = 0; j < 14; j++) {
-                for (int i = 0; i < 6; i++) {
-                    bitrate_btype_count[j][i] = 0;
-                }
-            }
-            for (int i2 = 0; i2 < 6; i2++) {
-                bitrate_btype_count[0][i2] = gfc.bitrate_blockType_Hist[0][i2];
-            }
-            return;
-        }
-        for (int j2 = 0; j2 < 14; j2++) {
-            for (int i3 = 0; i3 < 6; i3++) {
-                bitrate_btype_count[j2][i3] = gfc.bitrate_blockType_Hist[j2 + 1][i3];
-            }
-        }
+  /***********************************************************************
+   *
+   * some simple statistics
+   *
+   * Robert Hegemann 2000-10-11
+   *
+   ***********************************************************************/
+
+  public final void lame_block_type_hist(final int btype_count[]) {
+    if (null == btype_count)
+      return;
+    if (null == gfp)
+      return;
+    final LameInternalFlags gfc = gfp.internal_flags;
+    if (null == gfc)
+      return;
+
+    for (int i = 0; i < 6; ++i) {
+      btype_count[i] = gfc.bitrate_blockType_Hist[15][i];
     }
+  }
 
-    protected static class LowPassHighPass {
-        double lowerlimit;
+  public final void lame_bitrate_block_type_hist(final int bitrate_btype_count[][]) {
+    if (null == bitrate_btype_count)
+      return;
+    if (null == gfp)
+      return;
+    final LameInternalFlags gfc = gfp.internal_flags;
+    if (null == gfc)
+      return;
 
-        protected LowPassHighPass() {
-        }
+    if (gfp.free_format) {
+      for (int j = 0; j < 14; ++j)
+        for (int i = 0; i < 6; ++i)
+          bitrate_btype_count[j][i] = 0;
+      for (int i = 0; i < 6; ++i)
+        bitrate_btype_count[0][i] = gfc.bitrate_blockType_Hist[0][i];
+    } else {
+      for (int j = 0; j < 14; ++j)
+        for (int i = 0; i < 6; ++i)
+          bitrate_btype_count[j][i] = gfc.bitrate_blockType_Hist[j + 1][i];
     }
+  }
 
-    private static class BandPass {
-        public int lowpass;
+  protected static class LowPassHighPass {
+    double lowerlimit;
+  }
 
-        public BandPass(int bitrate, int lPass) {
-            this.lowpass = lPass;
-        }
+  private static class BandPass {
+    public int lowpass;
+
+    public BandPass(int bitrate, int lPass) {
+      lowpass = lPass;
     }
+  }
 
-    protected static class NumUsed {
-        int num_used;
+  protected static class NumUsed {
+    int num_used;
+  }
 
-        protected NumUsed() {
-        }
-    }
+  protected static class InOut {
+    int n_in;
+    int n_out;
+  }
 
-    protected static class InOut {
-        int n_in;
-        int n_out;
-
-        protected InOut() {
-        }
-    }
 }

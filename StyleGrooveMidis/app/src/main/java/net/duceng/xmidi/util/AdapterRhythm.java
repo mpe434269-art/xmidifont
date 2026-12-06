@@ -12,7 +12,7 @@ import java.util.Map;
 import net.duceng.xmidi.widgets.GRhythm;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes6.dex */
+/* JADX INFO: loaded from: classes5.dex */
 public class AdapterRhythm extends BaseAdapter {
     private Context context;
     private ArrayList<Rhythm> items = new ArrayList<>();

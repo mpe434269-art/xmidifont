@@ -3,7 +3,7 @@ package net.duceng.xmidi.widgets.score;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class BlankSymbol implements MusicSymbol {
     private int starttime;
     private int width;

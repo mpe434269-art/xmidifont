@@ -15,7 +15,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 
-/* JADX INFO: loaded from: classes6.dex */
+/* JADX INFO: loaded from: classes5.dex */
 public final class Importer {
     public static final int REQ_MIDI = 4103;
     public static final int REQ_SF2 = 4102;
@@ -59,6 +59,8 @@ public final class Importer {
                 c.close();
             }
         } catch (Exception e) {
+            if (c != null) {
+            }
         } catch (Throwable th) {
             if (c != null) {
                 c.close();
@@ -73,7 +75,7 @@ public final class Importer {
     }
 
     public static void importAsync(final Activity act, final Uri uri, final File dir, String[] exts, final String kind, final Callback cb) {
-        AlertDialog tmp2;
+        AlertDialog tmp;
         final String name = ImportCore.styleName(ImportCore.sanitizeName(displayName(act, uri)), kind);
         if (ImportCore.hasExtension(name, exts)) {
             LinearLayout box = new LinearLayout(act);
@@ -86,73 +88,98 @@ public final class Importer {
             tv.setTextSize(16.0f);
             box.addView(tv);
             try {
-                tmp2 = new AlertDialog.Builder(act).setView(box).setCancelable(false).create();
+                AlertDialog tmp2 = new AlertDialog.Builder(act).setView(box).setCancelable(false).create();
                 tmp2.show();
+                tmp = tmp2;
             } catch (Exception e) {
-                tmp2 = null;
+                tmp = null;
             }
-            final AlertDialog progress = tmp2;
+            final AlertDialog progress = tmp;
             new Thread(new Runnable() { // from class: net.duceng.xmidi.util.Importer.1
                 @Override // java.lang.Runnable
                 public void run() {
                     File dest = null;
+                    File part = null;
                     String error = null;
                     boolean removed = false;
+                    InputStream in = null;
                     try {
-                        if (!dir.exists() && !dir.mkdirs()) {
-                            throw new IOException("No hay acceso a la carpeta de la app (" + dir.getAbsolutePath() + ").");
-                        }
-                        InputStream in2 = act.getContentResolver().openInputStream(uri);
-                        if (in2 == null) {
-                            throw new IOException("No se pudo abrir el archivo elegido.");
-                        }
-                        File part = new File(dir, ".importando_" + System.nanoTime() + ".part");
-                        ImportCore.copy(in2, part);
-                        String bad = ImportCore.validate(part, kind);
-                        if (bad != null) {
-                            error = bad;
-                        } else {
-                            dest = ImportCore.uniqueFile(dir, name);
-                            if (!part.renameTo(dest)) {
-                                throw new IOException("No se pudo guardar " + dest.getName());
+                        try {
+                            if (!dir.exists() && !dir.mkdirs()) {
+                                throw new IOException("No hay acceso a la carpeta de la app (" + dir.getAbsolutePath() + ").");
                             }
-                            part = null;
-                            try {
-                                if (DocumentsContract.isDocumentUri(act, uri)) {
-                                    removed = DocumentsContract.deleteDocument(act.getContentResolver(), uri);
-                                } else if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
-                                    removed = new File(uri.getPath()).delete();
+                            InputStream in2 = act.getContentResolver().openInputStream(uri);
+                            if (in2 == null) {
+                                throw new IOException("No se pudo abrir el archivo elegido.");
+                            }
+                            part = new File(dir, ".importando_" + System.nanoTime() + ".part");
+                            ImportCore.copy(in2, part);
+                            String bad = ImportCore.validate(part, kind);
+                            if (bad != null) {
+                                error = bad;
+                            } else {
+                                dest = ImportCore.uniqueFile(dir, name);
+                                if (!part.renameTo(dest)) {
+                                    throw new IOException("No se pudo guardar " + dest.getName());
                                 }
-                            } catch (Exception e2) {
-                                removed = false;
-                            }
-                        }
-                        if (in2 != null) {
-                            try {
-                                in2.close();
-                            } catch (Exception e3) {
-                            }
-                        }
-                        if (part != null && part.exists()) {
-                            part.delete();
-                        }
-                        final File fDest = error == null ? dest : null;
-                        final boolean fRemoved = removed;
-                        final String fError = error;
-                        act.runOnUiThread(new Runnable() { // from class: net.duceng.xmidi.util.Importer.1.1
-                            @Override // java.lang.Runnable
-                            public void run() {
+                                part = null;
                                 try {
-                                    if (progress != null && progress.isShowing()) {
-                                        progress.dismiss();
+                                    if (DocumentsContract.isDocumentUri(act, uri)) {
+                                        removed = DocumentsContract.deleteDocument(act.getContentResolver(), uri);
+                                    } else if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
+                                        removed = new File(uri.getPath()).delete();
                                     }
-                                } catch (Exception e4) {
+                                } catch (Exception e2) {
+                                    removed = false;
                                 }
-                                cb.onResult(fDest, fRemoved, fError);
                             }
-                        });
-                    } catch (Exception e4) {
-                        String str = "No se pudo importar: " + e4.getMessage();
+                            if (in2 != null) {
+                                try {
+                                    in2.close();
+                                } catch (Exception e3) {
+                                }
+                            }
+                            if (part != null && part.exists()) {
+                                part.delete();
+                            }
+                            final File fDest = error == null ? dest : null;
+                            final boolean fRemoved = removed;
+                            final String fError = error;
+                            act.runOnUiThread(new Runnable() { // from class: net.duceng.xmidi.util.Importer.1.1
+                                @Override // java.lang.Runnable
+                                public void run() {
+                                    try {
+                                        if (progress != null && progress.isShowing()) {
+                                            progress.dismiss();
+                                        }
+                                    } catch (Exception e4) {
+                                    }
+                                    cb.onResult(fDest, fRemoved, fError);
+                                }
+                            });
+                        } catch (Exception e4) {
+                            error = "No se pudo importar: " + e4.getMessage();
+                            if (0 != 0) {
+                                try {
+                                    in.close();
+                                } catch (Exception e5) {
+                                }
+                            }
+                            if (0 != 0 && part.exists()) {
+                            }
+                        }
+                    } catch (Throwable th) {
+                        if (0 != 0) {
+                            try {
+                                in.close();
+                            } catch (Exception e6) {
+                            }
+                        }
+                        if (0 != 0 && part.exists()) {
+                            part.delete();
+                            throw th;
+                        }
+                        throw th;
                     }
                 }
             }, "XMidi-Import").start();

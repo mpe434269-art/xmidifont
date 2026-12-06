@@ -1,11 +1,25 @@
 package net.sourceforge.lame.mp3;
 
-/* JADX INFO: loaded from: classes8.dex */
 public class CalcNoiseResult {
-    int bits;
-    float max_noise;
-    int over_SSD;
-    int over_count;
-    float over_noise;
-    float tot_noise;
+  /**
+   * sum of quantization noise > masking
+   */
+  float over_noise;
+  /**
+   * sum of all quantization noise
+   */
+  float tot_noise;
+  /**
+   * max quantization noise
+   */
+  float max_noise;
+  /**
+   * number of quantization noise > masking
+   */
+  int over_count;
+  /**
+   * SSD-like cost of distorted bands
+   */
+  int over_SSD;
+  int bits;
 }

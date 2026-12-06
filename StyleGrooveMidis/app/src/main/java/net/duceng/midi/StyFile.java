@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import net.duceng.xsynth.XSynth;
 
-/* JADX INFO: loaded from: classes9.dex */
+/* JADX INFO: loaded from: classes7.dex */
 public class StyFile {
     public static final String HEAD = "MThd";
     private int count;
@@ -102,16 +102,16 @@ public class StyFile {
         }
     }
 
-    /* JADX WARN: Code duplicated, block: B:105:0x01f4 */
-    /* JADX WARN: Code duplicated, block: B:106:0x01b1 */
-    /* JADX WARN: Code duplicated, block: B:111:0x01d9 */
-    /* JADX WARN: Code duplicated, block: B:112:0x01cd */
-    /* JADX WARN: Code duplicated, block: B:117:0x01f1 */
-    /* JADX WARN: Code duplicated, block: B:65:0x01a1 */
-    /* JADX WARN: Code duplicated, block: B:70:0x01c3 */
-    /* JADX WARN: Code duplicated, block: B:77:0x01e2 */
-    /* JADX WARN: Code duplicated, block: B:79:0x01e6 */
-    /* JADX WARN: Code duplicated, block: B:86:0x024f */
+    /* JADX WARN: Code duplicated, block: B:106:0x01e6 */
+    /* JADX WARN: Code duplicated, block: B:107:0x019f */
+    /* JADX WARN: Code duplicated, block: B:115:0x01e3 */
+    /* JADX WARN: Code duplicated, block: B:66:0x018f */
+    /* JADX WARN: Code duplicated, block: B:71:0x01b1 */
+    /* JADX WARN: Code duplicated, block: B:73:0x01bb */
+    /* JADX WARN: Code duplicated, block: B:74:0x01c7 */
+    /* JADX WARN: Code duplicated, block: B:79:0x01d4 */
+    /* JADX WARN: Code duplicated, block: B:81:0x01d8 */
+    /* JADX WARN: Code duplicated, block: B:88:0x0241 */
     public StyFile(InputStream is) throws IOException {
         int chunkStart;
         ArrayList<MidiEvent> list;
@@ -120,6 +120,7 @@ public class StyFile {
         if (all.length < 22 || !ascii(all, 0, 4).equals("MThd")) {
             throw new RuntimeException("File identifier not MThd. Exiting");
         }
+        short s = 6;
         int headLen = Math.max(6, u32(all, 4));
         this.type = MidiUtil.bytesToInt(all, 8, 2);
         this.count = MidiUtil.bytesToInt(all, 10, 2);
@@ -137,9 +138,8 @@ public class StyFile {
         } else {
             chunkStart = parsedEnd;
         }
-        ArrayList<MidiEvent> list2 = null;
         int tick = 0;
-        short s = 6;
+        ArrayList<MidiEvent> list2 = null;
         for (MidiEvent e2 : this.track.events) {
             if ((e2 instanceof EventMeta) && ((EventMeta) e2).type == s) {
                 String mark = cleanName(new String(((EventMeta) e2).value));
@@ -155,9 +155,8 @@ public class StyFile {
                 } else {
                     list = null;
                 }
-                ArrayList<MidiEvent> list3 = list;
                 tick = 0;
-                list2 = list3;
+                list2 = list;
             } else if (list2 != null) {
                 tick += e2.delta;
                 e2.tick = tick;
@@ -167,34 +166,35 @@ public class StyFile {
         }
         int p = chunkStart;
         while (p + 8 <= all.length) {
-            String chunkTag = ascii(all, p, 4);
-            int size = u32(all, p + 4);
-            if (size < 0) {
-                break;
-            }
-            if (((long) (p + 8)) + ((long) size) > ((long) all.length)) {
-                size = all.length - (p + 8);
-            }
             try {
+                String chunkTag = ascii(all, p, 4);
+                int size = u32(all, p + 4);
+                if (size < 0) {
+                    break;
+                }
+                if (((long) (p + 8)) + ((long) size) > ((long) all.length)) {
+                    size = all.length - (p + 8);
+                }
                 if (chunkTag.equals("CASM")) {
                     parseCasm(all, p + 8, p + 8 + size);
                 }
-            } catch (RuntimeException e) {
-                Log.i("XMidi", "CASM ilegible, se usan tablas por defecto: " + e);
+                p += size + 8;
+            } catch (RuntimeException ex) {
+                Log.i("XMidi", "CASM ilegible, se usan tablas por defecto: " + ex);
+                break;
             }
-            p += size + 8;
         }
         for (StySection ss : this.sections.values()) {
             if (ss.getControls().size() == 0) {
-                boolean[] used = new boolean[16];
+                boolean[] usedCh = new boolean[16];
                 for (MidiEvent ev : ss.getEvents()) {
                     if (ev instanceof EventChannel) {
-                        used[((EventChannel) ev).channel & 15] = true;
+                        usedCh[((EventChannel) ev).channel & StySection.Phrase2] = true;
                     }
                 }
-                for (int ch = 8; ch < 16; ch++) {
-                    if (used[ch]) {
-                        ss.getControls().put(ch, StyControl.defaultFor(ch));
+                for (int c = 8; c < 16; c++) {
+                    if (usedCh[c]) {
+                        ss.getControls().put(c, StyControl.defaultFor(c));
                     }
                 }
             }
@@ -273,7 +273,7 @@ public class StyFile {
                 StyControl tgt = map.get(c[0]);
                 tgt.ntt = c[1];
                 if (!tgt.v2) {
-                    tgt.noteTable = (byte) (c[1] & 127);
+                    tgt.noteTable = (byte) (c[1] & 0x7F);
                 }
             }
         }

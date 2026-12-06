@@ -1,20 +1,32 @@
 package net.sourceforge.lame.mp3;
 
-/* JADX INFO: loaded from: classes8.dex */
+
+/* MPEG modes */
 public enum MPEGMode {
-    STEREO(0),
-    JOINT_STEREO(1),
-    DUAL_CHANNEL(2),
-    MONO(3),
-    NOT_SET(-1);
+  STEREO(0), JOINT_STEREO(1),
+  /**
+   * LAME doesn't supports this!
+   */
+  DUAL_CHANNEL(2), MONO(3), NOT_SET(-1);
 
-    private int mode;
+  private int mode;
 
-    MPEGMode(int md) {
-        this.mode = md;
-    }
+  /**
+   * Set Mono/Stereo mode.
+   *
+   * @param md Mono/Stereo mode
+   */
+  private MPEGMode(final int md) {
+    mode = md;
+  }
 
-    public final int getNumMode() {
-        return this.mode;
-    }
+  /**
+   * Get numerical Mono/Stereo mode.
+   *
+   * @return numerical Mono/Stereo mode
+   */
+  public final int getNumMode() {
+    return mode;
+  }
+
 }

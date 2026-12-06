@@ -1,11 +1,9 @@
 package net.duceng.midi;
 
-import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
-import net.duceng.xsynth.Synth;
 
-/* JADX INFO: loaded from: classes9.dex */
+/* JADX INFO: loaded from: classes7.dex */
 public class MidiUtil {
     private static final String HEX = "0123456789ABCDEF";
 
@@ -89,10 +87,10 @@ public class MidiUtil {
         for (int n = 0; n < 4; n++) {
             int b = in.read();
             if (b < 0) {
-                throw new EOFException("Fin de datos MIDI");
+                throw new java.io.EOFException("Fin de datos MIDI");
             }
             value = (value << 7) | (b & 127);
-            if ((b & Synth.WAH_PROGRAM) == 0) {
+            if ((b & 128) == 0) {
                 break;
             }
         }

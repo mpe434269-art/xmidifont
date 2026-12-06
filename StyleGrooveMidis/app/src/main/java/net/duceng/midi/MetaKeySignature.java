@@ -1,6 +1,6 @@
 package net.duceng.midi;
 
-/* JADX INFO: loaded from: classes9.dex */
+/* JADX INFO: loaded from: classes7.dex */
 public class MetaKeySignature extends EventMeta {
     public static final byte SCALE_MAJOR = 0;
     public static final byte SCALE_MINOR = 1;

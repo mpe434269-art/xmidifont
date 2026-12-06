@@ -3,7 +3,7 @@ package net.duceng.midi;
 import java.io.IOException;
 import java.io.OutputStream;
 
-/* JADX INFO: loaded from: classes9.dex */
+/* JADX INFO: loaded from: classes7.dex */
 public class EventSystemExecusive extends MidiEvent {
     protected int length;
     protected short type;

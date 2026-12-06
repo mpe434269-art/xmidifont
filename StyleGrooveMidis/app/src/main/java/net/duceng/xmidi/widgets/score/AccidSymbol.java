@@ -4,7 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class AccidSymbol implements MusicSymbol {
     private Accid accid;
     private Clef clef;
@@ -86,7 +86,7 @@ public class AccidSymbol implements MusicSymbol {
         int yend = ynote + 16;
         paint.setStrokeWidth(1.0f);
         canvas.drawLine(4.0f, ystart + 2, 4.0f, yend, paint);
-        canvas.drawLine(8.0f, ystart, 8.0f, yend - 2, paint);
+        canvas.drawLine(8, ystart, 8, yend - 2, paint);
         int ystart2 = ynote + 1;
         int yend2 = (ystart2 - 1) - 1;
         paint.setStrokeWidth(3.0f);
@@ -119,12 +119,12 @@ public class AccidSymbol implements MusicSymbol {
         canvas.drawLine(3.0f, ystart, 3.0f, yend, paint);
         int ystart2 = ynote - 1;
         int yend2 = ((ynote + 14) + 1) - 1;
-        canvas.drawLine(9.0f, ystart2, 9.0f, yend2, paint);
+        canvas.drawLine(9, ystart2, 9, yend2, paint);
         int ystart3 = ynote + 1;
         int yend3 = (ystart3 - 1) - 1;
         paint.setStrokeWidth(3.0f);
-        canvas.drawLine(3.0f, ystart3, 9.0f, yend3, paint);
-        canvas.drawLine(3.0f, ystart3 + 7, 9.0f, yend3 + 7, paint);
+        canvas.drawLine(3.0f, ystart3, 9, yend3, paint);
+        canvas.drawLine(3.0f, ystart3 + 7, 9, yend3 + 7, paint);
         paint.setStrokeWidth(1.0f);
     }
 

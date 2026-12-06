@@ -1,14 +1,32 @@
 package net.sourceforge.lame.mp3;
 
-/* JADX INFO: loaded from: classes8.dex */
 public class VBRSeekInfo {
-    int TotalFrameSize;
-    int[] bag;
-    int nBytesWritten;
-    int nVbrNumFrames;
-    int pos;
-    int seen;
-    int size;
-    int sum;
-    int want;
+  /**
+   * What we have seen so far.
+   */
+  int sum;
+  /**
+   * How many frames we have seen in this chunk.
+   */
+  int seen;
+  /**
+   * How many frames we want to collect into one chunk.
+   */
+  int want;
+  /**
+   * Actual position in our bag.
+   */
+  int pos;
+  /**
+   * Size of our bag.
+   */
+  int size;
+  /**
+   * Pointer to our bag.
+   */
+  int[] bag;
+  int nVbrNumFrames;
+  int nBytesWritten;
+  /* VBR tag data */
+  int TotalFrameSize;
 }

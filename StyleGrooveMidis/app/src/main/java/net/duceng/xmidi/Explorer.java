@@ -1,16 +1,12 @@
 package net.duceng.xmidi;
 
-import android.app.AlertDialog;
 import android.app.ProgressDialog;
-import android.content.DialogInterface;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
-import android.preference.PreferenceManager;
 import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
@@ -24,7 +20,7 @@ import net.duceng.xmidi.util.AdapterExplorer;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 
-/* JADX INFO: loaded from: classes4.dex */
+/* JADX INFO: loaded from: classes3.dex */
 public class Explorer extends Base {
     private AdapterExplorer fileAdapter;
     private ListView listv;
@@ -100,27 +96,34 @@ public class Explorer extends Base {
         }
     }
 
+    /** Primera vez: ofrece descargar los soundfonts Yamaha SX700 y Tyros 4 si faltan. */
     private void offerSoundfonts() {
         try {
-            final SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(this);
-            if (sp.getBoolean("sf_prompt_declined", false)) {
+            final android.content.SharedPreferences sp = android.preference.PreferenceManager.getDefaultSharedPreferences(this);
+            if (sp.getBoolean(SoundfontSetup.PREF_DECLINED, false)) {
                 return;
             }
             boolean[] have = SoundfontSetup.present(this);
             if (have[0] && have[1]) {
                 return;
             }
-            new AlertDialog.Builder(this).setTitle("Soundfonts Yamaha").setMessage("¿Quieres descargar los soundfonts Yamaha SX700 y Yamaha Tyros 4 para una mejor calidad de ritmos?\n\nRecomendado para mejor experiencia.").setCancelable(false).setPositiveButton("Sí", new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.Explorer.4
-                @Override // android.content.DialogInterface.OnClickListener
-                public void onClick(DialogInterface d, int w) {
-                    Explorer.this.startActivity(new Intent(Explorer.this, (Class<?>) SoundfontSetup.class));
-                }
-            }).setNegativeButton("No", new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.Explorer.3
-                @Override // android.content.DialogInterface.OnClickListener
-                public void onClick(DialogInterface d, int w) {
-                    sp.edit().putBoolean("sf_prompt_declined", true).apply();
-                }
-            }).show();
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Soundfonts Yamaha")
+                .setMessage("\u00bfQuieres descargar los soundfonts Yamaha SX700 y Yamaha Tyros 4 para una mejor calidad de ritmos?\n\nRecomendado para mejor experiencia.")
+                .setCancelable(false)
+                .setPositiveButton("S\u00ed", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        startActivity(new Intent(Explorer.this, SoundfontSetup.class));
+                    }
+                })
+                .setNegativeButton("No", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        sp.edit().putBoolean(SoundfontSetup.PREF_DECLINED, true).apply();
+                    }
+                })
+                .show();
         } catch (Exception e) {
         }
     }
@@ -136,7 +139,9 @@ public class Explorer extends Base {
                 return;
             }
         }
-        requestPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.READ_EXTERNAL_STORAGE"}, 1);
+        if (Build.VERSION.SDK_INT >= 23) {
+            requestPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.READ_EXTERNAL_STORAGE"}, 1);
+        }
     }
 
     private void startUp() {
@@ -149,7 +154,7 @@ public class Explorer extends Base {
             final ProgressDialog progress = new ProgressDialog(this);
             progress.setMessage(getString(R.string.process_init));
             progress.show();
-            final Handler handler = new Handler(new Handler.Callback() { // from class: net.duceng.xmidi.Explorer.5
+            final Handler handler = new Handler(new Handler.Callback() { // from class: net.duceng.xmidi.Explorer.3
                 @Override // android.os.Handler.Callback
                 public boolean handleMessage(Message msg) {
                     Explorer.this.fileAdapter = new AdapterExplorer(Explorer.this, new File(Synth.PATH_MIDI));
@@ -158,7 +163,7 @@ public class Explorer extends Base {
                     return true;
                 }
             });
-            Thread t = new Thread(new Runnable() { // from class: net.duceng.xmidi.Explorer.6
+            Thread t = new Thread(new Runnable() { // from class: net.duceng.xmidi.Explorer.4
                 @Override // java.lang.Runnable
                 public void run() {
                     Explorer.this.synth.init(Explorer.this);
@@ -195,23 +200,23 @@ public class Explorer extends Base {
     @Override // net.duceng.xmidi.Base
     protected void onActionClick(View v) {
         switch (v.getId()) {
-            case R.id.explorer_drums /* 2131034219 */:
+            case R.id.explorer_drums /* 2130968686 */:
                 Intent intent3 = new Intent(this, (Class<?>) Drums.class);
                 startActivity(intent3);
                 break;
-            case R.id.explorer_guitar /* 2131034220 */:
+            case R.id.explorer_guitar /* 2130968687 */:
                 Intent intent2 = new Intent(this, (Class<?>) Guitar.class);
                 startActivity(intent2);
                 break;
-            case R.id.explorer_keyboard /* 2131034221 */:
+            case R.id.explorer_keyboard /* 2130968688 */:
                 Intent intent = new Intent(this, (Class<?>) Keyboard.class);
                 startActivity(intent);
                 break;
-            case R.id.explorer_list /* 2131034222 */:
+            case R.id.explorer_list /* 2130968689 */:
             default:
                 super.onActionClick(v);
                 break;
-            case R.id.explorer_metronome /* 2131034223 */:
+            case R.id.explorer_metronome /* 2130968690 */:
                 Intent intent4 = new Intent(this, (Class<?>) Metronome.class);
                 startActivity(intent4);
                 break;

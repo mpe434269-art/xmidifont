@@ -2,7 +2,7 @@ package net.duceng.xmidi.util;
 
 import net.duceng.midi.StySection;
 
-/* JADX INFO: loaded from: classes6.dex */
+/* JADX INFO: loaded from: classes5.dex */
 public class Chords {
     public static final byte[][] CBASES;
     public static final String[] CNAMES;
@@ -12,6 +12,7 @@ public class Chords {
     private static byte[] GCHORD_GROUP = {0, 5, 7, 31, 21, 14, 16, 40};
     private static String[] GCHORD_NAME = {"C", "bD", "D", "bE", "E", "F", "#F", "G", "bA", "A", "bB", "B", "Cm", "bDm", "Dm", "bEm", "Em", "Fm", "#Fm", "Gm", "bAm", "Am", "bBm", "Bm", "C7", "bD7", "D7", "bE7", "E7", "F7", "#F7", "G7", "bA7", "A7", "bB7", "B7", "Cm7", "bDm7", "Dm7", "bEm7", "Em7", "Fm7", "#Fm7", "Gm7", "bAm7", "Am7", "bBm7", "Bm7"};
     private static final byte[] GCHORD_GROUP16 = {0, 5, 7, 31, 21, 14, 16, 40, 10, 2, 4, 9, 12, 17, 19, 45};
+    // 18 acordes por tonalidad (rejilla 6x3 estilo Yamaha): I IV V ... + relativos menores + dominantes
     private static final byte[] GCHORD_GROUP18 = {0, 5, 7, 31, 21, 14, 16, 40, 10, 2, 4, 9, 12, 17, 19, 45, 33, 28};
 
     static {
@@ -41,19 +42,18 @@ public class Chords {
 
     public class Chord {
         public byte[] chords;
+        public byte[] gfingers = new byte[7];
+        public byte[] gnotes = new byte[6];
         public int id;
+        public int type = -1; // tipo Yamaha 0..33 (indice de CNAMES); -1 = segun familia del id
         public String name;
         public byte root;
         public byte tonality;
-        public byte[] gfingers = new byte[7];
-        public byte[] gnotes = new byte[6];
-        public int type = -1;
 
         public Chord() {
         }
     }
 
-    /* JADX WARN: Can't fix incorrect switch cases order, some code will duplicate */
     public Chord getChord(int index) {
         Chord chord = new Chord();
         chord.id = index;
@@ -72,48 +72,49 @@ public class Chords {
         switch (b) {
             case 0:
                 chord.chords = CBASES[0];
-                return chord;
+                break;
             case 1:
                 chord.chords = CBASES[8];
-                return chord;
+                break;
             case 2:
                 chord.chords = CBASES[19];
-                return chord;
+                break;
             case 3:
                 chord.chords = CBASES[10];
-                return chord;
-            default:
-                return chord;
+                break;
         }
+        return chord;
     }
 
+    /** Acorde de cualquiera de los 34 tipos Yamaha sobre una tonica 0..11. */
     public Chord getChordTyped(int root, int type) {
+        root = ((root % 12) + 12) % 12;
+        type = Math.max(0, Math.min(CBASES.length - 1, type));
         int fam;
-        int root2 = ((root % 12) + 12) % 12;
-        int type2 = Math.max(0, Math.min(CBASES.length - 1, type));
-        if (type2 == 10) {
+        if (type == 10) {
             fam = 3;
-        } else if (type2 >= 8 && type2 <= 18) {
+        } else if (type >= 8 && type <= 18) {
             fam = 1;
-        } else if (type2 >= 19 && type2 <= 27) {
+        } else if (type >= 19 && type <= 27) {
             fam = 2;
         } else {
             fam = 0;
         }
-        Chord c = getChord((fam * 12) + root2);
-        c.type = type2;
-        c.chords = CBASES[type2];
-        c.name = TONALITIES[root2] + CNAMES[type2];
+        Chord c = getChord(fam * 12 + root);
+        c.type = type;
+        c.chords = CBASES[type];
+        c.name = TONALITIES[root] + CNAMES[type];
         return c;
     }
 
+    /** Codigo para guardar en preferencias: id (+100*(tipo+1) si es un tipo extendido). */
     public static int encode(Chord c) {
-        return c.type >= 0 ? (c.id % 12) + ((c.type + 1) * 100) : c.id;
+        return c.type >= 0 ? c.id % 12 + 100 * (c.type + 1) : c.id;
     }
 
     public Chord decode(int code) {
         if (code >= 100) {
-            return getChordTyped(code % 100, (code / 100) - 1);
+            return getChordTyped(code % 100, code / 100 - 1);
         }
         return getChord(code);
     }

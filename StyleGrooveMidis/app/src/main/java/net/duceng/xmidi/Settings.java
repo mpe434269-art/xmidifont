@@ -27,12 +27,10 @@ import net.duceng.xmidi.util.Importer;
 import net.duceng.xmidi.util.MyArray;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
-import net.duceng.xsynth.XMaster;
-import net.duceng.xsynth.XSynth;
 import org.json.JSONArray;
 import org.json.JSONException;
 
-/* JADX INFO: loaded from: classes4.dex */
+/* JADX INFO: loaded from: classes3.dex */
 public class Settings extends Base {
     private DialogChannel channDialog;
     private DialogMidi dialogSynth;
@@ -270,7 +268,7 @@ public class Settings extends Base {
         });
         this.polyphony_value = (TextView) findViewById(R.id.settings_polyphony_value);
         this.polyphony_seek = (SeekBar) findViewById(R.id.settings_polyphony_seek);
-        int polyphony = this.pref.getInt(SYNTH_POLYPHONY, Synth.WAH_PROGRAM);
+        int polyphony = this.pref.getInt(SYNTH_POLYPHONY, 128);
         this.polyphony_value.setText(String.valueOf(polyphony));
         this.polyphony_seek.setProgress(polyphony - 16);
         this.polyphony_seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { // from class: net.duceng.xmidi.Settings.7
@@ -346,48 +344,52 @@ public class Settings extends Base {
         while (i < files.length) {
             if (files[i].getName().startsWith("PopLatinKit") || files[i].getName().startsWith("WahGuitar") || files[i].getName().startsWith("SingleCoilGuitar")) {
                 i++;
-            } else {
-                View item = LayoutInflater.from(this).inflate(R.layout.list_item_font, (ViewGroup) null);
-                CheckBox cb = (CheckBox) item.findViewById(R.id.font_check);
-                RadioButton rb = (RadioButton) item.findViewById(R.id.font_radio);
-                cb.setText(files[i].getName());
-                cb.setTag(files[i]);
-                rb.setTag(files[i]);
-                if (this.sfonts.contains(files[i].getName())) {
-                    cb.setChecked(true);
-                } else {
-                    rb.setEnabled(false);
-                }
-                if (sfont_default.equals(files[i].getName())) {
-                    rb.setChecked(true);
-                }
-                if (xmIsSecond(this, files[i])) {
-                    rb.setChecked(true);
-                }
-                cb.setOnCheckedChangeListener(this.checkChangeListener);
-                rb.setOnCheckedChangeListener(this.radioChangeListener);
-                rb.setOnClickListener(this.radioClickListener);
-                sfonts_file.addView(item);
-                this.sfonts_check.add(cb);
-                this.sfonts_radio.add(rb);
-                i++;
+                continue;
             }
+            View item = LayoutInflater.from(this).inflate(R.layout.list_item_font, (ViewGroup) null);
+            CheckBox cb = (CheckBox) item.findViewById(R.id.font_check);
+            RadioButton rb = (RadioButton) item.findViewById(R.id.font_radio);
+            int gain2 = gain;
+            cb.setText(files[i].getName());
+            cb.setTag(files[i]);
+            rb.setTag(files[i]);
+            int polyphony2 = polyphony;
+            if (this.sfonts.contains(files[i].getName())) {
+                cb.setChecked(true);
+            } else {
+                rb.setEnabled(false);
+            }
+            if (sfont_default.equals(files[i].getName())) {
+                rb.setChecked(true);
+            }
+            if (xmIsSecond(this, files[i])) {
+                rb.setChecked(true);
+            }
+            cb.setOnCheckedChangeListener(this.checkChangeListener);
+            rb.setOnCheckedChangeListener(this.radioChangeListener);
+            rb.setOnClickListener(this.radioClickListener);
+            sfonts_file.addView(item);
+            this.sfonts_check.add(cb);
+            this.sfonts_radio.add(rb);
+            i++;
+            gain = gain2;
+            polyphony = polyphony2;
         }
         final TextView latinRow = new TextView(this);
-        latinRow.setTextSize(15.0f);
+        latinRow.setTextSize(15);
         latinRow.setPadding(24, 28, 24, 28);
-        latinRow.setTextColor(-2236963);
-        final Runnable paintLatin = new Runnable() { // from class: net.duceng.xmidi.Settings.10
-            @Override // java.lang.Runnable
+        latinRow.setTextColor(0xffdddddd);
+        final Runnable paintLatin = new Runnable() {
+            @Override
             public void run() {
                 boolean on = Settings.this.pref.getBoolean("latin_kit_on", true);
-                latinRow.setText((on ? "● " : "○ ") + "3er soundfont (solo bateria): PopLatinKit v2\nPop Latin Kit - se activa solo en los ritmos que lo piden. Toca para " + (on ? "desactivar" : "activar"));
-                latinRow.setTextColor(on ? -10565377 : -7829368);
+                latinRow.setText((on ? "\u25CF " : "\u25CB ") + "3er soundfont (solo bateria): PopLatinKit v2\nPop Latin Kit - se activa solo en los ritmos que lo piden. Toca para " + (on ? "desactivar" : "activar"));
+                latinRow.setTextColor(on ? 0xff5ec8ff : 0xff888888);
             }
         };
         paintLatin.run();
-        latinRow.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Settings.11
-            @Override // android.view.View.OnClickListener
+        latinRow.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Settings.this.pref.edit().putBoolean("latin_kit_on", !Settings.this.pref.getBoolean("latin_kit_on", true)).commit();
                 Synth.latinEnabled = Settings.this.pref.getBoolean("latin_kit_on", true);
@@ -396,45 +398,45 @@ public class Settings extends Base {
         });
         sfonts_file.addView(latinRow);
         final TextView adaptRow = new TextView(this);
-        adaptRow.setTextSize(15.0f);
+        adaptRow.setTextSize(15);
         adaptRow.setPadding(24, 28, 24, 28);
-        final Runnable paintAdapt = new Runnable() { // from class: net.duceng.xmidi.Settings.12
-            @Override // java.lang.Runnable
+        final Runnable paintAdapt = new Runnable() {
+            @Override
             public void run() {
                 boolean on = Settings.this.pref.getBoolean("native_adapt", false);
-                adaptRow.setText((on ? "● " : "○ ") + "Adaptacion automatica de ritmos (fusiona canales)\n" + (on ? "ACTIVA: puede mover instrumentos de canal. " : "APAGADA: cada canal suena como lo define el STY (como Yamaha). ") + "Toca para cambiar; se aplica al cargar el siguiente ritmo.");
-                adaptRow.setTextColor(on ? -18611 : -10565377);
+                adaptRow.setText((on ? "\u25CF " : "\u25CB ") + "Adaptacion automatica de ritmos (fusiona canales)\n" + (on ? "ACTIVA: puede mover instrumentos de canal. " : "APAGADA: cada canal suena como lo define el STY (como Yamaha). ") + "Toca para cambiar; se aplica al cargar el siguiente ritmo.");
+                adaptRow.setTextColor(on ? 0xffffb74d : 0xff5ec8ff);
             }
         };
         paintAdapt.run();
-        adaptRow.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Settings.13
-            @Override // android.view.View.OnClickListener
+        adaptRow.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 boolean now = !Settings.this.pref.getBoolean("native_adapt", false);
                 Settings.this.pref.edit().putBoolean("native_adapt", now).commit();
-                XSynth.nativeAdapt = now;
+                net.duceng.xsynth.XSynth.nativeAdapt = now;
                 paintAdapt.run();
             }
         });
         sfonts_file.addView(adaptRow);
         final TextView masterRow = new TextView(this);
-        masterRow.setTextSize(15.0f);
+        masterRow.setTextSize(15);
         masterRow.setPadding(24, 28, 24, 28);
-        final Runnable paintMaster = new Runnable() { // from class: net.duceng.xmidi.Settings.14
-            @Override // java.lang.Runnable
+        final Runnable paintMaster = new Runnable() {
+            @Override
             public void run() {
-                boolean on = Settings.this.pref.getBoolean("xmaster_on", false);
-                masterRow.setText((on ? "● " : "○ ") + "Masterizacion tipo Yamaha (EQ + compresor + limitador)\n" + (on ? "ACTIVA (reinicia la app para aplicar): mas cuerpo, graves y volumen parejo. EXPERIMENTAL: si la app se cierra, apagala. " : "APAGADA: sonido directo del motor. ") + "Toca para cambiar.");
-                masterRow.setTextColor(on ? -18611 : -10565377);
+                boolean on = Settings.this.pref.getBoolean("xmaster_on", true);
+                masterRow.setText((on ? "\u25CF " : "\u25CB ") + "Masterizacion tipo Yamaha (EQ + compresor + limitador)\n" + (on ? "ACTIVA: mas cuerpo, graves firmes y volumen parejo. " : "APAGADA: sonido directo del motor. ") + "Toca para cambiar.");
+                masterRow.setTextColor(on ? 0xffffb74d : 0xff5ec8ff);
             }
         };
         paintMaster.run();
-        masterRow.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Settings.15
-            @Override // android.view.View.OnClickListener
+        masterRow.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
-                boolean now = !Settings.this.pref.getBoolean("xmaster_on", false);
+                boolean now = !Settings.this.pref.getBoolean("xmaster_on", true);
                 Settings.this.pref.edit().putBoolean("xmaster_on", now).commit();
-                XMaster.setOn(now);
+                net.duceng.xsynth.XMaster.setOn(now);
                 paintMaster.run();
             }
         });
@@ -480,13 +482,13 @@ public class Settings extends Base {
     @Override // net.duceng.xmidi.Base
     protected void onActionClick(View v) {
         switch (v.getId()) {
-            case R.id.btn_settings_channel /* 2131034129 */:
+            case R.id.btn_settings_channel /* 2130968593 */:
                 if (this.channDialog == null) {
                     this.channDialog = new DialogChannel(this, this.synth);
                 }
                 this.channDialog.show();
                 break;
-            case R.id.btn_settings_midi /* 2131034130 */:
+            case R.id.btn_settings_midi /* 2130968594 */:
                 if (this.dialogSynth == null) {
                     this.dialogSynth = new DialogMidi(this, this.synth);
                 }

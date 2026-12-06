@@ -1,16 +1,13 @@
 package net.duceng.midi;
 
 import android.util.SparseIntArray;
-import java.io.ByteArrayInputStream;
-import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.Arrays;
 import java.util.Iterator;
 import java.util.TreeSet;
 
-/* JADX INFO: loaded from: classes9.dex */
+/* JADX INFO: loaded from: classes7.dex */
 public class MidiTrack {
     public static final String ID = "MTrk";
     protected byte channel;
@@ -33,67 +30,69 @@ public class MidiTrack {
 
     public MidiTrack(InputStream in) throws IOException {
         this();
-        byte b = 8;
         byte[] hdr = new byte[8];
-        while (MidiUtil.readFully(in, hdr) >= b) {
+        byte[] data;
+        while (true) {
+            if (MidiUtil.readFully(in, hdr) < 8) {
+                throw new IOException("Pista MIDI incompleta");
+            }
             int len = MidiUtil.bytesToInt(hdr, 4, 4);
-            if (len < 0 || len > 134217728) {
+            if (len < 0 || len > (1 << 27)) {
                 throw new IOException("Tamano de pista invalido");
             }
             byte[] chunk = new byte[len];
             int got = MidiUtil.readFully(in, chunk);
             if (hdr[0] == 77 && hdr[1] == 84 && hdr[2] == 114 && hdr[3] == 107) {
-                byte[] data = got == len ? chunk : Arrays.copyOf(chunk, got);
+                data = got == len ? chunk : java.util.Arrays.copyOf(chunk, got);
                 this.size = len;
-                ByteArrayInputStream bin = new ByteArrayInputStream(data);
-                int[] run = {-1};
-                int totalTicks = 0;
-                int firstTick = -1;
-                boolean noteSeen = false;
-                while (bin.available() > 0) {
-                    try {
-                        int delta = MidiUtil.readVInt(bin);
-                        totalTicks += delta;
-                        MidiEvent E = MidiEvent.parse(totalTicks, delta, bin, run);
-                        if (E != null) {
-                            if ((E instanceof EventMeta) && ((EventMeta) E).getType() == 47) {
-                                break;
-                            }
-                            firstTick = firstTick == -1 ? E.tick : firstTick;
-                            if (E instanceof EventChannel) {
-                                EventChannel ec = (EventChannel) E;
-                                if (ec.type == b || ec.type == 9) {
-                                    if (this.channel == -1) {
-                                        this.channel = ec.channel;
-                                    }
-                                    noteSeen = true;
-                                } else if (!noteSeen) {
-                                    if (ec.type == 12) {
-                                        this.channel = ec.channel;
-                                        this.program = ec.value1;
-                                    } else if (ec.type == 11) {
-                                        this.controls.put(ec.value1, ec.value2);
-                                    }
-                                }
-                            }
-                            this.events.add(E);
-                            b = 8;
-                        }
-                    } catch (EOFException e) {
-                    }
-                }
-                if (firstTick > 0 && this.events.size() > 0) {
-                    this.events.first().delta += firstTick;
-                    return;
-                }
-                return;
+                break;
             }
             if (got < len) {
                 throw new IOException("Fin de archivo");
             }
-            b = 8;
         }
-        throw new IOException("Pista MIDI incompleta");
+        java.io.ByteArrayInputStream bin = new java.io.ByteArrayInputStream(data);
+        int[] run = {-1};
+        int totalTicks = 0;
+        int firstTick = -1;
+        boolean noteSeen = false;
+        while (bin.available() > 0) {
+            int delta;
+            try {
+                delta = MidiUtil.readVInt(bin);
+            } catch (java.io.EOFException eof) {
+                break;
+            }
+            totalTicks += delta;
+            MidiEvent E = MidiEvent.parse(totalTicks, delta, bin, run);
+            if (E == null) {
+                continue;
+            }
+            if ((E instanceof EventMeta) && ((EventMeta) E).getType() == 47) {
+                break;
+            }
+            firstTick = firstTick == -1 ? E.tick : firstTick;
+            if (E instanceof EventChannel) {
+                EventChannel ec = (EventChannel) E;
+                if (ec.type == 8 || ec.type == 9) {
+                    noteSeen = true;
+                    if (this.channel == -1) {
+                        this.channel = ec.channel;
+                    }
+                } else if (!noteSeen) {
+                    if (ec.type == 12) {
+                        this.channel = ec.channel;
+                        this.program = ec.value1;
+                    } else if (ec.type == 11) {
+                        this.controls.put(ec.value1, ec.value2);
+                    }
+                }
+            }
+            this.events.add(E);
+        }
+        if (firstTick > 0 && this.events.size() > 0) {
+            this.events.first().delta += firstTick;
+        }
     }
 
     public byte getChannel() {

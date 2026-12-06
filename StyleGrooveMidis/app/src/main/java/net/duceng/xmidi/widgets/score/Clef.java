@@ -1,6 +1,6 @@
 package net.duceng.xmidi.widgets.score;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public enum Clef {
     Treble,
     Bass;

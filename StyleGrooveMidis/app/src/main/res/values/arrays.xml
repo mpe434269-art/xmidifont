@@ -171,7 +171,7 @@
         <item>Helicopter</item>
         <item>Applause</item>
         <item>Gunshot</item>
-        <item>Wah Guitar</item>
+            <item>Wah Guitar</item>
         <item>Single Coil Guitar</item>
     </array>
     <array name="preset_percussions">

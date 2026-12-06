@@ -3,21 +3,23 @@ package net.duceng.xmidi.widgets;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.util.AttributeSet;
-import android.view.MotionEvent;
-import android.view.View;
-import android.view.animation.OvershootInterpolator;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes2.dex */
+/**
+ * Tecla de panel estilo Yamaha: un LED arriba (apagado / azul / naranja) y una etiqueta dorada.
+ */
 public class KeyPad extends LinearLayout {
-    public static final int LED_BLUE = 1;
     public static final int LED_OFF = 0;
+    public static final int LED_BLUE = 1;
     public static final int LED_ORANGE = 2;
-    private final TextView label;
+
     private final ImageView led;
+    private final TextView label;
     private int ledState;
 
     public KeyPad(Context context) {
@@ -26,41 +28,41 @@ public class KeyPad extends LinearLayout {
 
     public KeyPad(Context context, AttributeSet attrs) {
         super(context, attrs);
-        setOrientation(1);
-        setGravity(1);
+        setOrientation(VERTICAL);
+        setGravity(Gravity.CENTER_HORIZONTAL);
         setBackgroundResource(R.drawable.bg_keycap);
         setClickable(true);
-        setOnTouchListener(new View.OnTouchListener() { // from class: net.duceng.xmidi.widgets.KeyPad.1
-            @Override // android.view.View.OnTouchListener
-            public boolean onTouch(View v, MotionEvent e) {
+        setOnTouchListener(new OnTouchListener() {
+            @Override
+            public boolean onTouch(android.view.View v, android.view.MotionEvent e) {
                 int a = e.getActionMasked();
-                if (a == 0) {
-                    v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(70L).start();
-                    return false;
-                }
-                if (a == 1 || a == 3) {
-                    v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(160L).setInterpolator(new OvershootInterpolator(2.0f)).start();
-                    return false;
+                if (a == android.view.MotionEvent.ACTION_DOWN) {
+                    v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(70).start();
+                } else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
                 }
                 return false;
             }
         });
         setPadding(dp(3), dp(5), dp(3), dp(3));
+
         this.led = new ImageView(context);
         this.led.setImageResource(R.drawable.led_state);
         this.led.setScaleType(ImageView.ScaleType.FIT_XY);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(22), dp(7));
+        LayoutParams lp = new LayoutParams(dp(22), dp(7));
         lp.bottomMargin = dp(3);
-        lp.gravity = 1;
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
         addView(this.led, lp);
+
         this.label = new TextView(context);
-        this.label.setGravity(17);
+        this.label.setGravity(Gravity.CENTER);
         this.label.setTextColor(getResources().getColor(R.color.gold));
-        this.label.setTextSize(2, 14.0f);
+        this.label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         this.label.setTypeface(Typeface.DEFAULT_BOLD);
-        addView(this.label, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+        addView(this.label, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.0f));
+
         this.ledState = -1;
-        setLed(1);
+        setLed(LED_BLUE);
     }
 
     private int dp(int v) {
@@ -72,7 +74,7 @@ public class KeyPad extends LinearLayout {
     }
 
     public void setLabelSize(float sp) {
-        this.label.setTextSize(2, sp);
+        this.label.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
     }
 
     public void setLed(int state) {
@@ -82,13 +84,14 @@ public class KeyPad extends LinearLayout {
         this.ledState = state;
         this.led.setImageLevel(state);
         this.led.animate().cancel();
-        if (state != 0) {
+        if (state != LED_OFF) {
+            // destello de encendido: el LED "late" al activarse
             this.led.setScaleX(1.5f);
             this.led.setScaleY(1.8f);
-            this.led.animate().scaleX(1.0f).scaleY(1.0f).setDuration(220L).start();
+            this.led.animate().scaleX(1f).scaleY(1f).setDuration(220).start();
             this.label.animate().cancel();
             this.label.setAlpha(0.6f);
-            this.label.animate().alpha(isEnabled() ? 1.0f : 0.3f).setDuration(220L).start();
+            this.label.animate().alpha(isEnabled() ? 1f : 0.3f).setDuration(220).start();
         }
     }
 
@@ -96,12 +99,12 @@ public class KeyPad extends LinearLayout {
         return this.ledState;
     }
 
-    @Override // android.view.View
+    @Override
     public void setEnabled(boolean enabled) {
         super.setEnabled(enabled);
         this.label.setAlpha(enabled ? 1.0f : 0.3f);
         if (!enabled) {
-            setLed(0);
+            setLed(LED_OFF);
         }
     }
 }

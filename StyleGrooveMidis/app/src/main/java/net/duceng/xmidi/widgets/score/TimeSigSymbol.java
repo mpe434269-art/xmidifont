@@ -10,7 +10,7 @@ import android.graphics.Rect;
 import android.graphics.Typeface;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class TimeSigSymbol implements MusicSymbol {
     private static Bitmap[] images;
     private boolean candraw;

@@ -17,7 +17,7 @@ import android.widget.ListView;
 import net.duceng.xmidi.util.Immersive;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes5.dex */
+/* JADX INFO: loaded from: classes4.dex */
 public class XDialog extends Dialog {
     private LinearLayout bottom;
     private Context context;
@@ -56,8 +56,8 @@ public class XDialog extends Dialog {
         }
         this.dialog.setScaleX(0.92f);
         this.dialog.setScaleY(0.92f);
-        this.dialog.setAlpha(0.0f);
-        this.dialog.animate().scaleX(1.0f).scaleY(1.0f).alpha(1.0f).setDuration(220L).start();
+        this.dialog.setAlpha(0f);
+        this.dialog.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).start();
         super.onStart();
     }
 

@@ -26,13 +26,13 @@
         <item name="android:background">@drawable/bg_btn</item>
     </style>
     <style name="btn_drums" parent="@style/btn_default">
-        <item name="android:textSize">15sp</item>
-        <item name="android:background">@drawable/bg_chord</item>
         <item name="android:layout_width">48dp</item>
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_margin">3dp</item>
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:background">@drawable/bg_chord</item>
     </style>
     <style name="btn_guitar" parent="@style/btn_default">
         <item name="android:layout_width">48dp</item>
@@ -41,7 +41,7 @@
     </style>
     <style name="btn_menu" parent="@android:style/Widget.Button">
         <item name="android:textColor">@color/text_main</item>
-        <item name="android:gravity">left|center_vertical</item>
+        <item name="android:gravity">center_vertical|left</item>
         <item name="android:background">@drawable/bg_menu</item>
         <item name="android:paddingLeft">4dp</item>
         <item name="android:paddingRight">8dp</item>
@@ -72,33 +72,35 @@
     </style>
     <style name="list" parent="@android:style/Widget.ListView">
         <item name="android:listSelector">@drawable/bg_list</item>
-        <item name="android:cacheColorHint">@color/transparent</item>
         <item name="android:divider">@color/divider</item>
         <item name="android:dividerHeight">1dp</item>
+        <item name="android:cacheColorHint">@color/transparent</item>
     </style>
-    <style name="panel_line" parent="">
+
+    <!-- Nuevo diseño del panel de ritmos -->
+    <style name="panel_title">
+        <item name="android:textColor">@color/gold</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:gravity">center</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+    </style>
+    <style name="panel_line">
         <item name="android:background">@color/gold</item>
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">1dp</item>
         <item name="android:layout_marginTop">1dp</item>
         <item name="android:layout_marginBottom">3dp</item>
     </style>
-    <style name="panel_title" parent="">
-        <item name="android:textSize">11sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:textColor">@color/gold</item>
-        <item name="android:gravity">center</item>
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:singleLine">true</item>
-    </style>
     <style name="slider_knob" parent="@android:style/Widget.SeekBar">
-        <item name="android:paddingLeft">16dp</item>
-        <item name="android:paddingRight">16dp</item>
-        <item name="android:maxHeight">28dp</item>
         <item name="android:progressDrawable">@drawable/seek_track</item>
-        <item name="android:minHeight">28dp</item>
         <item name="android:thumb">@drawable/seek_knob</item>
         <item name="android:thumbOffset">0dp</item>
+        <item name="android:minHeight">28dp</item>
+        <item name="android:maxHeight">28dp</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
     </style>
 </resources>

@@ -4,27 +4,18 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Environment;
-import android.os.Handler;
-import android.os.Looper;
 import android.preference.PreferenceManager;
 import android.util.Log;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.RandomAccessFile;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
-import java.util.Locale;
-import java.util.Map;
-import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,30 +25,14 @@ import net.duceng.midi.MetaTimeSignature;
 import net.duceng.midi.MidiEvent;
 import net.duceng.midi.MidiFile;
 import net.duceng.midi.MidiTrack;
+import net.duceng.midi.MidiUtil;
 import net.duceng.midi.StySection;
 import net.duceng.xmidi.Settings;
 import net.duceng.xmidi.util.MyArray;
 import net.duceng.xmidi.widgets.MusicScore;
-import net.sourceforge.lame.mp3.Encoder;
-import net.sourceforge.lame.mp3.Lame;
 
 /* JADX INFO: loaded from: classes2.dex */
 public class Synth {
-    private static final double DRUM_TRIM = 0.89d;
-    static final float GAIN_BOOST = 2.0f;
-    public static final int HAT_CHAN = 6;
-    public static final String HAT_FILE = "OpenHat_v1.sf2";
-    public static final int HAT_PRESET = 121;
-    private static final double HAT_TRIM = 0.64d;
-    public static final int HELPER_CHAN = 7;
-    public static final String LATIN_FILE = "PopLatinKit_v2.sf2";
-    public static final int LATIN_PRESET = 120;
-    public static final int RHYTHM_SUB = 8;
-    public static final int SINGLE_BANK = 121;
-    public static final String SINGLE_FILE = "SingleCoilGuitar_v3.sf2";
-    public static final int SINGLE_PROGRAM = 129;
-    public static final int WAH_BANK = 120;
-    public static final String WAH_FILE = "WahGuitar.sf2";
     private BeatListener beatListener;
     private ExecutorService mExecutor;
     private Runnable mRunnable;
@@ -70,12 +45,10 @@ public class Synth {
     public static String PATH_RECORD = String.valueOf(PATH_MIDI) + "/record";
     public static String DEFAULT_FONT = String.valueOf(PATH_FONT) + "/TimGM6mb.sf2";
     public static byte DRUMS_CHAN = (byte) 9;
-    public static final int WAH_PROGRAM = 128;
-    public static int DRUMS_BANK = WAH_PROGRAM;
+    public static int DRUMS_BANK = 128;
     private static Synth instance = null;
     private static final double[] FAMILY_DB = {3.0d, 1.0d, -2.0d, 2.5d, 3.0d, -3.0d, -4.5d, -2.0d, -1.5d, -1.0d, -2.0d, -4.5d, -3.0d, 0.0d, 0.0d, -2.0d};
     private static final double[] ROLE_DB = {1.0d, 1.0d, -2.2d, 1.5d, 0.5d, -0.5d, -4.0d, -3.0d};
-    public static boolean latinEnabled = true;
     private MyArray<File> sfonts = new MyArray<>();
     private boolean[] mutes = new boolean[16];
     private ArrayList<MyArray<Integer>> controls = new ArrayList<>();
@@ -101,29 +74,10 @@ public class Synth {
     private final int[] baseVolume = {100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100};
     private volatile boolean styleMix = false;
     private volatile float styleGain = 1.0f;
-    private final HashMap<String, TreeSet<Integer>> drumScan = new HashMap<>();
-    private final HashMap<String, TreeMap<Integer, String>> drumNameScan = new HashMap<>();
-    private final HashSet<String> kitLogged = new HashSet<>();
-    private final int[] drumProg = new int[16];
-    private volatile boolean rhythmSub = false;
-    private String secondName = "";
-    private boolean helperReady = false;
-    private int singleSf = -1;
-    private final boolean[] singleChan = new boolean[16];
-    private int wahSf = -1;
-    private final boolean[] wahChan = new boolean[16];
-    private int hatSf = -1;
-    private boolean hatPrepared = false;
-    private final boolean[] hatChan = new boolean[16];
-    private int primarySf = -1;
-    private int latinSf = -1;
-    private final boolean[] latinChan = new boolean[16];
-    private final int[] bankMsb = new int[16];
-    private final int[] bankLsb = new int[16];
-    private volatile float compAmount = 0.45f;
-    private final float[] compTarget = new float[16];
-    private final float[] compStrength = new float[16];
-    private volatile int loadTicket = 0;
+    /** Refuerzo general de volumen (la app sonaba baja). */
+    static final float GAIN_BOOST = 2.0f;
+    private static final double DRUM_TRIM = 0.89d;   // -2 dB
+    private static final double HAT_TRIM = 0.64d;    // ~-10 dB en total: el open hi-hat propio picaba ~10 dB mas que el del Yamaha
 
     public interface BeatListener {
         void onBeating(long j);
@@ -158,16 +112,19 @@ public class Synth {
         return i2;
     }
 
-    private TreeSet<Integer> drumPresetsOf(File f) {
-        TreeSet<Integer> res = this.drumScan.get(f.getName());
+    // ---- kits de bateria disponibles por soundfont (banco 128) ----
+    private final java.util.HashMap<String, java.util.TreeSet<Integer>> drumScan = new java.util.HashMap<>();
+    private final java.util.HashMap<String, java.util.TreeMap<Integer, String>> drumNameScan = new java.util.HashMap<>();
+
+    private java.util.TreeSet<Integer> drumPresetsOf(File f) {
+        java.util.TreeSet<Integer> res = drumScan.get(f.getName());
         if (res != null) {
             return res;
         }
-        TreeSet<Integer> res2 = new TreeSet<>();
-        TreeMap<Integer, String> names = new TreeMap<>();
+        res = new java.util.TreeSet<>();
+        java.util.TreeMap<Integer, String> names = new java.util.TreeMap<>();
         try {
-            RandomAccessFile raf = new RandomAccessFile(f, "r");
-            int i = 12;
+            java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "r");
             try {
                 byte[] hd = new byte[12];
                 raf.readFully(hd);
@@ -175,118 +132,89 @@ public class Synth {
                 long len = raf.length();
                 while (pos + 12 <= len) {
                     raf.seek(pos);
-                    byte[] ch = new byte[i];
+                    byte[] ch = new byte[12];
                     raf.readFully(ch);
                     String id = new String(ch, 0, 4, "ISO-8859-1");
-                    long j = ((long) ch[4]) & 255;
-                    long len2 = len;
-                    long len3 = ch[5];
-                    long sz = j | ((len3 & 255) << 8) | ((((long) ch[6]) & 255) << 16) | ((((long) ch[7]) & 255) << 24);
+                    long sz = (ch[4] & 255L) | ((ch[5] & 255L) << 8) | ((ch[6] & 255L) << 16) | ((ch[7] & 255L) << 24);
                     String type = new String(ch, 8, 4, "ISO-8859-1");
                     if (id.equals("LIST") && type.equals("pdta")) {
                         long q = pos + 12;
                         long end = pos + 8 + sz;
-                        String id2 = id;
-                        long q2 = q;
-                        while (q2 + 8 <= end) {
-                            raf.seek(q2);
-                            byte[] hd2 = hd;
+                        while (q + 8 <= end) {
+                            raf.seek(q);
                             byte[] sh = new byte[8];
                             raf.readFully(sh);
-                            String type2 = type;
-                            String id3 = id2;
                             String sid = new String(sh, 0, 4, "ISO-8859-1");
-                            long q3 = q2;
-                            long ssz = (((long) sh[4]) & 255) | ((((long) sh[5]) & 255) << 8) | ((((long) sh[6]) & 255) << 16) | ((((long) sh[7]) & 255) << 24);
+                            long ssz = (sh[4] & 255L) | ((sh[5] & 255L) << 8) | ((sh[6] & 255L) << 16) | ((sh[7] & 255L) << 24);
                             if (sid.equals("phdr")) {
                                 byte[] ph = new byte[(int) ssz];
                                 raf.readFully(ph);
-                                int i2 = 0;
-                                while (true) {
-                                    byte[] sh2 = sh;
-                                    byte[] ch2 = ch;
-                                    if (i2 + 38 > ph.length) {
-                                        break;
-                                    }
-                                    int prog = (ph[i2 + 20] & 255) | ((ph[i2 + 21] & 255) << 8);
-                                    String sid2 = sid;
-                                    int bank = (ph[i2 + 22] & 255) | ((ph[i2 + 23] & 255) << 8);
+                                for (int i = 0; i + 38 <= ph.length; i += 38) {
+                                    int prog = (ph[i + 20] & 255) | ((ph[i + 21] & 255) << 8);
+                                    int bank = (ph[i + 22] & 255) | ((ph[i + 23] & 255) << 8);
                                     if (bank == DRUMS_BANK) {
-                                        res2.add(Integer.valueOf(prog));
+                                        res.add(Integer.valueOf(prog));
                                         int e = 0;
-                                        while (true) {
-                                            int bank2 = bank;
-                                            if (e >= 20 || ph[i2 + e] == 0) {
-                                                break;
-                                            }
+                                        while (e < 20 && ph[i + e] != 0) {
                                             e++;
-                                            bank = bank2;
                                         }
-                                        names.put(Integer.valueOf(prog), new String(ph, i2, e, "ISO-8859-1").trim());
+                                        names.put(Integer.valueOf(prog), new String(ph, i, e, "ISO-8859-1").trim());
                                     }
-                                    i2 += 38;
-                                    sh = sh2;
-                                    ch = ch2;
-                                    sid = sid2;
                                 }
                                 break;
                             }
-                            q2 = q3 + ssz + 8 + (ssz & 1);
-                            id2 = id3;
-                            hd = hd2;
-                            type = type2;
-                            ch = ch;
+                            q += 8 + ssz + (ssz & 1);
                         }
                         break;
                     }
-                    pos += sz + 8 + (sz & 1);
-                    len = len2;
-                    hd = hd;
-                    i = 12;
+                    pos += 8 + sz + (sz & 1);
                 }
             } finally {
                 raf.close();
             }
-        } catch (Throwable th) {
+        } catch (Throwable t) {
         }
-        this.drumScan.put(f.getName(), res2);
-        this.drumNameScan.put(f.getName(), names);
-        return res2;
+        drumScan.put(f.getName(), res);
+        drumNameScan.put(f.getName(), names);
+        return res;
     }
 
-    private TreeMap<Integer, String> primaryKitNames() {
-        File f = this.primarySf > 0 ? this.sfonts.get(this.primarySf) : null;
+    // ---- kits de bateria: nombres reales del soundfont y tres "Standard" separados ----
+    // El Yamaha-SX700 GM trae 3 kits Standard: 1 = RealDrumKit, 2 = Standard Kit clasico, 3 = Studio Kit.
+    private java.util.TreeMap<Integer, String> primaryKitNames() {
+        File f = primarySf > 0 ? this.sfonts.get(primarySf) : null;
         if (f == null) {
-            return new TreeMap<>();
+            return new java.util.TreeMap<>();
         }
         drumPresetsOf(f);
-        TreeMap<Integer, String> m = this.drumNameScan.get(f.getName());
-        return m == null ? new TreeMap<>() : m;
+        java.util.TreeMap<Integer, String> m = drumNameScan.get(f.getName());
+        return m == null ? new java.util.TreeMap<Integer, String>() : m;
     }
 
     private static int standardNumber(String raw) {
-        String n = raw.toLowerCase(Locale.ROOT).replace(" ", "");
+        String n = raw.toLowerCase(java.util.Locale.ROOT).replace(" ", "");
         if (n.startsWith("standard") && n.length() > 8 && Character.isDigit(n.charAt(8))) {
             return n.charAt(8) - '0';
         }
         return 0;
     }
 
+    /** {real, clasico, studio}: programa de cada kit en el soundfont principal (-1 si no existe). */
     private int[] kitRoles() {
         int[] r = {-1, -1, -1};
-        TreeMap<Integer, String> m = primaryKitNames();
+        java.util.TreeMap<Integer, String> m = primaryKitNames();
+        boolean tri = false;
         int has = 0;
-        Iterator<Map.Entry<Integer, String>> it = m.entrySet().iterator();
-        while (it.hasNext()) {
-            int n = standardNumber(it.next().getValue());
+        for (java.util.Map.Entry<Integer, String> e : m.entrySet()) {
+            int n = standardNumber(e.getValue());
             if (n >= 1 && n <= 3) {
                 has |= 1 << (n - 1);
             }
         }
-        boolean tri = has == 7;
-        for (Map.Entry<Integer, String> e : m.entrySet()) {
-            String low = e.getValue().toLowerCase(Locale.ROOT);
-            int n2 = standardNumber(e.getValue());
+        tri = has == 7;
+        for (java.util.Map.Entry<Integer, String> e : m.entrySet()) {
+            String low = e.getValue().toLowerCase(java.util.Locale.ROOT);
+            int n = standardNumber(e.getValue());
             int prog = e.getKey().intValue();
             if (low.contains("real")) {
                 if (r[0] < 0) {
@@ -296,11 +224,11 @@ public class Synth {
                 if (r[2] < 0) {
                     r[2] = prog;
                 }
-            } else if (tri && n2 == 1) {
+            } else if (tri && n == 1) {
                 if (r[0] < 0) {
                     r[0] = prog;
                 }
-            } else if (tri && n2 == 3) {
+            } else if (tri && n == 3) {
                 if (r[2] < 0) {
                     r[2] = prog;
                 }
@@ -311,22 +239,20 @@ public class Synth {
         return r;
     }
 
+    /** Kit clasico (el que usa la mayoria de ritmos). */
     public int classicKit() {
         int[] r = kitRoles();
         if (r[1] >= 0) {
             return r[1];
         }
-        TreeMap<Integer, String> m = primaryKitNames();
-        if (m.isEmpty()) {
-            return 0;
-        }
-        return m.firstKey().intValue();
+        java.util.TreeMap<Integer, String> m = primaryKitNames();
+        return m.isEmpty() ? 0 : m.firstKey().intValue();
     }
 
     private String kitDisplayName(String raw) {
         int[] r = kitRoles();
         int prog = -1;
-        for (Map.Entry<Integer, String> e : primaryKitNames().entrySet()) {
+        for (java.util.Map.Entry<Integer, String> e : primaryKitNames().entrySet()) {
             if (e.getValue().equals(raw)) {
                 prog = e.getKey().intValue();
                 break;
@@ -344,45 +270,43 @@ public class Synth {
         return raw;
     }
 
+    /** Lista de kits para los dialogos (nombres del soundfont principal + Pop Latin Kit); si no hay, devuelve la lista por defecto. */
     public String[] drumKitNames(String[] fallback) {
-        TreeMap<Integer, String> m = primaryKitNames();
+        java.util.TreeMap<Integer, String> m = primaryKitNames();
         if (m.isEmpty()) {
             return fallback;
         }
-        ArrayList<String> out = new ArrayList<>();
-        for (Map.Entry<Integer, String> e : m.entrySet()) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<Integer, String> e : m.entrySet()) {
             out.add(kitDisplayName(e.getValue()));
         }
-        if (this.latinSf > 0 && latinEnabled) {
+        if (latinSf > 0 && latinEnabled) {
             out.add("Pop Latin Kit");
         }
-        return (String[]) out.toArray(new String[0]);
+        return out.toArray(new String[0]);
     }
 
+    /** Programa del kit en la posicion `pos` de drumKitNames(). */
     public int drumKitPreset(int pos, int dfix) {
-        TreeMap<Integer, String> m = primaryKitNames();
+        java.util.TreeMap<Integer, String> m = primaryKitNames();
         if (m.isEmpty()) {
-            if (pos == 7) {
-                return 120;
-            }
-            return dfix * pos;
+            return pos == 7 ? LATIN_PRESET : dfix * pos;
         }
         if (pos >= m.size()) {
-            return 120;
+            return LATIN_PRESET;
         }
         int i = 0;
         for (Integer k : m.keySet()) {
-            int i2 = i + 1;
-            if (i == pos) {
+            if (i++ == pos) {
                 return k.intValue();
             }
-            i = i2;
         }
         return classicKit();
     }
 
+    /** Nombre del kit para un programa de bateria. */
     public String drumLabel(int preset, String[] fallback) {
-        if (preset == 120) {
+        if (preset == LATIN_PRESET) {
             return "Pop Latin Kit";
         }
         String raw = primaryKitNames().get(Integer.valueOf(preset));
@@ -392,6 +316,11 @@ public class Synth {
         return fallback[Math.max(0, Math.min(fallback.length - 1, drumIndex(preset)))];
     }
 
+    /**
+     * Kit que corresponde a lo que pide un ritmo (banco MSB/LSB y programa Yamaha).
+     * 127/0/0 y 127/0/1 (Standard Kit 1/2) -> kit clasico; 127/0/2 -> Studio Kit; 127/LSB>0 -> Real Drum Kit.
+     * Cada peticion nueva se anota en kits.log para ajustar la tabla con ritmos reales.
+     */
     public int resolveStyleKit(int msb, int lsb, int prog) {
         int[] r = kitRoles();
         int out = prog;
@@ -406,24 +335,27 @@ public class Synth {
         return out;
     }
 
+    private final java.util.HashSet<String> kitLogged = new java.util.HashSet<>();
+
     private void logKit(int msb, int lsb, int prog, int out) {
         String key = msb + "/" + lsb + "/" + prog;
-        if (!this.kitLogged.add(key) || this.kitLogged.size() > 200) {
+        if (!kitLogged.add(key) || kitLogged.size() > 200) {
             return;
         }
         try {
-            FileWriter w = new FileWriter(new File(new File(PATH_FONT).getParentFile(), "kits.log"), true);
+            java.io.FileWriter w = new java.io.FileWriter(new File(new File(PATH_FONT).getParentFile(), "kits.log"), true);
             w.write("pide " + key + " -> kit " + out + " (" + primaryKitNames().get(Integer.valueOf(out)) + ")\n");
             w.close();
-        } catch (Throwable th) {
+        } catch (Throwable ignored) {
         }
     }
 
+    /** Eleccion manual de kit (programa exacto del soundfont). */
     public void setDrumKit(int chan, int program) {
         if (chan < 0 || chan > 15) {
             return;
         }
-        if (program == 120 && this.latinSf > 0 && latinEnabled) {
+        if (program == LATIN_PRESET && this.latinSf > 0 && latinEnabled) {
             selectLatinKit(chan);
             return;
         }
@@ -434,78 +366,89 @@ public class Synth {
         }
     }
 
+    /** Kit estandar de bateria en un canal que no es el 9 (la percusion del ritmo, canal 8). */
     public void selectDrumKit(int chan, int wanted) {
         if (chan < 0 || chan > 15) {
             return;
         }
         int[] tries = {wanted, wanted - (wanted % 8), classicKit()};
-        ArrayList<Integer> ids = new ArrayList<>();
-        if (this.primarySf > 0) {
-            ids.add(Integer.valueOf(this.primarySf));
+        java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
+        if (primarySf > 0) {
+            ids.add(Integer.valueOf(primarySf));
         }
         for (int i = 0; i < this.sfonts.size(); i++) {
             int id = this.sfonts.keyAt(i);
-            if (id != this.primarySf && id != this.latinSf) {
+            if (id != primarySf && id != latinSf) {
                 ids.add(Integer.valueOf(id));
             }
         }
         for (int want : tries) {
-            for (Integer id2 : ids) {
-                File f = this.sfonts.get(id2.intValue());
+            for (Integer id : ids) {
+                File f = this.sfonts.get(id.intValue());
                 if (f != null && drumPresetsOf(f).contains(Integer.valueOf(want))) {
-                    XSynth.midiPlayerProgramSelect(chan, id2.intValue(), DRUMS_BANK, want);
-                    this.drumProg[chan] = want;
+                    XSynth.midiPlayerProgramSelect(chan, id.intValue(), DRUMS_BANK, want);
+                    drumProg[chan] = want;
                     updateHat(chan);
                     return;
                 }
             }
         }
-        if (this.primarySf > 0) {
+        if (primarySf > 0) {
             int c = classicKit();
-            XSynth.midiPlayerProgramSelect(chan, this.primarySf, DRUMS_BANK, c);
-            this.drumProg[chan] = c;
+            XSynth.midiPlayerProgramSelect(chan, primarySf, DRUMS_BANK, c);
+            drumProg[chan] = c;
             updateHat(chan);
         }
     }
 
+    private final int[] drumProg = new int[16];
+    public static final int RHYTHM_SUB = 8;
+    private volatile boolean rhythmSub = false;
+
+    /** El canal 8 del ritmo es la percusion (segundo Standard Kit), independiente de la bateria del canal 9. */
     public void enableRhythmSub(boolean on) {
         this.rhythmSub = on;
         if (on) {
-            this.bankMsb[8] = 127;
-            this.bankLsb[8] = 0;
-            selectDrumKit(8, 0);
+            this.bankMsb[RHYTHM_SUB] = 127;
+            this.bankLsb[RHYTHM_SUB] = 0;
+            selectDrumKit(RHYTHM_SUB, 0);
         }
     }
 
+
+    /** Programa pedido por el ritmo para el canal de percusion/bateria (Yamaha 127/0/n o 126/0/43..44 = Pop Latin Kit). */
     private void rhythmProgram(int chan, int program) {
-        if (this.bankMsb[chan] == 126 && this.bankLsb[chan] == 0 && ((program == 43 || program == 44) && this.latinSf > 0 && latinEnabled)) {
+        if (this.bankMsb[chan] == 126 && this.bankLsb[chan] == 0 && (program == 43 || program == 44) && this.latinSf > 0 && latinEnabled) {
             selectLatinKit(chan);
-        } else {
-            leaveLatin(chan);
-            selectDrumKit(chan, resolveStyleKit(this.bankMsb[chan], this.bankLsb[chan], program));
+            return;
         }
+        leaveLatin(chan);
+        selectDrumKit(chan, resolveStyleKit(this.bankMsb[chan], this.bankLsb[chan], program));
     }
+
+    // ---- teclas del Pop Latin Kit que se toman del Standard Kit del soundfont elegido (2o con punto azul) ----
+    public static final int HELPER_CHAN = 7;
+    private String secondName = "";
+    private boolean helperReady = false;
 
     private static int redirectKey(int key) {
         switch (key) {
             case 24:
-                return 63;
+                return 63; // C1: conga abierta aguda -> Standard Kit D#4
             case 31:
-                return 64;
+                return 64; // G1: conga abierta grave -> Standard Kit E4
             case 36:
-                return 60;
+                return 60; // C2: bongo -> Standard Kit C4
             case 84:
-                return 84;
+                return 84; // C6: brillo / campanitas del Standard Kit
             default:
                 return -1;
         }
     }
 
+    /** Ganancia de velocidad y numero de voces apiladas (+6 dB cada duplicado) para igualar al resto del kit. */
     private static float redirectGain(int key) {
-        if (key == 36) {
-            return 1.1f;
-        }
-        return (key == 24 || key == 31) ? 1.3f : 1.0f;
+        return key == 36 ? 1.1f : (key == 24 || key == 31 ? 1.3f : 1.0f);
     }
 
     private static int redirectStack(int key) {
@@ -514,8 +457,8 @@ public class Synth {
 
     private void prepareHelper() {
         File f = null;
-        if (this.secondName != null && this.secondName.length() > 0) {
-            f = new File(PATH_FONT, this.secondName);
+        if (secondName != null && secondName.length() > 0) {
+            f = new File(PATH_FONT, secondName);
             if (this.sfonts.indexOfValue(f) < 0) {
                 f = null;
             }
@@ -523,44 +466,46 @@ public class Synth {
         int id = -1;
         if (f != null) {
             id = this.sfonts.keyAt(this.sfonts.indexOfValue(f));
-        } else if (this.primarySf > 0) {
-            id = this.primarySf;
-            f = this.sfonts.get(this.primarySf);
+        } else if (primarySf > 0) {
+            id = primarySf;
+            f = this.sfonts.get(primarySf);
         }
-        int want = 0;
-        this.helperReady = false;
+        helperReady = false;
         if (id <= 0 || f == null) {
             return;
         }
-        TreeSet<Integer> kits = drumPresetsOf(f);
+        java.util.TreeSet<Integer> kits = drumPresetsOf(f);
         int cl = classicKit();
-        if (f == this.sfonts.get(this.primarySf) && kits.contains(Integer.valueOf(cl))) {
-            want = cl;
-        } else if (!kits.contains(0)) {
-            want = kits.isEmpty() ? -1 : kits.first().intValue();
-        }
+        int want = (f == this.sfonts.get(primarySf) && kits.contains(Integer.valueOf(cl))) ? cl : (kits.contains(Integer.valueOf(0)) ? 0 : (kits.isEmpty() ? -1 : kits.first().intValue()));
         if (want < 0) {
             return;
         }
-        XSynth.midiPlayerProgramSelect(7, id, DRUMS_BANK, want);
-        XSynth.midiPlayerCC(7, XSynth.VOLUME_MSB, 127);
-        XSynth.midiPlayerCC(7, XSynth.PAN_MSB, 64);
-        XSynth.midiPlayerCC(7, XSynth.EXPRESSION_MSB, 127);
-        XSynth.midiPlayerCC(7, XSynth.EFFECTS_DEPTH1, 40);
-        this.helperReady = true;
+        XSynth.midiPlayerProgramSelect(HELPER_CHAN, id, DRUMS_BANK, want);
+        XSynth.midiPlayerCC(HELPER_CHAN, XSynth.VOLUME_MSB, 127);
+        XSynth.midiPlayerCC(HELPER_CHAN, XSynth.PAN_MSB, 64);
+        XSynth.midiPlayerCC(HELPER_CHAN, XSynth.EXPRESSION_MSB, 127);
+        XSynth.midiPlayerCC(HELPER_CHAN, XSynth.EFFECTS_DEPTH1, 40);
+        helperReady = true;
         syncAuxVolume();
     }
+
+    // ---- SingleCoil Guitar (MegaVoice Yamaha 8/3/4) ----
+    public static final int SINGLE_PROGRAM = 129;
+    public static final int SINGLE_BANK = 121;
+    public static final String SINGLE_FILE = "SingleCoilGuitar_v3.sf2";
+    private int singleSf = -1;
+    private final boolean[] singleChan = new boolean[16];
 
     private static boolean isSingleRequest(int msb, int lsb, int prog) {
         return msb == 8 && lsb == 3 && prog == 3;
     }
 
     public void selectSingle(int chan) {
-        if (this.singleSf > 0 && chan >= 0 && chan < 16) {
-            this.latinChan[chan] = false;
-            this.wahChan[chan] = false;
-            this.singleChan[chan] = true;
-            XSynth.midiPlayerProgramSelect(chan, this.singleSf, 121, 0);
+        if (singleSf > 0 && chan >= 0 && chan < 16) {
+            latinChan[chan] = false;
+            wahChan[chan] = false;
+            singleChan[chan] = true;
+            XSynth.midiPlayerProgramSelect(chan, singleSf, SINGLE_BANK, 0);
             if (this.styleMix && chan >= 8) {
                 refreshVolume(chan);
             }
@@ -568,10 +513,10 @@ public class Synth {
     }
 
     private void leaveSingle(int chan) {
-        if (chan >= 0 && chan < 16 && this.singleChan[chan]) {
-            this.singleChan[chan] = false;
-            if (this.primarySf > 0) {
-                setSFont(chan, this.primarySf);
+        if (chan >= 0 && chan < 16 && singleChan[chan]) {
+            singleChan[chan] = false;
+            if (primarySf > 0) {
+                setSFont(chan, primarySf);
             }
             XSynth.midiPlayerBankSelect(chan, chan == DRUMS_CHAN ? DRUMS_BANK : 0);
         }
@@ -579,23 +524,19 @@ public class Synth {
 
     private void loadSingle(Context content) {
         try {
-            new File(PATH_FONT, "SingleCoilGuitar.sf2").delete();
-            new File(PATH_FONT, "SingleCoilGuitar_v2.sf2").delete();
-        } catch (Throwable th) {
-        }
-        try {
+            try {
+                new File(PATH_FONT, "SingleCoilGuitar.sf2").delete();
+                new File(PATH_FONT, "SingleCoilGuitar_v2.sf2").delete();
+            } catch (Throwable ignored) {
+            }
             File f = new File(PATH_FONT, SINGLE_FILE);
             if (!f.exists()) {
                 InputStream in = content.getAssets().open(SINGLE_FILE);
                 OutputStream out = new FileOutputStream(f);
                 byte[] buff = new byte[16384];
-                while (true) {
-                    int n = in.read(buff);
-                    if (n <= 0) {
-                        break;
-                    } else {
-                        out.write(buff, 0, n);
-                    }
+                int n;
+                while ((n = in.read(buff)) > 0) {
+                    out.write(buff, 0, n);
                 }
                 out.close();
                 in.close();
@@ -607,21 +548,31 @@ public class Synth {
             if (idx >= 0) {
                 this.singleSf = this.sfonts.keyAt(idx);
             }
-        } catch (Throwable th2) {
+        } catch (Throwable t) {
             this.singleSf = -1;
         }
     }
 
+    // ---- Wah Guitar (voz de los Yamaha SX600+ que no existe en los soundfonts GM) ----
+    public static final int WAH_PROGRAM = 128;
+    public static final int WAH_BANK = 120;
+    public static final String WAH_FILE = "WahGuitar.sf2";
+    private int wahSf = -1;
+    private final boolean[] wahChan = new boolean[16];
+
+    /** Bancos Yamaha que piden la voz Wah Guitar. */
     private static boolean isWahRequest(int msb, int lsb, int prog) {
+        // Sin deteccion automatica: los codigos anteriores eran suposiciones y reemplazaban otras guitarras.
+        // La Wah Guitar sigue disponible eligiendola a mano (voz 128).
         return false;
     }
 
     public void selectWah(int chan) {
-        if (this.wahSf > 0 && chan >= 0 && chan < 16) {
-            this.latinChan[chan] = false;
-            this.singleChan[chan] = false;
-            this.wahChan[chan] = true;
-            XSynth.midiPlayerProgramSelect(chan, this.wahSf, 120, 0);
+        if (wahSf > 0 && chan >= 0 && chan < 16) {
+            latinChan[chan] = false;
+            singleChan[chan] = false;
+            wahChan[chan] = true;
+            XSynth.midiPlayerProgramSelect(chan, wahSf, WAH_BANK, 0);
             if (this.styleMix && chan >= 8) {
                 refreshVolume(chan);
             }
@@ -629,10 +580,10 @@ public class Synth {
     }
 
     private void leaveWah(int chan) {
-        if (chan >= 0 && chan < 16 && this.wahChan[chan]) {
-            this.wahChan[chan] = false;
-            if (this.primarySf > 0) {
-                setSFont(chan, this.primarySf);
+        if (chan >= 0 && chan < 16 && wahChan[chan]) {
+            wahChan[chan] = false;
+            if (primarySf > 0) {
+                setSFont(chan, primarySf);
             }
             XSynth.midiPlayerBankSelect(chan, chan == DRUMS_CHAN ? DRUMS_BANK : 0);
         }
@@ -645,13 +596,9 @@ public class Synth {
                 InputStream in = content.getAssets().open(WAH_FILE);
                 OutputStream out = new FileOutputStream(f);
                 byte[] buff = new byte[16384];
-                while (true) {
-                    int n = in.read(buff);
-                    if (n <= 0) {
-                        break;
-                    } else {
-                        out.write(buff, 0, n);
-                    }
+                int n;
+                while ((n = in.read(buff)) > 0) {
+                    out.write(buff, 0, n);
                 }
                 out.close();
                 in.close();
@@ -663,10 +610,18 @@ public class Synth {
             if (idx >= 0) {
                 this.wahSf = this.sfonts.keyAt(idx);
             }
-        } catch (Throwable th) {
+        } catch (Throwable t) {
             this.wahSf = -1;
         }
     }
+
+    // ---- Open Hi-hat de reemplazo (tecla 46 del Standard Kit clasico) ----
+    public static final int HAT_CHAN = 6;
+    public static final int HAT_PRESET = 121;
+    public static final String HAT_FILE = "OpenHat_v1.sf2";
+    private int hatSf = -1;
+    private boolean hatPrepared = false;
+    private final boolean[] hatChan = new boolean[16];
 
     private void loadHat(Context content) {
         try {
@@ -675,13 +630,9 @@ public class Synth {
                 InputStream in = content.getAssets().open(HAT_FILE);
                 OutputStream out = new FileOutputStream(f);
                 byte[] buff = new byte[16384];
-                while (true) {
-                    int n = in.read(buff);
-                    if (n <= 0) {
-                        break;
-                    } else {
-                        out.write(buff, 0, n);
-                    }
+                int n;
+                while ((n = in.read(buff)) > 0) {
+                    out.write(buff, 0, n);
                 }
                 out.close();
                 in.close();
@@ -693,54 +644,62 @@ public class Synth {
             if (idx >= 0) {
                 this.hatSf = this.sfonts.keyAt(idx);
             }
-        } catch (Throwable th) {
+        } catch (Throwable t) {
             this.hatSf = -1;
         }
     }
 
+    /** Activa el open hi-hat propio en canales cuyo kit es el Standard clasico. */
     private void updateHat(int chan) {
         if (chan < 0 || chan > 15) {
             return;
         }
-        boolean on = this.hatSf > 0 && !this.latinChan[chan] && this.drumProg[chan] == classicKit();
-        this.hatChan[chan] = on;
-        if (on && !this.hatPrepared) {
-            XSynth.midiPlayerProgramSelect(6, this.hatSf, DRUMS_BANK, 121);
-            XSynth.midiPlayerCC(6, XSynth.VOLUME_MSB, 127);
-            XSynth.midiPlayerCC(6, XSynth.EXPRESSION_MSB, 127);
-            XSynth.midiPlayerCC(6, XSynth.PAN_MSB, 64);
-            XSynth.midiPlayerCC(6, XSynth.EFFECTS_DEPTH1, 18);
-            XSynth.midiPlayerCC(6, XSynth.EFFECTS_DEPTH3, 0);
-            this.hatPrepared = true;
+        boolean on = hatSf > 0 && !latinChan[chan] && drumProg[chan] == classicKit();
+        hatChan[chan] = on;
+        if (on && !hatPrepared) {
+            XSynth.midiPlayerProgramSelect(HAT_CHAN, hatSf, DRUMS_BANK, HAT_PRESET);
+            XSynth.midiPlayerCC(HAT_CHAN, XSynth.VOLUME_MSB, 127);
+            XSynth.midiPlayerCC(HAT_CHAN, XSynth.EXPRESSION_MSB, 127);
+            XSynth.midiPlayerCC(HAT_CHAN, XSynth.PAN_MSB, 64);
+            XSynth.midiPlayerCC(HAT_CHAN, XSynth.EFFECTS_DEPTH1, 18);
+            XSynth.midiPlayerCC(HAT_CHAN, XSynth.EFFECTS_DEPTH3, 0);
+            hatPrepared = true;
             syncAuxVolume();
         }
     }
 
+    public static final int LATIN_PRESET = 120;
+    public static final String LATIN_FILE = "PopLatinKit_v2.sf2";
+    public static boolean latinEnabled = true;
+    private int primarySf = -1;
+    private int latinSf = -1;
+    private final boolean[] latinChan = new boolean[16];
+    private final int[] bankMsb = new int[16];
+    private final int[] bankLsb = new int[16];
+
+    /** Indice del kit en la lista de nombres de bateria (Pop Latin Kit = 7). */
     public static int drumIndex(int preset) {
-        if (preset == 120) {
-            return 7;
-        }
-        return preset / 8;
+        return preset == LATIN_PRESET ? 7 : preset / 8;
     }
 
     public boolean hasLatinKit() {
-        return this.latinSf > 0 && latinEnabled;
+        return latinSf > 0 && latinEnabled;
     }
 
     public void selectLatinKit(int chan) {
-        if (this.latinSf > 0 && latinEnabled && chan >= 0 && chan < 16) {
-            this.latinChan[chan] = true;
-            this.hatChan[chan] = false;
-            XSynth.midiPlayerProgramSelect(chan, this.latinSf, DRUMS_BANK, 120);
+        if (latinSf > 0 && latinEnabled && chan >= 0 && chan < 16) {
+            latinChan[chan] = true;
+            hatChan[chan] = false;
+            XSynth.midiPlayerProgramSelect(chan, latinSf, DRUMS_BANK, LATIN_PRESET);
             prepareHelper();
         }
     }
 
     private void leaveLatin(int chan) {
-        if (chan >= 0 && chan < 16 && this.latinChan[chan]) {
-            this.latinChan[chan] = false;
-            if (this.primarySf > 0) {
-                setSFont(chan, this.primarySf);
+        if (chan >= 0 && chan < 16 && latinChan[chan]) {
+            latinChan[chan] = false;
+            if (primarySf > 0) {
+                setSFont(chan, primarySf);
             }
         }
     }
@@ -753,13 +712,9 @@ public class Synth {
                 InputStream in = content.getAssets().open(LATIN_FILE);
                 OutputStream out = new FileOutputStream(f);
                 byte[] buff = new byte[16384];
-                while (true) {
-                    int n = in.read(buff);
-                    if (n <= 0) {
-                        break;
-                    } else {
-                        out.write(buff, 0, n);
-                    }
+                int n;
+                while ((n = in.read(buff)) > 0) {
+                    out.write(buff, 0, n);
                 }
                 out.close();
                 in.close();
@@ -771,7 +726,7 @@ public class Synth {
             if (idx >= 0) {
                 this.latinSf = this.sfonts.keyAt(idx);
             }
-        } catch (Throwable th) {
+        } catch (Throwable t) {
             this.latinSf = -1;
         }
     }
@@ -782,8 +737,10 @@ public class Synth {
         this.hatPrepared = false;
         if (name != null && name.length() != 0) {
             File file = new File(PATH_FONT + "/" + name);
-            if (this.sfonts.indexOfValue(file) < 0 && file.exists()) {
-                loadSFont(file);
+            if (this.sfonts.indexOfValue(file) < 0) {
+                if (file.exists()) {
+                    loadSFont(file);
+                }
             }
             XSynth.midiPlayerSetFallback(name);
             return;
@@ -800,7 +757,7 @@ public class Synth {
         if (Build.VERSION.SDK_INT >= 30) {
             return Environment.isExternalStorageManager();
         }
-        return c.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE") == 0;
+        return Build.VERSION.SDK_INT < 23 || c.checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE") == 0;
     }
 
     public static void configurePaths(Context c) {
@@ -891,11 +848,11 @@ public class Synth {
             }
             try {
                 new File(PATH_RECORDINGS).mkdirs();
-            } catch (Throwable th) {
+            } catch (Throwable ignored) {
             }
-            int gain = pref.getInt(Settings.SYNTH_GAIN, 4);
+            int gain = pref.getInt(Settings.SYNTH_GAIN, 3);
             setGain(gain / 10.0f);
-            int polyphony = pref.getInt(Settings.SYNTH_POLYPHONY, WAH_PROGRAM);
+            int polyphony = pref.getInt(Settings.SYNTH_POLYPHONY, 128);
             setPolyphony(polyphony);
             this.beatVelocity = (byte) pref.getInt(Settings.SYNTH_BEATVEL, 75);
             this.beatNote1 = (byte) pref.getInt(Settings.SYNTH_BEATNOTE1, 34);
@@ -905,7 +862,7 @@ public class Synth {
             setFallbackByName(pref.getString("synth_sfont_second", ""));
             latinEnabled = pref.getBoolean("latin_kit_on", true);
             XSynth.nativeAdapt = pref.getBoolean("native_adapt", false);
-            XMaster.setOn(pref.getBoolean("xmaster_on", false));
+            XMaster.setOn(pref.getBoolean("xmaster_on", true));
             this.primarySf = iLoadSFont;
             loadLatinKit(content);
             loadHat(content);
@@ -931,7 +888,7 @@ public class Synth {
             dir.mkdirs();
         }
         String[] files = content.getAssets().list(src);
-        byte[] b = new byte[Encoder.BLKSIZE];
+        byte[] b = new byte[1024];
         for (String file : files) {
             File of = new File(String.valueOf(tag) + File.separator + file);
             InputStream i = content.getAssets().open(String.valueOf(src) + File.separator + file);
@@ -954,11 +911,12 @@ public class Synth {
         XSynth.createMidiPlayer();
         XMaster.attach();
         try {
+            // Efectos maestros mas contenidos (el valor por defecto del motor es muy humedo): sala corta y chorus suave, tipo Yamaha
             XSynth.midiPlayerReverbOn(1);
             XSynth.midiPlayerReverb(0.28d, 0.6d, 0.75d, 0.15d);
             XSynth.midiPlayerChorusOn(1);
             XSynth.midiPlayerChorus(3, 0.9d, 0.3d, 5.0d, 0);
-        } catch (Throwable th) {
+        } catch (Throwable ignored) {
         }
     }
 
@@ -1008,7 +966,7 @@ public class Synth {
     }
 
     public void setGain(float gain) {
-        XSynth.midiPlayerSetGain(Math.min(10.0f, GAIN_BOOST * gain));
+        XSynth.midiPlayerSetGain(Math.min(10.0f, gain * GAIN_BOOST));
     }
 
     public float getPolyphony() {
@@ -1028,27 +986,26 @@ public class Synth {
     }
 
     public void setPreset(int chan, int val) {
-        if (val == 129 && this.singleSf > 0 && chan >= 0 && chan < 16 && chan != DRUMS_CHAN) {
+        if (val == SINGLE_PROGRAM && singleSf > 0 && chan >= 0 && chan < 16 && chan != DRUMS_CHAN) {
             selectSingle(chan);
             return;
         }
-        if (val == 128 && this.wahSf > 0 && chan >= 0 && chan < 16 && chan != DRUMS_CHAN) {
+        if (val == WAH_PROGRAM && wahSf > 0 && chan >= 0 && chan < 16 && chan != DRUMS_CHAN) {
             selectWah(chan);
             return;
         }
         if (chan >= 0 && chan < 16) {
             leaveWah(chan);
             leaveSingle(chan);
-            if (chan == DRUMS_CHAN && val == 120 && this.latinSf > 0 && latinEnabled) {
+            if (chan == DRUMS_CHAN && val == LATIN_PRESET && this.latinSf > 0 && latinEnabled) {
                 selectLatinKit(chan);
                 return;
             }
             leaveLatin(chan);
             if (chan == DRUMS_CHAN || getBank(chan) == DRUMS_BANK) {
-                selectDrumKit(chan, resolveStyleKit(0, 0, val));
+                selectDrumKit(chan, resolveStyleKit(0, 0, val)); // 0/1 = Standard clasico; el resto, el programa pedido
                 if (this.styleMix && chan >= 8) {
                     refreshVolume(chan);
-                    return;
                 }
                 return;
             }
@@ -1071,18 +1028,18 @@ public class Synth {
     }
 
     public int getBank(int chan) {
-        if (chan >= 0 && chan < 16 && (this.wahChan[chan] || this.singleChan[chan])) {
+        if (chan >= 0 && chan < 16 && (wahChan[chan] || singleChan[chan])) {
             return 0;
         }
         return XSynth.midiPlayerGetBank(chan);
     }
 
     public int getPreset(int chan) {
-        if (chan >= 0 && chan < 16 && this.wahChan[chan]) {
+        if (chan >= 0 && chan < 16 && wahChan[chan]) {
             return WAH_PROGRAM;
         }
-        if (chan >= 0 && chan < 16 && this.singleChan[chan]) {
-            return 129;
+        if (chan >= 0 && chan < 16 && singleChan[chan]) {
+            return SINGLE_PROGRAM;
         }
         return XSynth.midiPlayerGetPreset(chan);
     }
@@ -1180,8 +1137,8 @@ public class Synth {
 
     public void silenceChannels(int from, int to) {
         if (from <= 9 && to >= 8) {
-            XSynth.midiPlayerCC(7, XSynth.ALL_NOTES_OFF, 0);
-            XSynth.midiPlayerCC(6, XSynth.ALL_NOTES_OFF, 0);
+            XSynth.midiPlayerCC(HELPER_CHAN, XSynth.ALL_NOTES_OFF, 0);
+            XSynth.midiPlayerCC(HAT_CHAN, XSynth.ALL_NOTES_OFF, 0);
         }
         for (int chan = from; chan <= to && chan < 16; chan++) {
             XSynth.midiPlayerCC(chan, XSynth.ALL_NOTES_OFF, 0);
@@ -1193,6 +1150,11 @@ public class Synth {
             XSynth.midiPlayerCC(chan, XSynth.ALL_SOUND_OFF, 0);
         }
     }
+
+    // ---- compresor de dinamica del ritmo (comprime las velocidades hacia un valor objetivo por canal) ----
+    private volatile float compAmount = 0.45f;
+    private final float[] compTarget = new float[16];
+    private final float[] compStrength = new float[16];
 
     public void setCompressor(float amount) {
         this.compAmount = Math.max(0.0f, Math.min(1.0f, amount));
@@ -1211,64 +1173,67 @@ public class Synth {
 
     private int compressVelocity(int chan, int vel) {
         if (!this.styleMix || chan < 8 || this.compAmount <= 0.0f || chan == DRUMS_CHAN || getBank(chan) == DRUMS_BANK) {
-            return vel;
+            return vel; // la bateria conserva su dinamica original (como en un Yamaha)
         }
-        float t = this.compTarget[chan] > 0.0f ? this.compTarget[chan] : 92.0f;
-        float k = Math.min(1.0f, this.compAmount * (this.compStrength[chan] > 0.0f ? this.compStrength[chan] : 1.0f)) * 0.65f;
+        float t = this.compTarget[chan] > 0 ? this.compTarget[chan] : 92.0f;
+        float k = Math.min(1.0f, this.compAmount * (this.compStrength[chan] > 0 ? this.compStrength[chan] : 1.0f)) * 0.65f;
         if (chan == 10) {
-            k = Math.max(k, 0.8f);
+            k = Math.max(k, 0.8f); // bajo Yamaha: velocidades casi planas (el de la app tenia el golpe 3 dB sobre la nota sostenida)
             t = 100.0f;
         }
-        int out = Math.round(((vel - t) * (1.0f - k)) + t);
+        int out = Math.round(t + (vel - t) * (1.0f - k));
         return Math.max(1, Math.min(127, out));
     }
 
     private void noteOn(int chan, int key, int vel) {
         if (vel == 0) {
             noteOff(chan, key);
-            return;
-        }
-        if (chan >= 0 && chan < 16 && this.styleMix && this.hatChan[chan] && this.hatPrepared) {
-            if (key == 46) {
-                XSynth.midiPlayerNoteon(6, 46, Math.max(1, Math.min(127, vel)));
+        } else {
+            if (chan >= 0 && chan < 16 && this.styleMix && hatChan[chan] && hatPrepared) {
+                if (key == 46) {
+                    XSynth.midiPlayerNoteon(HAT_CHAN, 46, Math.max(1, Math.min(127, vel)));
+                    return;
+                }
+                if (key == 42 || key == 44) {
+                    XSynth.midiPlayerNoteoff(HAT_CHAN, 46); // el hi-hat cerrado/pedal corta al abierto
+                }
+            }
+            if (chan >= 0 && chan < 16 && latinChan[chan] && helperReady && redirectKey(key) >= 0) {
+                int hv = Math.max(1, Math.min(127, Math.round(compressVelocity(chan, vel) * redirectGain(key))));
+                for (int n = 0; n < redirectStack(key); n++) {
+                    XSynth.midiPlayerNoteon(HELPER_CHAN, redirectKey(key), hv);
+                }
                 return;
-            } else if (key == 42 || key == 44) {
-                XSynth.midiPlayerNoteoff(6, 46);
             }
+            XSynth.midiPlayerNoteon(chan, key, drumVelocity(chan, key, compressVelocity(chan, vel)));
         }
-        if (chan >= 0 && chan < 16 && this.latinChan[chan] && this.helperReady && redirectKey(key) >= 0) {
-            int hv = Math.max(1, Math.min(127, Math.round(compressVelocity(chan, vel) * redirectGain(key))));
-            for (int n = 0; n < redirectStack(key); n++) {
-                XSynth.midiPlayerNoteon(7, redirectKey(key), hv);
-            }
-            return;
-        }
-        int hv2 = compressVelocity(chan, vel);
-        XSynth.midiPlayerNoteon(chan, key, drumVelocity(chan, key, hv2));
     }
 
+    /** Mezcla de bateria tipo Yamaha: el open hi-hat y el pedal hi-hat mas atras, crashes algo contenidos. */
     private int drumVelocity(int chan, int key, int vel) {
-        if (!this.styleMix || chan < 8 || (chan != DRUMS_CHAN && getBank(chan) != DRUMS_BANK)) {
+        if (!this.styleMix || chan < 8 || !(chan == DRUMS_CHAN || getBank(chan) == DRUMS_BANK)) {
             return vel;
         }
         double f = 1.0d;
         if (key == 46) {
             f = 0.58d;
-        } else if (key == 44 || key == 49 || key == 57 || key == 55 || key == 52) {
+        } else if (key == 44) {
+            f = 0.85d;
+        } else if (key == 49 || key == 57 || key == 55 || key == 52) {
             f = 0.85d;
         }
-        return Math.max(1, Math.min(127, (int) Math.round(((double) vel) * f)));
+        return Math.max(1, Math.min(127, (int) Math.round(vel * f)));
     }
 
     private void noteOff(int chan, int key) {
-        if (chan >= 0 && chan < 16 && this.styleMix && this.hatChan[chan] && this.hatPrepared && key == 46) {
+        if (chan >= 0 && chan < 16 && this.styleMix && hatChan[chan] && hatPrepared && key == 46) {
+            return; // el open hi-hat suena entero (como en un Yamaha); solo lo corta el hi-hat cerrado o de pedal
+        }
+        if (chan >= 0 && chan < 16 && latinChan[chan] && helperReady && redirectKey(key) >= 0) {
+            XSynth.midiPlayerNoteoff(HELPER_CHAN, redirectKey(key));
             return;
         }
-        if (chan >= 0 && chan < 16 && this.latinChan[chan] && this.helperReady && redirectKey(key) >= 0) {
-            XSynth.midiPlayerNoteoff(7, redirectKey(key));
-        } else {
-            XSynth.midiPlayerNoteoff(chan, key);
-        }
+        XSynth.midiPlayerNoteoff(chan, key);
     }
 
     private static int tune(int ctrl, int val) {
@@ -1296,12 +1261,13 @@ public class Synth {
     public void setStyleMix(boolean on) {
         this.styleMix = on;
         if (on) {
-            this.hatPrepared = false;
+            this.hatPrepared = false; // el canal del hi-hat se vuelve a preparar por si un MIDI lo uso
             updateHat(DRUMS_CHAN);
-            updateHat(8);
+            updateHat(RHYTHM_SUB);
         }
     }
 
+    /** Master volume of the automatic accompaniment (channels 8-15). 1.0 = unchanged. */
     public float getStyleGain() {
         return this.styleGain;
     }
@@ -1317,7 +1283,7 @@ public class Synth {
         int fam = Math.max(0, Math.min(127, program)) / 8;
         double db = FAMILY_DB[fam];
         if (program >= 48 && program <= 55) {
-            db = -6.0d;
+            db = -6.0d; // cuerdas: mas contenidas (en estilos con pad fuerte)
         }
         if (chan >= 8 && chan <= 15) {
             db += ROLE_DB[chan - 8];
@@ -1327,7 +1293,7 @@ public class Synth {
 
     private int trimVolume(int chan, int val) {
         if (chan == DRUMS_CHAN || getBank(chan) == DRUMS_BANK) {
-            return Math.max(1, (int) Math.round(((double) val) * DRUM_TRIM));
+            return Math.max(1, (int) Math.round(val * DRUM_TRIM)); // medido contra el SX600: la bateria de la app salia ~2 dB mas fuerte
         }
         int out = (int) Math.round(((double) val) * familyFactor(chan, getPreset(chan)));
         return Math.max(1, Math.min(127, out));
@@ -1340,12 +1306,11 @@ public class Synth {
             } else if (ctrl == XSynth.BANK_SELECT_LSB) {
                 this.bankLsb[chan] = val;
             }
-            if ((chan == 8 || chan == DRUMS_CHAN) && this.rhythmSub && (ctrl == XSynth.BANK_SELECT_MSB || ctrl == XSynth.BANK_SELECT_LSB)) {
+            if ((chan == RHYTHM_SUB || chan == DRUMS_CHAN) && this.rhythmSub && (ctrl == XSynth.BANK_SELECT_MSB || ctrl == XSynth.BANK_SELECT_LSB)) {
                 return;
             }
         }
         int val2 = tune(ctrl, val);
-        int floor = 0;
         if (ctrl == XSynth.VOLUME_MSB && chan >= 0 && chan < 16) {
             this.baseVolume[chan] = val2;
             if (this.styleMix && chan >= 8) {
@@ -1373,18 +1338,18 @@ public class Synth {
             }
         }
         if (this.styleMix && chan >= 8 && ctrl == XSynth.EFFECTS_DEPTH3) {
+            // Las cuerdas de los teclados Yamaha llevan "ensemble": un poco de chorus para que se abran
             int prc = getPreset(chan);
             if (chan != DRUMS_CHAN && prc >= 48 && prc <= 55 && val2 < 36) {
                 val2 = 36;
             }
             if (chan <= 10) {
-                val2 = 0;
+                val2 = 0; // bateria, percusion y bajo sin chorus (el chorus los volvia "ondulados" y con efecto raro)
             }
         }
         if (this.styleMix && chan >= 8 && ctrl == XSynth.EFFECTS_DEPTH1) {
-            if (chan > 9 && chan != 10) {
-                floor = 44;
-            }
+            // Ambiente tipo teclado Yamaha: baterias y bajo secos pero con algo de sala; armonia, pads y frases con mas cola
+            int floor = (chan <= 9) ? 0 : (chan == 10 ? 0 : 44);
             int pr = getPreset(chan);
             if (pr >= 0 && pr < 8 && chan != DRUMS_CHAN) {
                 floor = 60;
@@ -1393,51 +1358,50 @@ public class Synth {
                 val2 = floor;
             }
             if (chan <= 9) {
-                val2 = (val2 * 6) / 10;
+                val2 = (val2 * 6) / 10; // bateria y percusion mas secas (la caja no debe llevar eco)
             } else if (chan == 10) {
-                val2 = (val2 * 3) / 10;
+                val2 = (val2 * 3) / 10; // bajo casi seco: sin cola cuando la nota queda sostenida
             }
         }
         XSynth.midiPlayerCC(chan, ctrl, val2);
-        if (ctrl == XSynth.VOLUME_MSB) {
-            if (chan == DRUMS_CHAN || chan == 8) {
-                syncAuxVolume();
-            }
+        if (ctrl == XSynth.VOLUME_MSB && (chan == DRUMS_CHAN || chan == RHYTHM_SUB)) {
+            syncAuxVolume();
         }
     }
 
+    /** Los canales auxiliares (open hi-hat propio y kit latino) siguen el volumen de la bateria: fade, volumen de estilo, etc. */
     private void syncAuxVolume() {
         int v = XSynth.midiPlayerGetCC(DRUMS_CHAN, XSynth.VOLUME_MSB);
         if (this.rhythmSub) {
-            v = Math.max(v, XSynth.midiPlayerGetCC(8, XSynth.VOLUME_MSB));
+            v = Math.max(v, XSynth.midiPlayerGetCC(RHYTHM_SUB, XSynth.VOLUME_MSB));
         }
-        int a = Math.max(0, Math.min(127, (int) Math.round(((double) v) * 1.27d)));
-        if (this.hatPrepared) {
-            XSynth.midiPlayerCC(6, XSynth.VOLUME_MSB, (int) Math.round(((double) a) * HAT_TRIM));
+        int a = Math.max(0, Math.min(127, (int) Math.round(v * 1.27d)));
+        if (hatPrepared) {
+            XSynth.midiPlayerCC(HAT_CHAN, XSynth.VOLUME_MSB, (int) Math.round(a * HAT_TRIM));
         }
-        if (this.helperReady) {
-            XSynth.midiPlayerCC(7, XSynth.VOLUME_MSB, a);
+        if (helperReady) {
+            XSynth.midiPlayerCC(HELPER_CHAN, XSynth.VOLUME_MSB, a);
         }
     }
 
     private void programChange(int chan, int program) {
-        if (chan == 8 && this.rhythmSub) {
+        if (chan == RHYTHM_SUB && this.rhythmSub) {
             rhythmProgram(chan, program);
             refreshVolume(chan);
             return;
         }
-        if (chan >= 0 && chan < 16 && chan != DRUMS_CHAN && chan != 8 && isSingleRequest(this.bankMsb[chan], this.bankLsb[chan], program) && this.singleSf > 0) {
+        if (chan >= 0 && chan < 16 && chan != DRUMS_CHAN && chan != RHYTHM_SUB && isSingleRequest(this.bankMsb[chan], this.bankLsb[chan], program) && this.singleSf > 0) {
             selectSingle(chan);
             return;
         }
-        if (chan >= 0 && chan < 16 && chan != DRUMS_CHAN && chan != 8 && isWahRequest(this.bankMsb[chan], this.bankLsb[chan], program) && this.wahSf > 0) {
+        if (chan >= 0 && chan < 16 && chan != DRUMS_CHAN && chan != RHYTHM_SUB && isWahRequest(this.bankMsb[chan], this.bankLsb[chan], program) && this.wahSf > 0) {
             selectWah(chan);
             return;
         }
         if (chan >= 0 && chan < 16) {
             leaveWah(chan);
             leaveSingle(chan);
-            if (this.bankMsb[chan] == 126 && this.bankLsb[chan] == 0 && ((program == 43 || program == 44) && this.latinSf > 0 && latinEnabled)) {
+            if (this.bankMsb[chan] == 126 && this.bankLsb[chan] == 0 && (program == 43 || program == 44) && this.latinSf > 0 && latinEnabled) {
                 selectLatinKit(chan);
                 return;
             }
@@ -1445,16 +1409,18 @@ public class Synth {
                 leaveLatin(chan);
             }
             if (chan == DRUMS_CHAN || this.bankMsb[chan] == 127) {
+                // Peticion de kit de bateria: se elige por nombre (Real / Standard clasico / Studio) en el soundfont principal
                 selectDrumKit(chan, resolveStyleKit(this.bankMsb[chan], this.bankLsb[chan], program));
                 if (this.styleMix && chan >= 8) {
                     refreshVolume(chan);
-                    return;
                 }
                 return;
             }
         }
         XSynth.midiPlayerProgramChange(chan, program);
         if (this.styleMix && chan >= 8 && chan != DRUMS_CHAN && getBank(chan) != DRUMS_BANK) {
+            // Si el banco pedido no existe en el soundfont, el canal conserva el instrumento anterior
+            // (p.ej. un violin de otro ritmo). Reintentar con el banco GM 0 del mismo programa.
             if (getPreset(chan) != program) {
                 XSynth.midiPlayerCC(chan, XSynth.BANK_SELECT_MSB, 0);
                 XSynth.midiPlayerCC(chan, XSynth.BANK_SELECT_LSB, 0);
@@ -1463,7 +1429,7 @@ public class Synth {
             applyPianoReverb(chan);
             try {
                 XSynth.midiPlayerSetGen(chan, 8, SoundStudio.toneFor(getPreset(chan), false));
-            } catch (Throwable th) {
+            } catch (Throwable ignored) {
             }
         }
         if (this.styleMix && chan >= 8) {
@@ -1471,6 +1437,7 @@ public class Synth {
         }
     }
 
+    /** Los pianos de los estilos llevan un poco de reverb para que no suenen secos. */
     private void applyPianoReverb(int chan) {
         int pr = getPreset(chan);
         if (pr >= 0 && pr < 8 && XSynth.midiPlayerGetCC(chan, XSynth.EFFECTS_DEPTH1) < 76) {
@@ -1542,7 +1509,7 @@ public class Synth {
             if (this.recordTrack == null) {
                 this.recordTrack = new MidiTrack();
             }
-            int millisecondsPerTick = (this.midiFile.getTempo().getMpqn() / Lame.R3MIX) / this.midiFile.getResolution();
+            int millisecondsPerTick = (this.midiFile.getTempo().getMpqn() / 1000) / this.midiFile.getResolution();
             int tick = (int) ((System.currentTimeMillis() - this.lastBeatMillis) / ((long) millisecondsPerTick));
             MidiEvent e = new EventChannel(this.lastBeatTicks + tick, (byte) 9, this.recordChan, key, vel);
             this.recordTrack.insert(e);
@@ -1555,7 +1522,7 @@ public class Synth {
             if (this.recordTrack == null) {
                 this.recordTrack = new MidiTrack();
             }
-            int millisecondsPerTick = (this.midiFile.getTempo().getMpqn() / Lame.R3MIX) / this.midiFile.getResolution();
+            int millisecondsPerTick = (this.midiFile.getTempo().getMpqn() / 1000) / this.midiFile.getResolution();
             int tick = (int) ((System.currentTimeMillis() - this.lastBeatMillis) / ((long) millisecondsPerTick));
             MidiEvent e = new EventChannel(this.lastBeatTicks + tick, (byte) 8, this.recordChan, key, (byte) 0);
             this.recordTrack.insert(e);
@@ -1586,7 +1553,7 @@ public class Synth {
                 if (this.recordTrack == null) {
                     this.recordTrack = new MidiTrack();
                 }
-                int millisecondsPerTick = (this.midiFile.getTempo().getMpqn() / Lame.R3MIX) / this.midiFile.getResolution();
+                int millisecondsPerTick = (this.midiFile.getTempo().getMpqn() / 1000) / this.midiFile.getResolution();
                 int tick = (int) ((System.currentTimeMillis() - this.lastBeatMillis) / ((long) millisecondsPerTick));
                 MidiEvent ne = new EventChannel(this.lastBeatTicks + tick, e.getType(), e.getChannel(), e.getValue1(), e.getValue2());
                 this.recordTrack.insert(ne);
@@ -1614,38 +1581,39 @@ public class Synth {
         return this.file;
     }
 
+    private volatile int loadTicket = 0;
+
+    /** Carga un MIDI en segundo plano (la interfaz no se congela) y avisa en el hilo principal al terminar. */
     public void setFileAsync(final File f, final Runnable done) {
         stop();
-        final int ticket = this.loadTicket + 1;
-        this.loadTicket = ticket;
-        final Handler h = new Handler(Looper.getMainLooper());
-        new Thread(new Runnable() { // from class: net.duceng.xsynth.Synth.1
-            @Override // java.lang.Runnable
+        final int ticket = ++this.loadTicket;
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        new Thread(new Runnable() {
+            @Override
             public void run() {
                 MidiFile mf = null;
                 if (f != null) {
                     try {
-                        FileInputStream in = new FileInputStream(f);
+                        java.io.FileInputStream in = new java.io.FileInputStream(f);
                         try {
                             mf = new MidiFile(in);
+                        } finally {
                             in.close();
-                        } catch (Throwable th) {
-                            in.close();
-                            throw th;
                         }
                     } catch (Throwable t) {
                         t.printStackTrace();
                     }
                 }
                 final MidiFile loaded = mf;
-                h.post(new Runnable() { // from class: net.duceng.xsynth.Synth.1.1
-                    @Override // java.lang.Runnable
+                h.post(new Runnable() {
+                    @Override
                     public void run() {
-                        if (ticket == Synth.this.loadTicket) {
-                            Synth.this.applyLoaded(f, loaded);
-                            if (done != null) {
-                                done.run();
-                            }
+                        if (ticket != Synth.this.loadTicket) {
+                            return;
+                        }
+                        Synth.this.applyLoaded(f, loaded);
+                        if (done != null) {
+                            done.run();
                         }
                     }
                 });
@@ -1653,19 +1621,18 @@ public class Synth {
         }, "midi-load").start();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void applyLoaded(File f, MidiFile mf) {
+    private void applyLoaded(File f, MidiFile mf) {
         stop();
         this.file = f;
         if (f == null || mf == null) {
             this.midiFile = new MidiFile();
             this.scores = new boolean[0];
-        } else {
-            this.midiFile = mf;
-            computeScores();
-            this.styleMix = false;
-            applyFileSetup();
+            return;
         }
+        this.midiFile = mf;
+        computeScores();
+        this.styleMix = false;
+        applyFileSetup();
     }
 
     public void setFile(File f) {
@@ -1725,7 +1692,7 @@ public class Synth {
                 XSynth.midiPlayerBankSelect(ch, 0);
             }
             XSynth.midiPlayerProgramChange(ch, 0);
-            if (ch == 8) {
+            if (ch == RHYTHM_SUB) {
                 this.latinChan[ch] = false;
             }
         }
@@ -1808,8 +1775,8 @@ public class Synth {
         this.pause = false;
         final int gen = this.runGen + 1;
         this.runGen = gen;
-        this.mExecutor.execute(new Runnable() { // from class: net.duceng.xsynth.Synth.2
-            @Override // java.lang.Runnable
+        this.mExecutor.execute(new Runnable() {
+            @Override
             public void run() {
                 Synth.this.playing(gen);
             }
@@ -1844,15 +1811,12 @@ public class Synth {
         playing(this.runGen);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void playing(int gen) {
+    private void playing(int gen) {
         this.playLoopActive = true;
         try {
-            try {
-                playingInner(gen);
-            } catch (RuntimeException e) {
-                Log.i("Synth", "Error reproduciendo: " + e);
-            }
+            playingInner(gen);
+        } catch (RuntimeException e) {
+            Log.i("Synth", "Error reproduciendo: " + e);
         } finally {
             this.playLoopActive = false;
         }
@@ -1862,6 +1826,7 @@ public class Synth {
         return this.playing && gen == this.runGen;
     }
 
+    /** Espera (en trozos cortos para poder parar al instante). false si se detuvo la reproduccion. */
     private boolean sleepUntil(long targetMs, int gen) {
         while (alive(gen)) {
             long d = targetMs - System.currentTimeMillis();
@@ -1878,52 +1843,32 @@ public class Synth {
         return false;
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public static int eventPriority(MidiEvent e) {
+    private static int eventPriority(MidiEvent e) {
         if (e instanceof EventChannel) {
             EventChannel c = (EventChannel) e;
-            if (c.getType() == 8) {
-                return 1;
-            }
-            if (c.getType() == 9 && c.getValue2() == 0) {
+            if (c.getType() == 8 || (c.getType() == 9 && c.getValue2() == 0)) {
                 return 1;
             }
             if (c.getType() == 9 && c.getValue2() > 0) {
                 return 2;
             }
-            return 0;
         }
         return 0;
     }
 
-    /* JADX WARN: Code duplicated, block: B:160:0x03da */
-    /* JADX WARN: Code duplicated, block: B:161:0x03dc */
-    /* JADX WARN: Code duplicated, block: B:169:0x03ec */
-    /* JADX WARN: Code duplicated, block: B:171:0x03f4 */
-    /* JADX WARN: Code duplicated, block: B:206:? */
-    /* JADX WARN: Code duplicated, block: B:207:? */
     private void playingInner(int gen) {
-        int tick;
-        int lastTick;
-        int idx;
-        boolean z;
-        boolean current;
-        int lastTick2;
-        int beatTicks;
-        boolean metronomeOnly;
-        int beatTicks2;
         if (this.statusListener != null) {
             this.statusListener.onStatusChanged(true);
         }
         MetaTempo tempo = this.midiFile.getTempo();
         MetaTimeSignature ts = this.midiFile.getTimeSignature();
-        int res = Math.max(1, this.midiFile.getResolution());
-        int beatTicks3 = res * 4;
-        for (int k = 0; k < ts.getDenominator() && beatTicks3 > 1; k++) {
-            beatTicks3 /= 2;
+        final int res = Math.max(1, this.midiFile.getResolution());
+        int beatTicks = res * 4;
+        for (int k = 0; k < ts.getDenominator() && beatTicks > 1; k++) {
+            beatTicks /= 2;
         }
-        int k2 = ts.getNumerator();
-        int idx2 = Math.max(1, k2);
+        final int perBar = Math.max(1, (int) ts.getNumerator());
+
         ArrayList<MidiEvent> list = new ArrayList<>();
         for (MidiTrack t : this.midiFile.getTracks()) {
             list.addAll(t.getEvents());
@@ -1931,233 +1876,183 @@ public class Synth {
         if (this.recordTrack != null) {
             list.addAll(this.recordTrack.getEvents());
         }
-        boolean metronomeOnly2 = list.isEmpty();
-        int lastTick3 = 0;
+        boolean metronomeOnly = list.isEmpty();
+        int lastTick = 0;
         for (MidiEvent e : list) {
-            lastTick3 = Math.max(lastTick3, e.getTick());
+            lastTick = Math.max(lastTick, e.getTick());
         }
-        int idx3 = 0;
-        if (metronomeOnly2) {
-            int i = 0;
-            while (i < idx2) {
-                list.add(new EventChannel(i * beatTicks3, (byte) 9, DRUMS_CHAN, i == 0 ? this.beatNote1 : this.beatNote2, (byte) -1));
-                i++;
+        // marcas de pulso (metronomo y avance del cursor de la partitura)
+        int idx = 0;
+        int endTick;
+        if (metronomeOnly) {
+            for (int i = 0; i < perBar; i++) {
+                list.add(new EventChannel(i * beatTicks, (byte) 9, DRUMS_CHAN, i == 0 ? this.beatNote1 : this.beatNote2, (byte) -1));
             }
-            tick = idx2 * beatTicks3;
+            endTick = perBar * beatTicks;
         } else {
-            int tick2 = 0;
+            int tick = 0;
             while (true) {
-                list.add(new EventChannel(tick2, (byte) 9, DRUMS_CHAN, idx3 % idx2 == 0 ? this.beatNote1 : this.beatNote2, (byte) -1));
-                idx3++;
-                if (tick2 > lastTick3) {
+                list.add(new EventChannel(tick, (byte) 9, DRUMS_CHAN, idx % perBar == 0 ? this.beatNote1 : this.beatNote2, (byte) -1));
+                idx++;
+                if (tick > lastTick) {
                     break;
                 }
-                int beatTicks4 = beatTicks3;
-                tick2 += beatTicks4;
-                beatTicks3 = beatTicks4;
+                tick += beatTicks;
             }
-            tick = tick2 + beatTicks3;
+            endTick = tick + beatTicks;
         }
-        Collections.sort(list, new Comparator<MidiEvent>() { // from class: net.duceng.xsynth.Synth.3
-            @Override // java.util.Comparator
+        Collections.sort(list, new Comparator<MidiEvent>() {
+            @Override
             public int compare(MidiEvent a, MidiEvent b) {
                 int ta = a.getTick();
                 int tb = b.getTick();
                 if (ta != tb) {
                     return ta < tb ? -1 : 1;
                 }
-                return Synth.eventPriority(a) - Synth.eventPriority(b);
+                return eventPriority(a) - eventPriority(b);
             }
         });
+
         if (this.recording) {
-            long beatMs = Math.max(1, tempo.getMpqn() / Lame.R3MIX);
-            int i2 = 0;
-            while (true) {
-                if (i2 >= idx2 || !alive(gen)) {
-                    lastTick = lastTick3;
-                    idx = idx3;
-                    break;
-                }
-                byte b = DRUMS_CHAN;
-                MetaTimeSignature ts2 = ts;
-                byte b2 = this.beatNote2;
-                int perBar = idx2;
-                int perBar2 = this.beatVelocity;
-                noteOn(b, b2, perBar2);
-                lastTick = lastTick3;
-                idx = idx3;
+            long beatMs = Math.max(1, tempo.getMpqn() / 1000);
+            for (int i = 0; i < perBar && alive(gen); i++) {
+                noteOn(DRUMS_CHAN, this.beatNote2, this.beatVelocity);
                 if (!sleepUntil(System.currentTimeMillis() + beatMs, gen)) {
                     break;
                 }
-                i2++;
-                lastTick3 = lastTick;
-                idx3 = idx;
-                ts = ts2;
-                idx2 = perBar;
             }
-        } else {
-            lastTick = lastTick3;
-            idx = idx3;
         }
-        int lastTick4 = tempo.getMpqn();
-        int baseMpqn = Math.max(1, lastTick4);
+
+        final int baseMpqn = Math.max(1, tempo.getMpqn());
         boolean first = true;
         while (alive(gen)) {
-            int startTick = first ? this.lastBeatTicks : 0;
-            boolean first2 = false;
+            final int startTick = first ? this.lastBeatTicks : 0;
+            first = false;
             double curMpqn = baseMpqn;
-            double curMpqn2 = curMpqn;
             double wall = System.currentTimeMillis();
             int prevTick = startTick;
-            Iterator<MidiEvent> it = list.iterator();
-            while (true) {
-                if (it.hasNext()) {
-                    lastTick2 = lastTick;
-                    MidiEvent event = it.next();
-                    if (!alive(gen)) {
-                        beatTicks = beatTicks3;
-                        metronomeOnly = metronomeOnly2;
-                        break;
-                    } else {
-                        int tk = event.getTick();
-                        if (tk >= startTick) {
-                            beatTicks = beatTicks3;
-                            if (tk <= prevTick) {
-                                metronomeOnly = metronomeOnly2;
-                            } else {
-                                metronomeOnly = metronomeOnly2;
-                                double factor = ((double) tempo.getMpqn()) / ((double) baseMpqn);
-                                double d = ((((double) (tk - prevTick)) * curMpqn2) * factor) / 1000.0d;
-                                double factor2 = res;
-                                wall += d / factor2;
-                                prevTick = tk;
-                                long now = System.currentTimeMillis();
-                                if (wall < now - 250) {
-                                    wall = now;
-                                }
-                                if (!sleepUntil((long) wall, gen)) {
-                                    break;
-                                }
-                            }
-                            if (event instanceof MetaTempo) {
-                                int m = ((MetaTempo) event).getMpqn();
-                                if (m > 0) {
-                                    metronomeOnly2 = metronomeOnly;
-                                    curMpqn2 = m;
-                                    beatTicks3 = beatTicks;
-                                }
-                            } else if (event instanceof EventChannel) {
-                                EventChannel ec = (EventChannel) event;
-                                int chan = ec.getChannel() & StySection.Phrase2;
-                                if (!this.mutes[chan] || ec.getValue2() == -1) {
-                                    switch (ec.getType()) {
-                                        case 8:
-                                            noteOff(chan, ec.getValue1());
-                                            break;
-                                        case 9:
-                                            if (ec.getValue2() != -1) {
-                                                noteOn(chan, ec.getValue1(), ec.getValue2());
-                                            } else {
-                                                if (this.beating) {
-                                                    noteOn(chan, ec.getValue1(), this.beatVelocity);
-                                                }
-                                                this.lastBeatMillis = System.currentTimeMillis();
-                                                this.lastBeatTicks = ec.getTick();
-                                                BeatListener bl = this.beatListener;
-                                                if (bl != null) {
-                                                    bl.onBeating(ec.getTick());
-                                                }
-                                            }
-                                            break;
-                                        case 11:
-                                            controlChange(chan, ec.getValue1(), ec.getValue2());
-                                            break;
-                                        case 12:
-                                            programChange(chan, ec.getValue1());
-                                            break;
-                                        case MusicScore.TitleHeight /* 14 */:
-                                            pitchBend(chan, ((ec.getValue2() & 127) << 7) | (ec.getValue1() & 127));
-                                            break;
-                                    }
-                                }
-                            }
-                            metronomeOnly2 = metronomeOnly;
-                            wall = wall;
-                            beatTicks3 = beatTicks;
-                        } else if (event instanceof MetaTempo) {
-                            int m0 = ((MetaTempo) event).getMpqn();
-                            if (m0 > 0) {
-                                curMpqn2 = m0;
-                            }
-                        } else {
-                            if (!(event instanceof EventChannel)) {
-                                beatTicks2 = beatTicks3;
-                            } else {
-                                EventChannel c = (EventChannel) event;
-                                int ch = c.getChannel() & StySection.Phrase2;
-                                beatTicks2 = beatTicks3;
-                                if (c.getType() == 12) {
-                                    programChange(ch, c.getValue1());
-                                } else if (c.getType() == 11) {
-                                    controlChange(ch, c.getValue1(), c.getValue2());
-                                } else if (c.getType() == 14) {
-                                    pitchBend(ch, ((c.getValue2() & 127) << 7) | (c.getValue1() & 127));
-                                }
-                            }
-                            beatTicks3 = beatTicks2;
-                        }
-                    }
-                } else {
-                    lastTick2 = lastTick;
-                    beatTicks = beatTicks3;
-                    metronomeOnly = metronomeOnly2;
+            for (MidiEvent event : list) {
+                if (!alive(gen)) {
                     break;
                 }
-            }
-            if (alive(gen)) {
-                double factor3 = ((double) tempo.getMpqn()) / ((double) baseMpqn);
-                int endTick = tick;
-                if (sleepUntil((long) (wall + ((((((double) Math.max(0, tick - prevTick)) * curMpqn2) * factor3) / 1000.0d) / ((double) res))), gen)) {
-                    if (metronomeOnly) {
-                        this.lastBeatTicks = 0;
-                        tick = endTick;
-                        idx = idx;
-                        lastTick = lastTick2;
-                        list = list;
-                        first = first2;
-                        metronomeOnly2 = metronomeOnly;
-                        beatTicks3 = beatTicks;
-                    } else if (!this.recording) {
-                        if (gen == this.runGen) {
-                            this.playing = false;
-                            this.pause = false;
+                int tk = event.getTick();
+                if (tk < startTick) {
+                    // al reanudar: solo se reaplica el estado (programas / controles), sin notas
+                    if (event instanceof MetaTempo) {
+                        int m0 = ((MetaTempo) event).getMpqn();
+                        if (m0 > 0) {
+                            curMpqn = m0;
                         }
-                    } else {
-                        long beatMs2 = Math.max(1, tempo.getMpqn() / Lame.R3MIX);
-                        long next = System.currentTimeMillis();
-                        while (alive(gen)) {
-                            if (this.beating) {
-                                noteOn(DRUMS_CHAN, this.beatNote2, this.beatVelocity);
-                            }
-                            this.lastBeatMillis = System.currentTimeMillis();
-                            this.lastBeatTicks += beatTicks;
-                            long next2 = next + beatMs2;
-                            if (sleepUntil(next2, gen)) {
-                                next = next2;
-                                tempo = tempo;
-                            }
+                    } else if (event instanceof EventChannel) {
+                        EventChannel c = (EventChannel) event;
+                        int ch = c.getChannel() & 15;
+                        if (c.getType() == 12) {
+                            programChange(ch, c.getValue1());
+                        } else if (c.getType() == 11) {
+                            controlChange(ch, c.getValue1(), c.getValue2());
+                        } else if (c.getType() == 14) {
+                            pitchBend(ch, ((c.getValue2() & 127) << 7) | (c.getValue1() & 127));
                         }
                     }
+                    continue;
+                }
+                if (tk > prevTick) {
+                    double factor = ((double) tempo.getMpqn()) / ((double) baseMpqn);
+                    wall += (((double) (tk - prevTick)) * curMpqn * factor) / 1000.0d / ((double) res);
+                    prevTick = tk;
+                    long now = System.currentTimeMillis();
+                    if (wall < now - 250) {
+                        wall = now; // nos quedamos atras: no intentar recuperar de golpe
+                    }
+                    if (!sleepUntil((long) wall, gen)) {
+                        break;
+                    }
+                }
+                if (event instanceof MetaTempo) {
+                    int m = ((MetaTempo) event).getMpqn();
+                    if (m > 0) {
+                        curMpqn = m;
+                    }
+                    continue;
+                }
+                if (!(event instanceof EventChannel)) {
+                    continue;
+                }
+                EventChannel ec = (EventChannel) event;
+                int chan = ec.getChannel() & 15;
+                if (this.mutes[chan] && ec.getValue2() != -1) {
+                    continue;
+                }
+                switch (ec.getType()) {
+                    case 8:
+                        noteOff(chan, ec.getValue1());
+                        break;
+                    case 9:
+                        if (ec.getValue2() == -1) {
+                            if (this.beating) {
+                                noteOn(chan, ec.getValue1(), this.beatVelocity);
+                            }
+                            this.lastBeatMillis = System.currentTimeMillis();
+                            this.lastBeatTicks = ec.getTick();
+                            BeatListener bl = this.beatListener;
+                            if (bl != null) {
+                                bl.onBeating(ec.getTick());
+                            }
+                        } else {
+                            noteOn(chan, ec.getValue1(), ec.getValue2());
+                        }
+                        break;
+                    case 11:
+                        controlChange(chan, ec.getValue1(), ec.getValue2());
+                        break;
+                    case 12:
+                        programChange(chan, ec.getValue1());
+                        break;
+                    case 14:
+                        pitchBend(chan, ((ec.getValue2() & 127) << 7) | (ec.getValue1() & 127));
+                        break;
+                    default:
+                        break;
                 }
             }
+            if (!alive(gen)) {
+                break;
+            }
+            // fin del recorrido: esperar el ultimo pulso
+            double factor2 = ((double) tempo.getMpqn()) / ((double) baseMpqn);
+            wall += (((double) Math.max(0, endTick - prevTick)) * curMpqn * factor2) / 1000.0d / ((double) res);
+            if (!sleepUntil((long) wall, gen)) {
+                break;
+            }
+            if (metronomeOnly) {
+                this.lastBeatTicks = 0;
+                continue;
+            }
+            if (this.recording) {
+                // seguir con el metronomo mientras se graba, hasta que se pare
+                long beatMs2 = Math.max(1, tempo.getMpqn() / 1000);
+                long next = System.currentTimeMillis();
+                while (alive(gen)) {
+                    if (this.beating) {
+                        noteOn(DRUMS_CHAN, this.beatNote2, this.beatVelocity);
+                    }
+                    this.lastBeatMillis = System.currentTimeMillis();
+                    this.lastBeatTicks += beatTicks;
+                    next += beatMs2;
+                    if (!sleepUntil(next, gen)) {
+                        break;
+                    }
+                }
+            } else if (gen == this.runGen) {
+                // la cancion termino sola
+                this.playing = false;
+                this.pause = false;
+            }
+            break;
         }
-        if (gen == this.runGen) {
-            z = true;
-        } else {
-            z = false;
-        }
-        current = z;
-        if (current) {
+        // limpieza (solo si seguimos siendo la ejecucion vigente)
+        boolean current = gen == this.runGen;
+        if (current && !this.pause) {
             this.lastBeatTicks = 0;
         }
         allNotesoff();

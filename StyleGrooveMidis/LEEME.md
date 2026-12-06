@@ -1,12 +1,48 @@
-# StyleGrooveMidi's - proyecto reconstruido (6 dic)
-Reconstruido desde el fuente descompilado del APK 18 (incluye todos los cambios anteriores: kits, master, hi-hat propio, fade, cambio de ritmo suave).
-- Build: GitHub Actions (.github/workflows/build.yml) -> gradle :app:assembleDebug.
-- libxmaster.so / libxsynth.so van precompiladas en app/src/main/jniLibs (el fuente C de xmaster no se conserva).
-- Al venir de una descompilacion, el primer build puede mostrar errores menores de compilacion: mandarlos y se corrigen.
+# StyleGrooveMidi's – proyecto Android Studio
 
-## Transposicion NTT exacta de Yamaha (portada de sra / libsracore, AGPLv3)
-- app/src/main/resources/ntt_tables.bin: tablas NTT de Yamaha (34 acordes origen x 34 destino x 12 notas) para Melody, Chord, Bass, Melodic/Harmonic/Natural minor.
-- midi/NttTables.java: carga las tablas y aplica el algoritmo de sty_filter_note() (NTR Root Trans / Root Fixed, High Key, limites de nota).
-- StySection.transposeNote lo usa para NTT 1-8; Dorian, Guitar y casos raros siguen con el metodo anterior.
-- Probado fuera de Android con un acorde C: Maj->min baja E y B; Maj->7th baja B; Gm/F desplazan la octava segun High Key.
-- Licencia: sra es AGPLv3; uso personal sin problema, si se distribuye la app hay que abrir su codigo.
+## Cómo compilar el APK
+**Opción A – Android Studio (PC):** abre esta carpeta (File ▸ Open), espera el Gradle Sync y pulsa
+*Build ▸ Build APK(s)*. El APK queda en `app/build/outputs/apk/debug/`.
+
+**Opción B – solo con el móvil (GitHub Actions):** sube esta carpeta a un repositorio nuevo de GitHub.
+En la pestaña *Actions* se ejecuta solo `Build APK` (archivo `.github/workflows/build.yml`) y al terminar
+descargas el APK en *Artifacts ▸ XMidi-debug-apk*.
+
+## Qué cambió
+- Tema negro + dorado en toda la app (barra superior, listas, guitarra, piano, metrónomo, diálogos).
+- Pantalla de ritmos rediseñada (`res/layout/drums.xml`, `voice_panel.xml`, `Drums.java`, `widgets/KeyPad.java`).
+- LEDs: naranja = sección actual, azul = disponible, parpadeo al compás en Fill In / Intro / Ending / Break.
+- Icono de batería azul/naranja alternando por pulso mientras suena el ritmo.
+- BREAK nuevo, AUTO FILL IN y FADE IN/OUT como en el Yamaha, TEMPO BPM y VOLUME STY.
+- VOICE RIGHT 1 / 2 (dos instrumentos a la vez; toca el panel para cambiar instrumento, sf2, volumen y reverb).
+- HARMONY / ARPEGGIO (toque = on/off, mantener pulsado = elegir tipo).
+- Icono nuevo y nombre "StyleGrooveMidi's".
+- Archivos de lógica tocados: `StyleEngine.java`, `Synth.java`, `Chords.java`, `RightHand.java` (nuevo), `PianoBoard.java` (arreglo de un error del decompilador).
+
+## Masterizacion nativa (libxmaster.so)
+- Codigo: `app/src/main/cpp/xmaster.h` (DSP) y `xmaster.c` (enganche). Binario precompilado solo para arm64-v8a en `jniLibs/arm64-v8a/libxmaster.so`.
+- Se engancha en `Enqueue` del buffer-queue OpenSL del motor (variable global `libxsynth.so+0x1a168`) y aplica EQ de 8 bandas, compresor y limitador.
+- Recompilar (clang con lld, sin NDK): ver cabecera de `xmaster.c`; necesita librerias stub libc/libm/libdl para enlazar.
+
+## Kits de bateria (Yamaha-SX700 GM)
+- Los tres "Standard" del soundfont: 1 = Real Drum Kit, 2 = Standard Kit clasico, 3 = Studio Kit. Los nombres/roles se detectan del soundfont (`Synth.kitRoles`).
+- Un ritmo que pide 127/0/0 o 127/0/1 usa el clasico; 127/0/2 -> Studio; 127/LSB>0 -> Real. Cada peticion nueva se anota en `net.duceng/XMidi/kits.log` para ajustar la tabla (`Synth.resolveStyleKit`).
+- Open hi-hat (tecla 46) del kit clasico reemplazado por `assets/OpenHat_v1.sf2` (canal auxiliar 6, el hi-hat cerrado/pedal lo corta).
+
+## Ajuste medido contra grabaciones (app vs SX600)
+- Bajo: -6,2 dB (la app salia 6 dB mas fuerte), velocidades casi planas (el golpe inicial sobresalia ~3 dB).
+- Bateria: -2 dB; open hi-hat propio: ~-10 dB (picos 10 dB sobre el Yamaha).
+- El open hi-hat propio (canal 6) y el kit latino (canal 7) ahora siguen el volumen de la bateria: fade in/out y volumen de estilo.
+- Secuenciador del estilo: espera activa en el ultimo ~1,2 ms antes de cada golpe (en la grabacion la app tenia ~10 ms de temblor entre golpes; el Yamaha ~2 ms).
+
+### Correccion (2.a pasada)
+- Secuenciador: se revirtio la espera activa (no mejoraba y podia quitar CPU al audio).
+- Cambio de ritmo en vivo: el volumen baja ~130 ms antes de cambiar y el estilo nuevo entra con rampa de ~280 ms (sin cortes secos).
+- Master: la grabacion completa mostraba 4-5 dB de menos en 2-8 kHz y 4 dB en 250-500 Hz. Se subieron esos tramos, compresion mas suave (relacion 1,6), estereo en graves desde 90 Hz y panoramas de acordes mas abiertos.
+
+## Version 3 (base original + mejoras)
+- Base: el proyecto original (codigo fuente real, no la reconstruccion descompilada). Mantiene LAME real para grabar MP3, libxmaster y todos los ajustes anteriores.
+- Tablas NTT exactas de Yamaha (NttTables + ntt_tables.bin, portadas de sra, AGPLv3) para las notas que no pasan por el ajuste de acordes.
+- Reporte de cierres inesperados: Download/StyleGroove_crash.txt (CrashApp).
+- Master (xmaster.h) reajustado con grabaciones del mismo ritmo (app sin master vs Yamaha SX600): mas graves (38/70/125 Hz), menos medios (330/800 Hz), menos presencia en 3,2 kHz, compresor 2:1 con ganancia 6 dB y saturacion suave 1,5. Resultado simulado en escritorio: nivel -15,6 dBFS (Yamaha -15,4), factor de cresta 15 dB (Yamaha 15,4), bandas de 1/3 de octava a +-3 dB salvo 40 Hz (+5).
+- libxmaster.so recompilado con clang (sin NDK) con los mismos imports/exports que antes. No probado en dispositivo.

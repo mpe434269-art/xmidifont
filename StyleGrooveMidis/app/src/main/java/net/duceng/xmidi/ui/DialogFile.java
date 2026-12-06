@@ -12,7 +12,7 @@ import net.duceng.xmidi.Keyboard;
 import net.duceng.xmidi.util.AdapterExplorer;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes5.dex */
+/* JADX INFO: loaded from: classes4.dex */
 public class DialogFile extends XDialog {
     private AdapterExplorer ae;
     private Context context;

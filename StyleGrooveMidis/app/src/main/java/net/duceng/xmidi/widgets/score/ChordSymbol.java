@@ -6,7 +6,7 @@ import android.graphics.RectF;
 import java.util.ArrayList;
 import net.duceng.xmidi.widgets.MusicScore;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class ChordSymbol implements MusicSymbol {
     private AccidSymbol[] accidsymbols;
     private Clef clef;
@@ -22,7 +22,6 @@ public class ChordSymbol implements MusicSymbol {
     public ChordSymbol(ArrayList<Note> midinotes, MidiKey key, MidiTime time, Clef c, MusicScore score) {
         NoteDuration dur2;
         int change;
-        NoteDuration dur3;
         Stem stem;
         int len = midinotes.size();
         this.hastwostems = false;
@@ -40,44 +39,39 @@ public class ChordSymbol implements MusicSymbol {
         this.notedata = createNoteData(midinotes, key, time);
         this.accidsymbols = CreateAccidSymbols(this.notedata, this.clef);
         NoteDuration dur1 = this.notedata[0].duration;
-        NoteDuration dur4 = dur1;
+        NoteDuration dur3 = dur1;
         int i2 = 0;
         while (true) {
             if (i2 >= this.notedata.length) {
-                NoteDuration dur5 = dur4;
-                dur2 = dur5;
+                dur2 = dur3;
                 change = -1;
                 break;
+            }
+            dur3 = this.notedata[i2].duration;
+            if (dur1 == dur3) {
+                i2++;
             } else {
-                dur4 = this.notedata[i2].duration;
-                if (dur1 == dur4) {
-                    i2++;
-                } else {
-                    int change2 = i2;
-                    dur2 = dur4;
-                    change = change2;
-                    break;
-                }
+                int change2 = i2;
+                dur2 = dur3;
+                change = change2;
+                break;
             }
         }
-        if (dur1 == dur2) {
-            dur3 = dur2;
+        if (dur1 != dur2) {
+            this.hastwostems = true;
+            stem = null;
+            this.stem1 = new Stem(this.notedata[0].whitenote, this.notedata[change - 1].whitenote, dur1, 2, NotesOverlap(this.notedata, 0, change));
+            this.stem2 = new Stem(this.notedata[change].whitenote, this.notedata[this.notedata.length - 1].whitenote, dur2, 1, NotesOverlap(this.notedata, change, this.notedata.length));
+        } else {
+            stem = null;
             int direction = StemDirection(this.notedata[0].whitenote, this.notedata[this.notedata.length - 1].whitenote, this.clef);
             this.stem1 = new Stem(this.notedata[0].whitenote, this.notedata[this.notedata.length - 1].whitenote, dur1, direction, NotesOverlap(this.notedata, 0, this.notedata.length));
             this.stem2 = null;
-            stem = null;
-        } else {
-            this.hastwostems = true;
-            int change3 = change;
-            dur3 = dur2;
-            this.stem1 = new Stem(this.notedata[0].whitenote, this.notedata[change - 1].whitenote, dur1, 2, NotesOverlap(this.notedata, 0, change));
-            this.stem2 = new Stem(this.notedata[change3].whitenote, this.notedata[this.notedata.length - 1].whitenote, dur3, 1, NotesOverlap(this.notedata, change3, this.notedata.length));
-            stem = null;
         }
         if (dur1 == NoteDuration.Whole) {
             this.stem1 = stem;
         }
-        if (dur3 == NoteDuration.Whole) {
+        if (dur2 == NoteDuration.Whole) {
             this.stem2 = stem;
         }
         this.width = getMinWidth();
@@ -414,31 +408,29 @@ public class ChordSymbol implements MusicSymbol {
                 int dist = note.whitenote.Dist(top);
                 int y = ytop - 1;
                 if (dist >= 2) {
-                    int y2 = y;
                     int i3 = 2;
                     while (i3 <= dist) {
-                        int y3 = y2 - 8;
-                        int y4 = xnote - 1;
-                        canvas.drawLine(y4, y3, xnote + 10 + 1, y3, paint);
+                        int y2 = y - 8;
+                        int y3 = xnote - 1;
+                        canvas.drawLine(y3, y2, xnote + 10 + 1, y2, paint);
                         i3 += 2;
-                        y2 = y3;
                         dist = dist;
+                        y = y2;
                     }
                 }
                 WhiteNote bottom = top.Add(-8);
-                int y5 = (ytop + 32) - 1;
+                int y4 = (ytop + 32) - 1;
                 int dist2 = bottom.Dist(note.whitenote);
                 if (dist2 >= 2) {
-                    int y6 = y5;
                     int i4 = 2;
                     while (i4 <= dist2) {
-                        int y7 = y6 + 8;
-                        int y8 = xnote - 1;
-                        canvas.drawLine(y8, y7, xnote + 10 + 1, y7, paint);
+                        int y5 = y4 + 8;
+                        int y6 = xnote - 1;
+                        canvas.drawLine(y6, y5, xnote + 10 + 1, y5, paint);
                         i4 += 2;
-                        y6 = y7;
                         dist2 = dist2;
                         bottom = bottom;
+                        y4 = y5;
                     }
                 }
                 i = i2 + 1;
@@ -548,9 +540,15 @@ public class ChordSymbol implements MusicSymbol {
             direction = StemDirection(note1, note2, chords[0].getClef());
         }
         if (direction == 1) {
-            return Math.abs(firstStem.getTop().Dist(lastStem.getTop())) < 11;
+            if (Math.abs(firstStem.getTop().Dist(lastStem.getTop())) >= 11) {
+                return false;
+            }
+            return true;
         }
-        return Math.abs(firstStem.getBottom().Dist(lastStem.getBottom())) < 11;
+        if (Math.abs(firstStem.getBottom().Dist(lastStem.getBottom())) >= 11) {
+            return false;
+        }
+        return true;
     }
 
     public static void CreateBeam(ChordSymbol[] chords, int spacing) {

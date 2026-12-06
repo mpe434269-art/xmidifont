@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.duceng.midi.EventChannel;
 
-/* JADX INFO: loaded from: classes6.dex */
+/* JADX INFO: loaded from: classes5.dex */
 public class Rhythm {
     protected int id = 0;
     protected byte beat = (byte) 4;
@@ -58,7 +58,7 @@ public class Rhythm {
     }
 
     public List<EventChannel> getNotes(Chords.Chord chord) {
-        int tickAdd2;
+        int tickAdd;
         ArrayList<EventChannel> notes = new ArrayList<>();
         int totalTick = this.beat * 480;
         int durTick = totalTick / this.durs;
@@ -73,13 +73,13 @@ public class Rhythm {
                 }
                 notesTmp.clear();
                 if (rchord.mod == 1) {
-                    tickAdd2 = 5;
+                    tickAdd = 5;
                 } else {
-                    int tickAdd = rchord.mod;
-                    tickAdd2 = tickAdd == 2 ? 40 : 0;
+                    int tickAdd2 = rchord.mod;
+                    tickAdd = tickAdd2 == 2 ? 40 : 0;
                 }
                 for (int i = 0; i < rchord.chord.length; i++) {
-                    EventChannel e = new EventChannel(tick + (tickAdd2 * i), (byte) 9, (byte) 0, chord.gnotes[6 - rchord.chord[i]], (byte) 80);
+                    EventChannel e = new EventChannel(tick + (tickAdd * i), (byte) 9, (byte) 0, chord.gnotes[6 - rchord.chord[i]], (byte) 80);
                     notes.add(e);
                     notesTmp.add(e);
                 }
@@ -95,13 +95,13 @@ public class Rhythm {
 
     public void draw(Canvas canvas, int w, int h) {
         RChord curr;
-        int i;
-        RChord curr2;
         int c;
+        int lx2;
+        int dur_len;
         int lx3;
+        RChord curr2;
         Rhythm rhythm = this;
         Paint paint = new Paint();
-        int i2 = 1;
         paint.setAntiAlias(true);
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(Color.argb(255, 144, 144, 144));
@@ -112,163 +112,131 @@ public class Rhythm {
         int dur_len2 = ((w * 80) / 96) / rhythm.chords.size();
         int dur_x2 = lx1 + (dur_len2 / 2);
         int beat_durs = rhythm.durs / rhythm.beat;
-        for (int i3 = 0; i3 < 6; i3++) {
-            canvas.drawLine(lx1, ly[i3], dur_x, ly[i3], paint);
+        for (int i = 0; i < 6; i++) {
+            canvas.drawLine(lx1, ly[i], dur_x, ly[i], paint);
         }
         canvas.drawLine(lx1, ly[0], lx1, ly[5], paint);
         canvas.drawLine(dur_x, ly[0], dur_x, ly[5], paint);
+        boolean lining = false;
+        int i2 = 0;
         int dur_x3 = dur_x2;
         int dur_n = 0;
-        int dur_x4 = dur_x;
-        int dur_len3 = dur_len2;
-        int dur_x5 = 0;
-        int dur_len4 = 0;
-        while (dur_len4 < rhythm.chords.size()) {
-            RChord curr3 = rhythm.chords.get(dur_len4);
-            RChord prev = dur_len4 > 0 ? rhythm.chords.get(dur_len4 - 1) : null;
+        while (i2 < rhythm.chords.size()) {
+            RChord curr3 = rhythm.chords.get(i2);
+            RChord prev = i2 > 0 ? rhythm.chords.get(i2 - 1) : null;
             RChord prev2 = prev;
-            RChord rChord = dur_len4 < rhythm.chords.size() + (-1) ? rhythm.chords.get(dur_len4 + 1) : null;
+            RChord rChord = i2 < rhythm.chords.size() + (-1) ? rhythm.chords.get(i2 + 1) : null;
             if (curr3.keep) {
                 curr3.chord = prev2.chord;
                 curr3.mod = prev2.mod;
             }
-            int lmax = Math.max((int) curr3.chord[0], (int) curr3.chord[curr3.chord.length - i2]);
-            int lmin = Math.min((int) curr3.chord[0], (int) curr3.chord[curr3.chord.length - i2]);
+            int lmax = Math.max((int) curr3.chord[0], (int) curr3.chord[curr3.chord.length - 1]);
+            int lmin = Math.min((int) curr3.chord[0], (int) curr3.chord[curr3.chord.length - 1]);
             if (curr3.keep) {
-                canvas.drawArc(new RectF(dur_x3 - dur_len3, ly[lmin - 1] - ((dur_len3 * 2) / 3), dur_x3, ly[lmin - 1] + ((dur_len3 * 1) / 3)), 195.0f, 150.0f, false, paint);
+                canvas.drawArc(new RectF(dur_x3 - dur_len2, ly[lmin - 1] - ((dur_len2 * 2) / 3), dur_x3, ly[lmin - 1] + ((dur_len2 * 1) / 3)), 195.0f, 150.0f, false, paint);
             }
-            int dur_len5 = dur_len3;
-            int dur_x6 = dur_x4;
-            int dur_x7 = dur_x3;
             int c2 = 0;
             while (true) {
                 curr = curr3;
                 if (c2 >= curr.chord.length) {
                     break;
                 }
-                Rhythm rhythm2 = rhythm;
-                int lx2 = lx1;
-                int dur_x8 = dur_x2;
                 if (curr.mod == 0) {
-                    int dur_x9 = dur_x7;
-                    lx3 = dur_x9;
-                    c = c2;
-                    canvas.drawLine(dur_x9 - (lh / 2), ly[curr.chord[c2] - 1] - (lh / 2), (lh / 2) + dur_x9, ly[curr.chord[c2] - 1] + (lh / 2), paint);
-                    canvas.drawLine(lx3 - (lh / 2), ly[curr.chord[c] - 1] + (lh / 2), (lh / 2) + lx3, ly[curr.chord[c] - 1] - (lh / 2), paint);
+                    int dur_x4 = dur_x3;
+                    lx2 = dur_x;
+                    lx3 = dur_x4;
+                    dur_len = dur_len2;
                     curr2 = curr;
-                } else {
-                    int c3 = c2;
-                    int lx4 = dur_x7;
-                    if (curr.mod != 1) {
-                        i = 2;
-                        if (curr.mod != 2) {
-                            c2 = c3;
-                            curr3 = curr;
-                        }
-                        curr2 = curr3;
-                        c = c2;
-                        lx3 = lx4;
-                    } else {
-                        i = 2;
-                    }
-                    if (curr.mod == i) {
-                        float[] fArr = new float[i];
-                        // fill-array-data instruction
-                        fArr[0] = 4.0f;
-                        fArr[1] = 4.0f;
-                        PathEffect effects = new DashPathEffect(fArr, 0.0f);
-                        paint.setPathEffect(effects);
-                        Path p = new Path();
-                        p.moveTo(lx4, ly[lmin - 1] - 1);
-                        p.lineTo(lx4, ly[lmax - 1] + 1);
-                        canvas.drawPath(p, paint);
-                        paint.setPathEffect(null);
-                    } else {
-                        int c4 = ly[lmax - 1] + 1;
-                        canvas.drawLine(lx4, ly[lmin - 1] - 1, lx4, c4, paint);
-                    }
-                    if (curr3.chord[0] > curr3.chord[curr3.chord.length - 1]) {
-                        canvas.drawLine(lx4 - (lh / 2), (ly[lmin - 1] - 1) + (lh / 2), lx4, ly[lmin - 1] - 1, paint);
-                        canvas.drawLine(lx4, ly[lmin - 1] - 1, (lh / 2) + lx4, (ly[lmin - 1] - 1) + (lh / 2), paint);
-                    } else {
-                        canvas.drawLine(lx4 - (lh / 2), (ly[lmax - 1] + 1) - (lh / 2), lx4, ly[lmax - 1] + 1, paint);
-                        canvas.drawLine(lx4, ly[lmax - 1] + 1, (lh / 2) + lx4, (ly[lmax - 1] + 1) - (lh / 2), paint);
-                    }
-                    curr2 = curr3;
                     c = c2;
-                    lx3 = lx4;
+                    canvas.drawLine(dur_x4 - (lh / 2), ly[curr.chord[c2] - 1] - (lh / 2), (lh / 2) + dur_x4, ly[curr.chord[c2] - 1] + (lh / 2), paint);
+                    canvas.drawLine(lx3 - (lh / 2), ly[curr2.chord[c] - 1] + (lh / 2), (lh / 2) + lx3, ly[curr2.chord[c] - 1] - (lh / 2), paint);
+                } else {
+                    c = c2;
+                    lx2 = dur_x;
+                    dur_len = dur_len2;
+                    lx3 = dur_x3;
+                    curr2 = curr;
+                    if (curr2.mod == 1 || curr2.mod == 2) {
+                        if (curr2.mod == 2) {
+                            PathEffect effects = new DashPathEffect(new float[]{4.0f, 4.0f}, 0.0f);
+                            paint.setPathEffect(effects);
+                            Path p = new Path();
+                            p.moveTo(lx3, ly[lmin - 1] - 1);
+                            p.lineTo(lx3, ly[lmax - 1] + 1);
+                            canvas.drawPath(p, paint);
+                            paint.setPathEffect(null);
+                        } else {
+                            canvas.drawLine(lx3, ly[lmin - 1] - 1, lx3, ly[lmax - 1] + 1, paint);
+                        }
+                        if (curr2.chord[0] > curr2.chord[curr2.chord.length - 1]) {
+                            canvas.drawLine(lx3 - (lh / 2), (ly[lmin - 1] - 1) + (lh / 2), lx3, ly[lmin - 1] - 1, paint);
+                            canvas.drawLine(lx3, ly[lmin - 1] - 1, (lh / 2) + lx3, (ly[lmin - 1] - 1) + (lh / 2), paint);
+                        } else {
+                            canvas.drawLine(lx3 - (lh / 2), (ly[lmax - 1] + 1) - (lh / 2), lx3, ly[lmax - 1] + 1, paint);
+                            canvas.drawLine(lx3, ly[lmax - 1] + 1, (lh / 2) + lx3, (ly[lmax - 1] + 1) - (lh / 2), paint);
+                        }
+                    }
                 }
                 c2 = c + 1;
-                dur_x7 = lx3;
+                dur_x3 = lx3;
                 curr3 = curr2;
-                dur_len5 = dur_len5;
-                dur_x6 = dur_x6;
-                lx1 = lx2;
-                dur_x2 = dur_x8;
-                rhythm = rhythm2;
-                prev = prev;
+                dur_len2 = dur_len;
+                dur_x = lx2;
             }
-            int lx5 = dur_x6;
-            int dur_len6 = dur_len5;
-            int lx6 = dur_x7;
-            int lx7 = lx1;
-            int dur_x10 = dur_x2;
-            canvas.drawLine(lx6, ly[lmax - 1] + ((lh * 2) / 3), lx6, ly[5] + lh, paint);
+            int lx4 = dur_x;
+            int dur_len3 = dur_len2;
+            int lx5 = dur_x3;
+            canvas.drawLine(lx5, ly[lmax - 1] + ((lh * 2) / 3), lx5, ly[5] + lh, paint);
             dur_n += curr.dur;
             if (curr.dur < beat_durs) {
                 if (dur_n % beat_durs != 0) {
-                    if (dur_len4 < rhythm.chords.size() - 1) {
-                        if (rChord.dur <= beat_durs) {
-                            canvas.drawLine(lx6, ly[5] + lh, lx6 + dur_len6, ly[5] + lh, paint);
+                    if (i2 < rhythm.chords.size() - 1) {
+                        RChord next = rChord;
+                        if (next.dur <= beat_durs) {
+                            canvas.drawLine(lx5, ly[5] + lh, lx5 + dur_len3, ly[5] + lh, paint);
                             if (curr.dur * 2 < beat_durs) {
-                                if (curr.dur != rChord.dur) {
-                                    if (curr.dur < rChord.dur) {
-                                        canvas.drawLine(lx6, (ly[5] + lh) - ((lh * 2) / 5), (dur_len6 / 3) + lx6, (ly[5] + lh) - ((lh * 2) / 5), paint);
-                                    }
-                                } else {
-                                    canvas.drawLine(lx6, (ly[5] + lh) - ((lh * 2) / 5), lx6 + dur_len6, (ly[5] + lh) - ((lh * 2) / 5), paint);
+                                if (curr.dur == next.dur) {
+                                    canvas.drawLine(lx5, (ly[5] + lh) - ((lh * 2) / 5), lx5 + dur_len3, (ly[5] + lh) - ((lh * 2) / 5), paint);
+                                } else if (curr.dur < next.dur) {
+                                    canvas.drawLine(lx5, (ly[5] + lh) - ((lh * 2) / 5), (dur_len3 / 3) + lx5, (ly[5] + lh) - ((lh * 2) / 5), paint);
                                 }
                             }
-                            dur_x5 = 1;
+                            lining = true;
                         } else {
-                            canvas.drawLine(lx6, ly[5] + lh, (lh / 2) + lx6, (ly[5] + lh) - (lh / 2), paint);
+                            canvas.drawLine(lx5, ly[5] + lh, (lh / 2) + lx5, (ly[5] + lh) - (lh / 2), paint);
                             if (curr.dur * 2 < beat_durs) {
-                                canvas.drawLine(lx6, (ly[5] + lh) - ((lh * 2) / 5), (lh / 2) + lx6, ((ly[5] + lh) - (lh / 2)) - ((lh * 2) / 5), paint);
+                                canvas.drawLine(lx5, (ly[5] + lh) - ((lh * 2) / 5), (lh / 2) + lx5, ((ly[5] + lh) - (lh / 2)) - ((lh * 2) / 5), paint);
                             }
                         }
                     }
                 } else {
-                    if (dur_x5 == 0) {
-                        canvas.drawLine(lx6, ly[5] + lh, (lh / 2) + lx6, (ly[5] + lh) - (lh / 2), paint);
+                    if (!lining) {
+                        canvas.drawLine(lx5, ly[5] + lh, (lh / 2) + lx5, (ly[5] + lh) - (lh / 2), paint);
                         if (curr.dur * 2 < beat_durs) {
-                            canvas.drawLine(lx6, (ly[5] + lh) - ((lh * 2) / 5), (lh / 2) + lx6, ((ly[5] + lh) - (lh / 2)) - ((lh * 2) / 5), paint);
+                            canvas.drawLine(lx5, (ly[5] + lh) - ((lh * 2) / 5), (lh / 2) + lx5, ((ly[5] + lh) - (lh / 2)) - ((lh * 2) / 5), paint);
                         }
                     } else if (curr.dur * 2 < beat_durs && curr.dur < prev.dur) {
-                        canvas.drawLine(lx6, (ly[5] + lh) - ((lh * 2) / 5), lx6 - (dur_len6 / 3), (ly[5] + lh) - ((lh * 2) / 5), paint);
+                        canvas.drawLine(lx5, (ly[5] + lh) - ((lh * 2) / 5), lx5 - (dur_len3 / 3), (ly[5] + lh) - ((lh * 2) / 5), paint);
                     }
-                    dur_x5 = 0;
+                    lining = false;
                 }
             }
-            dur_x3 = lx6 + dur_len6;
-            dur_len4++;
-            dur_x4 = lx5;
+            dur_x3 = lx5 + dur_len3;
+            i2++;
             rhythm = this;
-            dur_len3 = dur_len6;
-            lx1 = lx7;
-            dur_x2 = dur_x10;
-            i2 = 1;
+            lx1 = lx1;
+            dur_len2 = dur_len3;
+            dur_x = lx4;
         }
     }
 
     public Bitmap getBitmap(int w, int h) {
         RChord curr;
-        int i;
-        int dur_x;
-        int i2;
+        Bitmap bitmap;
         int c;
+        int i2;
+        int dur_x;
         RChord curr2;
-        Object obj;
-        RChord curr3;
         Rhythm rhythm = this;
         Bitmap bitmap2 = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Paint paint = new Paint();
@@ -278,166 +246,135 @@ public class Rhythm {
         paint.setColor(Color.argb(255, 144, 144, 144));
         int[] ly = {(h * 10) / 48, (h * 15) / 48, (h * 20) / 48, (h * 25) / 48, (h * 30) / 48, (h * 35) / 48};
         int lh = (h * 5) / 48;
-        int dur_x2 = (w * 8) / 96;
+        int lx1 = (w * 8) / 96;
         int lx2 = (w * 88) / 96;
         int dur_len = ((w * 80) / 96) / rhythm.chords.size();
-        int dur_x3 = dur_x2 + (dur_len / 2);
+        int dur_x2 = lx1 + (dur_len / 2);
         int beat_durs = rhythm.durs / rhythm.beat;
-        for (int i3 = 0; i3 < 6; i3++) {
-            canvas.drawLine(dur_x2, ly[i3], lx2, ly[i3], paint);
+        int i = 0;
+        while (i < 6) {
+            canvas.drawLine(lx1, ly[i], lx2, ly[i], paint);
+            i++;
+            beat_durs = beat_durs;
         }
+        int beat_durs2 = beat_durs;
         int lx3 = lx2;
-        canvas.drawLine(dur_x2, ly[0], dur_x2, ly[5], paint);
-        canvas.drawLine(lx2, ly[0], lx2, ly[5], paint);
-        int lx4 = lx2;
-        int c2 = 0;
-        int i4 = 0;
-        int dur_x4 = dur_x3;
+        canvas.drawLine(lx1, ly[0], lx1, ly[5], paint);
+        canvas.drawLine(lx3, ly[0], lx3, ly[5], paint);
+        boolean lining = false;
+        int i3 = 0;
+        int dur_x3 = dur_x2;
         int dur_n = 0;
-        while (i4 < rhythm.chords.size()) {
-            RChord curr4 = rhythm.chords.get(i4);
-            RChord prev = i4 > 0 ? rhythm.chords.get(i4 - 1) : null;
-            RChord rChord = i4 < rhythm.chords.size() + (-1) ? rhythm.chords.get(i4 + 1) : null;
-            if (curr4.keep) {
-                curr4.chord = prev.chord;
-                curr4.mod = prev.mod;
+        while (i3 < rhythm.chords.size()) {
+            RChord curr3 = rhythm.chords.get(i3);
+            RChord prev = i3 > 0 ? rhythm.chords.get(i3 - 1) : null;
+            RChord prev2 = prev;
+            RChord rChord = i3 < rhythm.chords.size() + (-1) ? rhythm.chords.get(i3 + 1) : null;
+            if (curr3.keep) {
+                curr3.chord = prev2.chord;
+                curr3.mod = prev2.mod;
             }
-            int lx5 = lx4;
-            int lmax = Math.max((int) curr4.chord[0], (int) curr4.chord[curr4.chord.length - 1]);
-            int lmin = Math.min((int) curr4.chord[0], (int) curr4.chord[curr4.chord.length - 1]);
-            if (curr4.keep) {
-                float f = dur_x4 - dur_len;
+            int lx4 = lx3;
+            int lmax = Math.max((int) curr3.chord[0], (int) curr3.chord[curr3.chord.length - 1]);
+            int lmin = Math.min((int) curr3.chord[0], (int) curr3.chord[curr3.chord.length - 1]);
+            if (curr3.keep) {
+                float f = dur_x3 - dur_len;
                 float f2 = ly[lmin - 1] - ((dur_len * 2) / 3);
-                float f3 = dur_x4;
-                int dur_x5 = ly[lmin - 1] + ((dur_len * 1) / 3);
-                canvas.drawArc(new RectF(f, f2, f3, dur_x5), 195.0f, 150.0f, false, paint);
+                float f3 = dur_x3;
+                int dur_x4 = ly[lmin - 1] + ((dur_len * 1) / 3);
+                canvas.drawArc(new RectF(f, f2, f3, dur_x4), 195.0f, 150.0f, false, paint);
             }
-            int c3 = 0;
+            int c2 = 0;
             while (true) {
-                curr = curr4;
-                if (c3 >= curr.chord.length) {
+                curr = curr3;
+                if (c2 >= curr.chord.length) {
                     break;
                 }
-                int i5 = c2;
-                int c4 = c3;
-                int lx6 = lx3;
-                int lx1 = dur_x2;
-                RChord prev2 = prev;
                 if (curr.mod == 0) {
-                    int dur_x6 = dur_x4;
-                    dur_x = dur_x6;
-                    canvas.drawLine(dur_x6 - (lh / 2), ly[curr.chord[c4] - 1] - (lh / 2), (lh / 2) + dur_x6, ly[curr.chord[c4] - 1] + (lh / 2), paint);
-                    canvas.drawLine(dur_x - (lh / 2), ly[curr.chord[c4] - 1] + (lh / 2), (lh / 2) + dur_x, ly[curr.chord[c4] - 1] - (lh / 2), paint);
-                    curr3 = curr;
-                    c = c4;
-                } else {
-                    dur_x = dur_x4;
-                    if (curr.mod != 1) {
-                        i2 = 2;
-                        if (curr.mod != 2) {
-                            c = c4;
-                        }
-                        curr2 = curr;
-                        curr3 = curr2;
-                    } else {
-                        i2 = 2;
-                    }
-                    if (curr.mod == i2) {
-                        float[] fArr = new float[i2];
-                        // fill-array-data instruction
-                        fArr[0] = 2.0f;
-                        fArr[1] = 3.0f;
-                        PathEffect effects = new DashPathEffect(fArr, 1.0f);
-                        paint.setPathEffect(effects);
-                    }
-                    c = c4;
+                    int dur_x5 = dur_x3;
+                    bitmap = bitmap2;
+                    dur_x = dur_x5;
+                    i2 = i3;
                     curr2 = curr;
-                    canvas.drawLine(dur_x, ly[lmin - 1] - 1, dur_x, ly[lmax - 1] + 1, paint);
-                    if (curr2.mod != 2) {
-                        obj = null;
-                    } else {
-                        obj = null;
-                        paint.setPathEffect(null);
+                    c = c2;
+                    canvas.drawLine(dur_x5 - (lh / 2), ly[curr.chord[c2] - 1] - (lh / 2), (lh / 2) + dur_x5, ly[curr.chord[c2] - 1] + (lh / 2), paint);
+                    canvas.drawLine(dur_x - (lh / 2), ly[curr2.chord[c] - 1] + (lh / 2), (lh / 2) + dur_x, ly[curr2.chord[c] - 1] - (lh / 2), paint);
+                } else {
+                    bitmap = bitmap2;
+                    c = c2;
+                    i2 = i3;
+                    dur_x = dur_x3;
+                    curr2 = curr;
+                    if (curr2.mod == 1 || curr2.mod == 2) {
+                        if (curr2.mod == 2) {
+                            PathEffect effects = new DashPathEffect(new float[]{2.0f, 3.0f}, 1.0f);
+                            paint.setPathEffect(effects);
+                        }
+                        canvas.drawLine(dur_x, ly[lmin - 1] - 1, dur_x, ly[lmax - 1] + 1, paint);
+                        if (curr2.mod == 2) {
+                            paint.setPathEffect(null);
+                        }
+                        if (curr2.chord[0] > curr2.chord[curr2.chord.length - 1]) {
+                            canvas.drawLine(dur_x - (lh / 2), (ly[lmin - 1] - 1) + (lh / 2), dur_x, ly[lmin - 1] - 1, paint);
+                            canvas.drawLine(dur_x, ly[lmin - 1] - 1, (lh / 2) + dur_x, (ly[lmin - 1] - 1) + (lh / 2), paint);
+                        } else {
+                            canvas.drawLine(dur_x - (lh / 2), (ly[lmax - 1] + 1) - (lh / 2), dur_x, ly[lmax - 1] + 1, paint);
+                            canvas.drawLine(dur_x, ly[lmax - 1] + 1, (lh / 2) + dur_x, (ly[lmax - 1] + 1) - (lh / 2), paint);
+                        }
                     }
-                    if (curr2.chord[0] > curr2.chord[curr2.chord.length - 1]) {
-                        canvas.drawLine(dur_x - (lh / 2), (ly[lmin - 1] - 1) + (lh / 2), dur_x, ly[lmin - 1] - 1, paint);
-                        canvas.drawLine(dur_x, ly[lmin - 1] - 1, (lh / 2) + dur_x, (ly[lmin - 1] - 1) + (lh / 2), paint);
-                    } else {
-                        canvas.drawLine(dur_x - (lh / 2), (ly[lmax - 1] + 1) - (lh / 2), dur_x, ly[lmax - 1] + 1, paint);
-                        canvas.drawLine(dur_x, ly[lmax - 1] + 1, (lh / 2) + dur_x, (ly[lmax - 1] + 1) - (lh / 2), paint);
-                    }
-                    curr3 = curr2;
                 }
-                dur_x4 = dur_x;
-                curr4 = curr3;
-                i4 = i4;
-                c3 = c + 1;
-                bitmap2 = bitmap2;
-                dur_x2 = lx1;
-                prev = prev2;
-                lx3 = lx6;
-                c2 = i5;
+                c2 = c + 1;
+                dur_x3 = dur_x;
+                curr3 = curr2;
+                i3 = i2;
+                bitmap2 = bitmap;
             }
             Bitmap bitmap3 = bitmap2;
-            int i6 = i4;
-            int dur_x7 = dur_x4;
-            int lx7 = lx3;
-            int lx8 = dur_x2;
-            canvas.drawLine(dur_x7, ly[lmax - 1] + ((lh * 2) / 5), dur_x7, ly[5] + lh, paint);
+            int i4 = i3;
+            int dur_x6 = dur_x3;
+            canvas.drawLine(dur_x6, ly[lmax - 1] + ((lh * 2) / 5), dur_x6, ly[5] + lh, paint);
             dur_n += curr.dur;
-            if (curr.dur >= beat_durs) {
-                i = c2;
-            } else {
-                if (dur_n % beat_durs == 0) {
-                    if (c2 == 0) {
-                        canvas.drawLine(dur_x7, ly[5] + lh, (lh / 2) + dur_x7, (ly[5] + lh) - (lh / 2), paint);
-                        if (curr.dur * 2 < beat_durs) {
-                            canvas.drawLine(dur_x7, (ly[5] + lh) - ((lh * 2) / 5), (lh / 2) + dur_x7, ((ly[5] + lh) - (lh / 2)) - ((lh * 2) / 5), paint);
+            if (curr.dur < beat_durs2) {
+                if (dur_n % beat_durs2 == 0) {
+                    if (!lining) {
+                        canvas.drawLine(dur_x6, ly[5] + lh, (lh / 2) + dur_x6, (ly[5] + lh) - (lh / 2), paint);
+                        if (curr.dur * 2 < beat_durs2) {
+                            canvas.drawLine(dur_x6, (ly[5] + lh) - ((lh * 2) / 5), (lh / 2) + dur_x6, ((ly[5] + lh) - (lh / 2)) - ((lh * 2) / 5), paint);
                         }
-                    } else if (curr.dur * 2 < beat_durs && curr.dur < prev.dur) {
-                        canvas.drawLine(dur_x7, (ly[5] + lh) - ((lh * 2) / 5), dur_x7 - (dur_len / 3), (ly[5] + lh) - ((lh * 2) / 5), paint);
+                    } else if (curr.dur * 2 < beat_durs2 && curr.dur < prev.dur) {
+                        canvas.drawLine(dur_x6, (ly[5] + lh) - ((lh * 2) / 5), dur_x6 - (dur_len / 3), (ly[5] + lh) - ((lh * 2) / 5), paint);
                     }
-                    c2 = 0;
-                    i = c2;
-                } else if (i6 >= this.chords.size() - 1) {
-                    i = c2;
+                    lining = false;
+                } else if (i4 >= this.chords.size() - 1) {
+                    i4 = i4;
                 } else {
                     RChord next = rChord;
-                    if (next.dur <= beat_durs) {
-                        canvas.drawLine(dur_x7, ly[5] + lh, dur_x7 + dur_len, ly[5] + lh, paint);
-                        if (curr.dur * 2 < beat_durs) {
+                    if (next.dur <= beat_durs2) {
+                        i4 = i4;
+                        canvas.drawLine(dur_x6, ly[5] + lh, dur_x6 + dur_len, ly[5] + lh, paint);
+                        if (curr.dur * 2 < beat_durs2) {
                             if (curr.dur == next.dur) {
-                                canvas.drawLine(dur_x7, (ly[5] + lh) - ((lh * 2) / 5), dur_x7 + dur_len, (ly[5] + lh) - ((lh * 2) / 5), paint);
+                                canvas.drawLine(dur_x6, (ly[5] + lh) - ((lh * 2) / 5), dur_x6 + dur_len, (ly[5] + lh) - ((lh * 2) / 5), paint);
                             } else if (curr.dur < next.dur) {
-                                canvas.drawLine(dur_x7, (ly[5] + lh) - ((lh * 2) / 5), (dur_len / 3) + dur_x7, (ly[5] + lh) - ((lh * 2) / 5), paint);
+                                canvas.drawLine(dur_x6, (ly[5] + lh) - ((lh * 2) / 5), (dur_len / 3) + dur_x6, (ly[5] + lh) - ((lh * 2) / 5), paint);
                             }
                         }
-                        c2 = 1;
-                        i = c2;
+                        lining = true;
                     } else {
-                        i = c2;
-                        canvas.drawLine(dur_x7, ly[5] + lh, (lh / 2) + dur_x7, (ly[5] + lh) - (lh / 2), paint);
-                        if (curr.dur * 2 < beat_durs) {
-                            canvas.drawLine(dur_x7, (ly[5] + lh) - ((lh * 2) / 5), (lh / 2) + dur_x7, ((ly[5] + lh) - (lh / 2)) - ((lh * 2) / 5), paint);
+                        i4 = i4;
+                        canvas.drawLine(dur_x6, ly[5] + lh, (lh / 2) + dur_x6, (ly[5] + lh) - (lh / 2), paint);
+                        if (curr.dur * 2 < beat_durs2) {
+                            canvas.drawLine(dur_x6, (ly[5] + lh) - ((lh * 2) / 5), (lh / 2) + dur_x6, ((ly[5] + lh) - (lh / 2)) - ((lh * 2) / 5), paint);
                         }
                     }
                 }
-                dur_x4 = dur_x7 + dur_len;
-                i4 = i6 + 1;
-                lx4 = lx5;
-                bitmap2 = bitmap3;
-                rhythm = this;
-                dur_x2 = lx8;
-                lx3 = lx7;
             }
-            c2 = i;
-            dur_x4 = dur_x7 + dur_len;
-            i4 = i6 + 1;
-            lx4 = lx5;
-            bitmap2 = bitmap3;
+            dur_x3 = dur_x6 + dur_len;
+            i3 = i4 + 1;
             rhythm = this;
-            dur_x2 = lx8;
-            lx3 = lx7;
+            lx1 = lx1;
+            lx3 = lx4;
+            bitmap2 = bitmap3;
         }
         return bitmap2;
     }

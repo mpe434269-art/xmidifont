@@ -17,22 +17,17 @@ import net.duceng.midi.MetaTempo;
 import net.duceng.midi.StyFile;
 import net.duceng.midi.StySection;
 import net.duceng.xsynth.XSynth;
-import net.sourceforge.lame.mp3.Encoder;
 
-/* JADX INFO: loaded from: classes6.dex */
+/* JADX INFO: loaded from: classes5.dex */
 public final class StyleEngine implements Runnable {
-    private static final Comparator<EventChannel> BAR_ORDER = new Comparator<EventChannel>() { // from class: net.duceng.xmidi.util.StyleEngine.1
+    private static final Comparator<EventChannel> BAR_ORDER = new Comparator<EventChannel>() { // from class: net.duceng.xmidi.util.StyleEngine.5
         @Override // java.util.Comparator
         public int compare(EventChannel x, EventChannel y) {
             int i = 1;
-            int i2 = 1;
             if (x.getTick() != y.getTick()) {
                 return x.getTick() < y.getTick() ? -1 : 1;
             }
-            if (x.getType() == 8 || (x.getType() == 9 && x.getValue2() == 0)) {
-                i2 = 0;
-            }
-            int rx = i2;
+            int rx = (x.getType() == 8 || (x.getType() == 9 && x.getValue2() == 0)) ? 0 : 1;
             if (y.getType() == 8 || (y.getType() == 9 && y.getValue2() == 0)) {
                 i = 0;
             }
@@ -61,8 +56,8 @@ public final class StyleEngine implements Runnable {
     private final int res;
     private StySection section;
     private final Sink sink;
-    private volatile String startAfter;
     private volatile String startName;
+    private volatile String startAfter;
     private final StyFile sty;
     private volatile Thread thread;
     private double tickPos;
@@ -93,9 +88,11 @@ public final class StyleEngine implements Runnable {
     }
 
     public interface Listener {
-        void onBeat(int i);
+        /** Beat of the bar (0 = downbeat). Called from the engine thread. */
+        void onBeat(int beat);
 
-        void onNext(String str);
+        /** Section that will play after the current one (null when none). */
+        void onNext(String dest);
 
         void onSection(String str);
 
@@ -131,7 +128,7 @@ public final class StyleEngine implements Runnable {
         return true;
     }
 
-    static double access$626(StyleEngine x0, double x1) {
+    static /* synthetic */ double access$626(StyleEngine x0, double x1) {
         double d = x0.tickPos - x1;
         x0.tickPos = d;
         return d;
@@ -155,6 +152,7 @@ public final class StyleEngine implements Runnable {
         return this.running;
     }
 
+    /** AUTO FILL IN (Yamaha): when ON a fill-in is played when switching MAIN sections. */
     public void setAutoFill(boolean on) {
         this.autoFill = on;
     }
@@ -163,6 +161,7 @@ public final class StyleEngine implements Runnable {
         return this.autoFill;
     }
 
+    /** Duration of one beat in milliseconds at the current tempo. */
     public int beatMillis() {
         int mpqn = this.host.mpqn();
         if (mpqn <= 0) {
@@ -171,6 +170,7 @@ public final class StyleEngine implements Runnable {
         return (int) ((((double) this.beatTicks) * ((double) mpqn)) / (((double) this.res) * 1000.0d));
     }
 
+    /** Duration of one bar in milliseconds at the current tempo. */
     public int barMillis() {
         int beats = this.beatTicks > 0 ? this.barTicks / this.beatTicks : 4;
         return beatMillis() * Math.max(1, beats);
@@ -185,6 +185,7 @@ public final class StyleEngine implements Runnable {
         return this.sty.containsSection("Fill In BA");
     }
 
+    /** Nombre de la seccion de remate (fill) propia de un MAIN, o null si el estilo no tiene. */
     public String fillSectionFor(String main) {
         if (main == null || main.length() == 0) {
             return null;
@@ -193,24 +194,23 @@ public final class StyleEngine implements Runnable {
         return fillFor(c, c);
     }
 
+    /** Nombre de la seccion usada como BREAK, o null. */
     public String breakSection() {
         for (String k : this.sty.getSections().keySet()) {
             if (k.startsWith("Break")) {
                 return k;
             }
         }
-        if (this.sty.containsSection("Fill In BA")) {
-            return "Fill In BA";
-        }
-        return null;
+        return this.sty.containsSection("Fill In BA") ? "Fill In BA" : null;
     }
 
     public boolean hasSection(String name) {
         return name != null && this.sty.containsSection(name);
     }
 
+    /** BREAK (Yamaha): plays the break fill and returns to the current MAIN. */
     public void requestBreak() {
-        post(new Runnable() { // from class: net.duceng.xmidi.util.StyleEngine.2
+        post(new Runnable() { // from class: net.duceng.xmidi.util.StyleEngine.6
             @Override // java.lang.Runnable
             public void run() {
                 StyleEngine.this.applyBreak();
@@ -223,6 +223,7 @@ public final class StyleEngine implements Runnable {
         start(sectionName, null);
     }
 
+    /** Arranca con una seccion (intro, fill, break...) y despues continua con 'after' (un MAIN). */
     public synchronized void start(String sectionName, String after) {
         if (this.running) {
             requestSection(sectionName);
@@ -243,7 +244,7 @@ public final class StyleEngine implements Runnable {
 
     public void setBaseSetup(List<EventChannel> events) {
         final ArrayList<EventChannel> copy = new ArrayList<>(events);
-        post(new Runnable() { // from class: net.duceng.xmidi.util.StyleEngine.3
+        post(new Runnable() { // from class: net.duceng.xmidi.util.StyleEngine.1
             @Override // java.lang.Runnable
             public void run() {
                 StyleEngine.this.baseSetup.clear();
@@ -267,6 +268,7 @@ public final class StyleEngine implements Runnable {
         return this.metroOn;
     }
 
+    /* JADX INFO: Access modifiers changed from: private */
     public static String keyOf(EventChannel e) {
         StringBuilder sbAppend;
         byte value1;
@@ -280,6 +282,7 @@ public final class StyleEngine implements Runnable {
         return sbAppend.append((int) value1).toString();
     }
 
+    /* JADX INFO: Access modifiers changed from: private */
     public static int valueOf(EventChannel e) {
         return e.getType() == 12 ? e.getValue1() : e.getValue2();
     }
@@ -299,7 +302,7 @@ public final class StyleEngine implements Runnable {
 
     public void setChord(Chords.Chord c) {
         this.chordV = c;
-        post(new Runnable() { // from class: net.duceng.xmidi.util.StyleEngine.4
+        post(new Runnable() { // from class: net.duceng.xmidi.util.StyleEngine.2
             @Override // java.lang.Runnable
             public void run() {
                 StyleEngine.this.applyChord();
@@ -308,7 +311,7 @@ public final class StyleEngine implements Runnable {
     }
 
     public void requestSection(final String name) {
-        post(new Runnable() { // from class: net.duceng.xmidi.util.StyleEngine.5
+        post(new Runnable() { // from class: net.duceng.xmidi.util.StyleEngine.3
             @Override // java.lang.Runnable
             public void run() {
                 StyleEngine.this.applySectionRequest(name);
@@ -317,7 +320,7 @@ public final class StyleEngine implements Runnable {
     }
 
     public void sync() {
-        post(new Runnable() { // from class: net.duceng.xmidi.util.StyleEngine.6
+        post(new Runnable() { // from class: net.duceng.xmidi.util.StyleEngine.4
             @Override // java.lang.Runnable
             public void run() {
                 double p = StyleEngine.this.tickPos % ((double) StyleEngine.this.beatTicks);
@@ -401,11 +404,8 @@ public final class StyleEngine implements Runnable {
 
     @Override // java.lang.Runnable
     public void run() {
-        Throwable t;
-        long last;
-        int i = 0;
         try {
-            long last2 = System.nanoTime();
+            long last = System.nanoTime();
             drain();
             begin(this.startName);
             while (this.running && this.section != null) {
@@ -416,59 +416,44 @@ public final class StyleEngine implements Runnable {
                     if (mpqn <= 0) {
                         mpqn = MetaTempo.DEFAULT_MPQN;
                     }
-                    double dt = ((now - last2) * ((double) this.res)) / (((double) mpqn) * 1000.0d);
+                    double dt = ((now - last) * ((double) this.res)) / (((double) mpqn) * 1000.0d);
                     if (dt > this.res) {
-                        dt = this.res;
+                        dt = this.res; // pausa larga del hilo (GC/UI): no disparar todo de golpe
                     }
                     this.tickPos += dt;
-                    last2 = now;
-                    try {
-                        fireDue();
-                        fireMetronome();
-                        fireLateOffs(now);
-                        if (this.tickPos >= this.barTicks) {
-                            this.tickPos -= (double) this.barTicks;
-                            this.nextBeatTick = 0.0d;
-                            this.beatCount = i;
-                            advanceBar();
-                            last = last2;
-                        } else {
-                            double next = this.cursor < this.bar.size() ? this.bar.get(this.cursor).getTick() : this.barTicks;
-                            if (next > this.barTicks) {
-                                next = this.barTicks;
-                            }
-                            last = last2;
-                            try {
-                                long ns = (long) ((((next - this.tickPos) * ((double) mpqn)) * 1000.0d) / ((double) this.res));
-                                if (ns < MIN_PARK_NS) {
-                                    ns = MIN_PARK_NS;
-                                }
-                                if (ns > MAX_PARK_NS) {
-                                    ns = MAX_PARK_NS;
-                                }
-                                LockSupport.parkNanos(ns);
-                            } catch (Throwable th) {
-                                t = th;
-                                last2 = last;
-                                System.err.println("StyleEngine: " + t);
-                                this.running = false;
-                                i = 0;
-                            }
+                    last = now;
+                    fireDue();
+                    fireMetronome();
+                    fireLateOffs(now);
+                    if (this.tickPos >= this.barTicks) {
+                        this.tickPos -= (double) this.barTicks;
+                        this.nextBeatTick = 0.0d;
+                        this.beatCount = 0;
+                        advanceBar();
+                    } else {
+                        double next = this.cursor < this.bar.size() ? this.bar.get(this.cursor).getTick() : this.barTicks;
+                        if (next > this.barTicks) {
+                            next = this.barTicks;
                         }
-                        last2 = last;
-                        i = 0;
-                    } catch (Throwable th2) {
-                        t = th2;
+                        long ns = (long) ((((next - this.tickPos) * ((double) mpqn)) * 1000.0d) / ((double) this.res));
+                        if (ns < MIN_PARK_NS) {
+                            ns = MIN_PARK_NS;
+                        }
+                        if (ns > MAX_PARK_NS) {
+                            ns = MAX_PARK_NS;
+                        }
+                        LockSupport.parkNanos(ns);
                     }
-                } catch (Throwable th3) {
-                    t = th3;
+                } catch (Throwable t) {
+                    System.err.println("StyleEngine: " + t);
+                    this.running = false;
                 }
             }
             this.running = false;
             try {
                 resetAutomation();
                 this.sink.silence();
-            } catch (Throwable th4) {
+            } catch (Throwable th) {
             }
             Arrays.fill(this.sounding, false);
             this.lateOffs.clear();
@@ -476,21 +461,21 @@ public final class StyleEngine implements Runnable {
             if (l != null) {
                 l.onStopped();
             }
-        } catch (Throwable th5) {
+        } catch (Throwable th2) {
             this.running = false;
             try {
                 resetAutomation();
                 this.sink.silence();
-            } catch (Throwable th6) {
+            } catch (Throwable th3) {
             }
             Arrays.fill(this.sounding, false);
             this.lateOffs.clear();
             Listener l2 = this.listener;
             if (l2 != null) {
                 l2.onStopped();
-                throw th5;
+                throw th2;
             }
-            throw th5;
+            throw th2;
         }
     }
 
@@ -533,7 +518,7 @@ public final class StyleEngine implements Runnable {
                 return 64;
             case 11:
                 return 127;
-            case Encoder.CBANDS /* 64 */:
+            case 64:
                 return 0;
             case 91:
                 return 40;
@@ -566,6 +551,8 @@ public final class StyleEngine implements Runnable {
         }
         boolean merging = this.mergePrev && this.prevSection != null;
         if (merging) {
+            // Fill/break encima de un MAIN: los canales que el remate NO toca conservan la voz/volumen del MAIN
+            // (antes recibian la configuracion del remate -> bateria muda o percusion con volumen distinto).
             for (EventChannel e3 : this.prevSection.getSetupEvents()) {
                 if (!this.mergeDefined[e3.getChannel() & StySection.Phrase2]) {
                     classify(e3, banks, progs, ctrls);
@@ -573,12 +560,14 @@ public final class StyleEngine implements Runnable {
             }
         }
         for (EventChannel e2 : this.section.getSetupEvents()) {
-            if (!merging || this.mergeDefined[e2.getChannel() & StySection.Phrase2]) {
-                classify(e2, banks, progs, ctrls);
+            if (merging && !this.mergeDefined[e2.getChannel() & StySection.Phrase2]) {
+                continue;
             }
+            classify(e2, banks, progs, ctrls);
         }
-        int i = 8;
-        int[] defPan = {72, 64, 64, 34, 94, 60, 98, 30};
+        // Panoramico automatico tipo Yamaha: si el estilo no define CC10 en un canal, se usa la posicion habitual de su rol
+        // (acordes 1/2 a izquierda/derecha, frases abiertas a los lados; bajo, bombo y pad al centro).
+        final int[] defPan = {72, 64, 64, 34, 94, 60, 98, 30};
         for (int pch = 8; pch < 16; pch++) {
             String pk = "C" + pch + ":10";
             if (!ctrls.containsKey(pk)) {
@@ -586,13 +575,12 @@ public final class StyleEngine implements Runnable {
             }
         }
         for (Integer k : this.ccTouched) {
-            int ch = k.intValue() >> i;
+            int ch = k.intValue() >> 8;
             int cc = k.intValue() & 255;
             String key = "C" + ch + ":" + cc;
             if (!ctrls.containsKey(key)) {
                 ctrls.put(key, new EventChannel(0, (byte) 11, (byte) ch, (byte) cc, (byte) neutralCC(cc)));
             }
-            i = 8;
         }
         this.ccTouched.clear();
         sendChanged(banks);
@@ -706,6 +694,7 @@ public final class StyleEngine implements Runnable {
         }
     }
 
+    /** Section the UI should show as "coming next" (blinking LED). */
     private String nextDest() {
         if (this.pendingName != null) {
             if (isFill(this.pendingName) && this.pendingAfter != null) {
@@ -716,6 +705,7 @@ public final class StyleEngine implements Runnable {
         return this.afterName;
     }
 
+    /* JADX INFO: Access modifiers changed from: private */
     public void notifyNext() {
         Listener l = this.listener;
         if (l != null) {
@@ -723,13 +713,14 @@ public final class StyleEngine implements Runnable {
         }
     }
 
+    /* JADX INFO: Access modifiers changed from: private */
     public void applyBreak() {
-        String dest;
         if (this.section == null) {
             return;
         }
         String cur = this.section.getName();
         if (isEnding(cur)) {
+            // BREAK durante un ENDING: se vuelve al MAIN (como con las intros) y se toca el break
             char mc = last(cur);
             String m = this.lastMain != null ? this.lastMain : mainFor(mc);
             this.section = pick(m);
@@ -757,20 +748,15 @@ public final class StyleEngine implements Runnable {
         if (br == null || br.equals(cur)) {
             return;
         }
+        String dest;
         if (isMain(cur)) {
             dest = cur;
+        } else if (this.afterName != null && isMain(this.afterName)) {
+            dest = this.afterName;
+        } else if (this.lastMain != null) {
+            dest = this.lastMain;
         } else {
-            String dest2 = this.afterName;
-            if (dest2 != null && isMain(this.afterName)) {
-                dest = this.afterName;
-            } else {
-                String dest3 = this.lastMain;
-                if (dest3 != null) {
-                    dest = this.lastMain;
-                } else {
-                    dest = mainFor('A');
-                }
-            }
+            dest = mainFor('A');
         }
         if (isFill(cur)) {
             switchFill(br, dest);
@@ -820,6 +806,7 @@ public final class StyleEngine implements Runnable {
         this.cursor = 0;
     }
 
+    /* JADX INFO: Access modifiers changed from: private */
     public void applyChord() {
         Chords.Chord c = this.chordV;
         if (this.section == null || c == this.chordApplied) {
@@ -827,61 +814,45 @@ public final class StyleEngine implements Runnable {
         }
         Chords.Chord p = this.chordApplied;
         if (c != null && p != null && c.id == p.id && c.type == p.type) {
+            // mismo acorde (otro objeto): no re-disparar notas -> evitaba golpes extra al repetir el acorde
             this.chordApplied = c;
-        } else {
-            this.chordApplied = c;
-            resync();
+            return;
         }
+        this.chordApplied = c;
+        resync();
     }
 
     private void resync() {
-        double velScale;
-        char c;
-        char c2;
-        long sinceNs;
-        double velScale2;
         boolean open;
-        StyleEngine styleEngine = this;
         long nowNs = System.nanoTime();
-        long sinceNs2 = nowNs - styleEngine.lastResyncNs;
-        if (sinceNs2 < 120000000) {
-            velScale = 0.0d;
-        } else {
-            velScale = sinceNs2 < 450000000 ? 0.28d : 0.45d;
-        }
-        styleEngine.lastResyncNs = nowNs;
-        boolean[] old = (boolean[]) styleEngine.sounding.clone();
-        styleEngine.bar = buildBar();
-        styleEngine.cursor = styleEngine.firstIndexAfter(styleEngine.tickPos);
+        // Cambios de acorde fuera de compas: las notas que ya sonaban se vuelven a disparar mucho mas suaves
+        // (como un Yamaha, que no "golpea" de nuevo) y casi nada si los cambios son muy seguidos.
+        long sinceNs = nowNs - this.lastResyncNs;
+        double velScale = sinceNs < 120000000 ? 0.0d : (sinceNs < 450000000 ? 0.28d : 0.45d);
+        this.lastResyncNs = nowNs;
+        boolean[] old = (boolean[]) this.sounding.clone();
+        this.bar = buildBar();
+        this.cursor = firstIndexAfter(this.tickPos);
         boolean[] keep = new boolean[2048];
         boolean fired = false;
         byte b = 9;
-        if (styleEngine.chordApplied != null) {
-            int size = styleEngine.bar.size();
+        if (this.chordApplied != null) {
+            int size = this.bar.size();
             int i = 0;
-            while (i < styleEngine.cursor && i < size) {
-                EventChannel on = styleEngine.bar.get(i);
-                if (on.getType() != b || on.getValue2() <= 0 || on.getChannel() == b) {
-                    sinceNs = sinceNs2;
-                    velScale2 = velScale;
-                } else if (styleEngine.section.getRetriggerRule(on.getChannel()) != 0 || xmSustains(on.getChannel())) {
+            while (i < this.cursor && i < size) {
+                EventChannel on = this.bar.get(i);
+                if (on.getType() == b && on.getValue2() > 0 && on.getChannel() != b && (this.section.getRetriggerRule(on.getChannel()) != 0 || xmSustains(on.getChannel()))) {
                     int j = i + 1;
                     while (true) {
                         if (j < size) {
-                            EventChannel off = styleEngine.bar.get(j);
-                            sinceNs = sinceNs2;
+                            EventChannel off = this.bar.get(j);
                             if ((off.getType() != 8 && (off.getType() != 9 || off.getValue2() != 0)) || off.getChannel() != on.getChannel() || off.getValue1() != on.getValue1()) {
                                 j++;
-                                sinceNs2 = sinceNs;
-                            } else if (j < styleEngine.cursor) {
-                                open = false;
-                                break;
                             } else {
-                                open = true;
+                                open = j >= this.cursor;
                                 break;
                             }
                         } else {
-                            sinceNs = sinceNs2;
                             open = true;
                             break;
                         }
@@ -889,47 +860,36 @@ public final class StyleEngine implements Runnable {
                     if (open) {
                         int k = ((on.getChannel() & StySection.Phrase2) << 7) | (on.getValue1() & 127);
                         keep[k] = true;
-                        if (old[k]) {
-                            velScale2 = velScale;
-                        } else {
+                        if (!old[k]) {
+                            // Instrumentos sostenidos (cuerdas, pads, metales...): la nota continua con el nuevo acorde sin
+                            // perder fuerza; los de ataque (piano, guitarra) se re-disparan suaves.
                             boolean susCh = xmSustains(on.getChannel());
-                            int rtr = styleEngine.section.getRetriggerRule(on.getChannel());
+                            // Regla de retrigger del estilo (RTR): 3 = Retrigger y 4 = Retrigger to Root vuelven a atacar con la fuerza original;
+                            // 1/2 = Pitch Shift: sin ataque nuevo en un Yamaha, aqui un ataque suave para imitarlo.
+                            int rtr = this.section.getRetriggerRule(on.getChannel());
                             boolean full = susCh || rtr == 3 || rtr == 4;
-                            double sc = full ? 1.0d : velScale;
-                            velScale2 = velScale;
-                            double velScale3 = on.getValue2();
-                            int rv = (int) Math.round(Math.min(velScale3 * sc, full ? 127.0d : 64.0d));
+                            double sc = full ? 1.0d : velScale; // cuerdas/pads: igual fuerza que el original (como Yamaha)
+                            int rv = (int) Math.round(Math.min(((double) on.getValue2()) * sc, full ? 127.0d : 64.0d));
                             if (rv > 0) {
-                                styleEngine.fire(on.withVelocity(rv));
+                                fire(on.withVelocity(rv));
                                 fired = true;
                             }
                         }
-                    } else {
-                        velScale2 = velScale;
                     }
-                } else {
-                    sinceNs = sinceNs2;
-                    velScale2 = velScale;
                 }
                 i++;
                 b = 9;
-                sinceNs2 = sinceNs;
-                velScale = velScale2;
             }
         }
-        char c3 = 1;
-        int i2 = styleEngine.lateOffs.size() - 1;
-        while (true) {
-            c = 2;
-            if (i2 < 0) {
-                break;
-            }
-            long[] o = styleEngine.lateOffs.get(i2);
-            if (keep[((int) o[2]) | (((int) o[c3]) << 7)]) {
-                styleEngine.lateOffs.remove(i2);
+        char c = 1;
+        int i2 = this.lateOffs.size() - 1;
+        while (i2 >= 0) {
+            long[] o = this.lateOffs.get(i2);
+            if (keep[(((int) o[c]) << 7) | ((int) o[2])]) {
+                this.lateOffs.remove(i2);
             }
             i2--;
-            c3 = 1;
+            c = 1;
         }
         int ch = 0;
         while (ch < 16) {
@@ -937,52 +897,37 @@ public final class StyleEngine implements Runnable {
                 int n = 0;
                 while (n < 128) {
                     int k2 = (ch << 7) | n;
-                    if (!old[k2] || keep[k2]) {
-                        c2 = c;
-                    } else if (!fired) {
-                        styleEngine.sounding[k2] = false;
-                        styleEngine.sink.send(new EventChannel(0, (byte) 8, (byte) ch, (byte) n, (byte) 0));
-                        c2 = 2;
-                    } else {
-                        c2 = 2;
-                        styleEngine.lateOffs.add(new long[]{35000000 + nowNs, ch, n, nowNs});
+                    if (old[k2] && !keep[k2]) {
+                        if (!fired) {
+                            this.sounding[k2] = false;
+                            this.sink.send(new EventChannel(0, (byte) 8, (byte) ch, (byte) n, (byte) 0));
+                        } else {
+                            this.lateOffs.add(new long[]{35000000 + nowNs, ch, n, nowNs});
+                        }
                     }
                     n++;
-                    styleEngine = this;
-                    c = c2;
-                    i2 = i2;
-                    fired = fired;
-                    c3 = c3;
+                    velScale = velScale;
                     old = old;
-                    keep = keep;
                 }
             }
-            char c4 = c3;
-            char c5 = c;
             ch++;
-            styleEngine = this;
-            c = c5;
-            i2 = i2;
-            fired = fired;
-            c3 = c4;
+            velScale = velScale;
             old = old;
-            keep = keep;
         }
     }
 
+    /* JADX INFO: Access modifiers changed from: private */
     public void applySectionRequest(String name) {
         applySectionRequestInner(name);
         notifyNext();
     }
 
     private void applySectionRequestInner(String name) {
-        String f;
         if (this.section == null || name == null || this.sty.getSection(name) == null) {
             return;
         }
         String cur = this.section.getName();
         String str = null;
-        String strFillFor = null;
         if (isEnding(cur) && !isEnding(name)) {
             this.section = pick(mainFor(last(cur)));
             this.barIdx = 0;
@@ -998,52 +943,45 @@ public final class StyleEngine implements Runnable {
         if (isFill(name)) {
             if (isFill(cur)) {
                 switchFill(name, destMainFor(name));
-                return;
             } else {
                 fillNow(name, destMainFor(name));
-                return;
             }
+            return;
         }
         if (isMain(name)) {
             if (isFill(cur)) {
-                if (this.autoFill) {
-                    strFillFor = fillFor(last(this.lastMain != null ? this.lastMain : name), last(name));
-                }
-                String f2 = strFillFor;
-                if (f2 != null && !f2.equals(cur)) {
-                    switchFill(f2, name);
-                    return;
+                // Cambio de opinion en pleno remate: se sustituye por el remate del MAIN elegido
+                String f = this.autoFill ? fillFor(last(this.lastMain != null ? this.lastMain : name), last(name)) : null;
+                if (f != null && !f.equals(cur)) {
+                    switchFill(f, name);
                 } else {
                     this.afterName = name;
-                    return;
                 }
+                return;
             }
             if (isIntro(cur)) {
-                if (this.autoFill) {
-                    f = fillFor(this.lastMain != null ? last(this.lastMain) : last(name), last(name));
-                } else {
-                    f = null;
-                }
+                // Saltar la intro: remate hacia el MAIN elegido (o cambio directo si AUTO FILL esta apagado).
+                String f = this.autoFill ? fillFor(this.lastMain != null ? last(this.lastMain) : last(name), last(name)) : null;
                 if (f != null) {
                     fillNow(f, name);
-                    return;
                 } else {
                     this.pendingName = name;
                     this.pendingAfter = null;
-                    return;
                 }
+                return;
             }
             if (isMain(cur)) {
                 char a = last(cur);
                 char b = last(name);
                 if (a != b && !this.autoFill) {
+                    // AUTO FILL IN off: change MAIN at the next bar, no fill-in.
                     this.pendingName = name;
                     this.pendingAfter = null;
                     return;
                 }
-                String f3 = fillFor(a, b);
-                if (f3 != null) {
-                    fillNow(f3, name);
+                String f = fillFor(a, b);
+                if (f != null) {
+                    fillNow(f, name);
                     return;
                 } else {
                     this.pendingName = name;
@@ -1062,10 +1000,18 @@ public final class StyleEngine implements Runnable {
         this.pendingAfter = str;
     }
 
+    /**
+     * Fill-in para pasar del MAIN 'a' al MAIN 'b'. Si el estilo comparte remates (p. ej. un solo
+     * "Fill In AA" para Main A y Main B) se usa el mismo remate en los dos MAIN del par (A/B, C/D).
+     */
     private String fillFor(char a, char b) {
-        String[] cand = {"Fill In " + a + b, "Fill In " + b + b, "Fill In " + a + a, "Fill In " + partner(b) + partner(b), "Fill In " + partner(a) + partner(a)};
+        String[] cand = {"Fill In " + a + b, "Fill In " + b + b, "Fill In " + a + a,
+                "Fill In " + partner(b) + partner(b), "Fill In " + partner(a) + partner(a)};
         for (String c : cand) {
-            if (!c.equals("Fill In BA") && this.sty.containsSection(c)) {
+            if (c.equals("Fill In BA")) {
+                continue; // en los estilos Yamaha "Fill In BA" es el BREAK, no un remate de B hacia A
+            }
+            if (this.sty.containsSection(c)) {
                 return c;
             }
         }
@@ -1087,6 +1033,7 @@ public final class StyleEngine implements Runnable {
         }
     }
 
+    /** Cambia el remate que esta sonando por otro (continuando en la misma posicion del compas). */
     private void switchFill(String fillName, String after) {
         StySection ns = this.sty.getSection(fillName);
         if (ns == null || this.section == null) {

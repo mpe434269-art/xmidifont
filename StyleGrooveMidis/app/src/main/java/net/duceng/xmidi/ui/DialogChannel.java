@@ -11,7 +11,7 @@ import net.duceng.xmidi.util.AdapterChannel;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 
-/* JADX INFO: loaded from: classes5.dex */
+/* JADX INFO: loaded from: classes4.dex */
 public class DialogChannel extends XDialog {
     private AdapterChannel ac;
     private OnSelectListener onSelectListener;

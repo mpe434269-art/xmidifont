@@ -77,8 +77,8 @@
     </RelativeLayout>
     <TextView
         android:textAppearance="?android:attr/textAppearanceLarge"
-        android:textColor="@color/gold"
         android:id="@+id/metronome_speed"
+        android:textColor="@color/gold"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginLeft="4dp"
@@ -87,8 +87,8 @@
         android:layout_alignParentTop="true"/>
     <TextView
         android:textAppearance="?android:attr/textAppearanceSmall"
-        android:textColor="@color/gold"
         android:id="@+id/metronome_speed_name"
+        android:textColor="@color/gold"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginLeft="4dp"
@@ -97,8 +97,8 @@
         android:layout_alignParentLeft="true"/>
     <TextView
         android:textAppearance="?android:attr/textAppearanceLarge"
-        android:textColor="@color/gold"
         android:id="@+id/metronome_tempo"
+        android:textColor="@color/gold"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginRight="4dp"

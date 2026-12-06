@@ -1,28 +1,19 @@
 package net.duceng.xsynth;
 
-/* JADX INFO: loaded from: classes2.dex */
+/**
+ * Masterizacion final (libxmaster.so, solo arm64): EQ + compresor "glue" + limitador sobre la salida del motor.
+ * Codigo fuente en app/src/main/cpp. Si la libreria no existe o el motor es otra version, no hace nada.
+ */
 public final class XMaster {
-    private static boolean hooked;
     private static boolean loaded;
-    private static volatile boolean on = false;
-
-    private static native boolean installHook();
-
-    private static native void setEnabled(boolean z);
+    private static boolean hooked;
+    private static volatile boolean on = true;
 
     private XMaster() {
     }
 
+    /** Se llama despues de crear el motor. */
     public static synchronized boolean attach() {
-        // DSP nativo: solo si el usuario lo activa en Ajustes (por defecto apagado, no probado en dispositivo)
-        try {
-            android.content.Context ctx = net.duceng.xmidi.CrashApp.instance;
-            if (ctx == null || !android.preference.PreferenceManager.getDefaultSharedPreferences(ctx).getBoolean("xmaster_on", false)) {
-                return false;
-            }
-        } catch (Throwable t) {
-            return false;
-        }
         try {
             if (!loaded) {
                 System.loadLibrary("xmaster");
@@ -30,11 +21,11 @@ public final class XMaster {
             }
             hooked = installHook();
             setEnabled(on);
-        } catch (Throwable th) {
+            return hooked;
+        } catch (Throwable t) {
             hooked = false;
             return false;
         }
-        return hooked;
     }
 
     public static synchronized void setOn(boolean enabled) {
@@ -42,7 +33,7 @@ public final class XMaster {
         if (loaded) {
             try {
                 setEnabled(enabled);
-            } catch (Throwable th) {
+            } catch (Throwable ignored) {
             }
         }
     }
@@ -50,4 +41,8 @@ public final class XMaster {
     public static boolean isHooked() {
         return hooked;
     }
+
+    private static native boolean installHook();
+
+    private static native void setEnabled(boolean enabled);
 }

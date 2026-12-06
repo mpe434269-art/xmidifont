@@ -3,7 +3,7 @@ package net.duceng.xmidi.widgets.score;
 import java.util.ArrayList;
 import java.util.Arrays;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class SymbolWidths {
     private DictInt maxwidths;
     private int[] starttimes;

@@ -4,7 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class Stem {
     public static final int Down = 2;
     public static final int LeftSide = 1;
@@ -217,13 +217,10 @@ public class Stem {
         paint.setStrokeCap(Paint.Cap.BUTT);
         if (this.side == 1) {
             xstart = 2;
+        } else if (this.side != 2) {
+            xstart = 0;
         } else {
-            int xstart3 = this.side;
-            if (xstart3 != 2) {
-                xstart = 0;
-            } else {
-                xstart = 11;
-            }
+            xstart = 11;
         }
         if (this.pair.side == 1) {
             xstart2 = 2;
@@ -246,8 +243,7 @@ public class Stem {
                 double slope = (((double) (yend2 - ystart2)) * 1.0d) / ((double) (xend - xstart));
                 double d = ((double) (x - xend)) * slope;
                 double slope2 = yend2;
-                double slope3 = d + slope2;
-                int y = (int) slope3;
+                int y = (int) (d + slope2);
                 canvas.drawLine(x, y, xend, yend2, paint);
             }
             if (this.duration == NoteDuration.Sixteenth || this.duration == NoteDuration.ThirtySecond) {
@@ -269,8 +265,8 @@ public class Stem {
             int yend5 = yend4 - 8;
             if (this.duration == NoteDuration.DottedEighth) {
                 int x2 = xend2 - 8;
-                double slope4 = (((double) (yend5 - ystart5)) * 1.0d) / ((double) (xend2 - xstart));
-                int y2 = (int) ((((double) (x2 - xend2)) * slope4) + ((double) yend5));
+                double slope3 = (((double) (yend5 - ystart5)) * 1.0d) / ((double) (xend2 - xstart));
+                int y2 = (int) ((((double) (x2 - xend2)) * slope3) + ((double) yend5));
                 canvas.drawLine(x2, y2, xend2, yend5, paint);
             }
             if (this.duration == NoteDuration.Sixteenth || this.duration == NoteDuration.ThirtySecond) {

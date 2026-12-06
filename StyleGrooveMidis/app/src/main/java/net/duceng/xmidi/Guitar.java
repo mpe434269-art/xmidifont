@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.duceng.midi.EventChannel;
+import net.duceng.midi.MidiFile;
 import net.duceng.midi.MidiUtil;
 import net.duceng.xmidi.ui.DialogChannel;
 import net.duceng.xmidi.ui.DialogChord;
@@ -28,7 +29,7 @@ import net.duceng.xmidi.widgets.MusicScore;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 
-/* JADX INFO: loaded from: classes4.dex */
+/* JADX INFO: loaded from: classes3.dex */
 public class Guitar extends BaseApp {
     private static int INSTRUMENT = 24;
     private ImageButton bAuto;
@@ -137,7 +138,7 @@ public class Guitar extends BaseApp {
         }
     };
 
-    static int access$908(Guitar x0) {
+    static /* synthetic */ int access$908(Guitar x0) {
         int i = x0.idxBeat;
         x0.idxBeat = i + 1;
         return i;
@@ -281,20 +282,14 @@ public class Guitar extends BaseApp {
             long lastSleep = System.currentTimeMillis();
             int mpqn = this.synth.getMidiFile().getTempo().getMpqn();
             int res = this.synth.getResolution();
-            int tickStart = (this.idxBeat % this.rhythm.getBeat()) * 480;
-            int tickEnd = tickStart + 480;
+            int tickStart = (this.idxBeat % this.rhythm.getBeat()) * MidiFile.DEFAULT_RESOLUTION;
+            int tickEnd = tickStart + MidiFile.DEFAULT_RESOLUTION;
             long lastSleep2 = lastSleep;
             int lastTick = tickStart;
             for (EventChannel note : this.notes) {
-                if (note.getTick() < tickStart) {
-                    lastSleep = lastSleep;
-                } else {
-                    if (note.getTick() > tickEnd) {
-                        lastSleep = lastSleep;
-                    } else if ((note.getTick() == tickStart && note.getType() == 8) || (note.getTick() == tickEnd && note.getType() == 9)) {
-                        lastSleep = lastSleep;
-                    } else {
-                        int delta = ((note.getTick() - lastTick) * res) / 480;
+                if (note.getTick() >= tickStart) {
+                    if (note.getTick() <= tickEnd && ((note.getTick() != tickStart || note.getType() != 8) && (note.getTick() != tickEnd || note.getType() != 9))) {
+                        int delta = ((note.getTick() - lastTick) * res) / MidiFile.DEFAULT_RESOLUTION;
                         if (delta > 0) {
                             long deltamillis = ((long) MidiUtil.ticksToMs(delta, mpqn, res)) - (System.currentTimeMillis() - lastSleep2);
                             if (deltamillis > 0) {
@@ -317,7 +312,7 @@ public class Guitar extends BaseApp {
                         lastTick = note.getTick();
                     }
                     if (this.synth.isPlaying() && tickEnd > lastTick) {
-                        long deltamillis2 = ((long) MidiUtil.ticksToMs(((tickEnd - lastTick) * res) / 480, mpqn, res)) - (System.currentTimeMillis() - lastSleep2);
+                        long deltamillis2 = ((long) MidiUtil.ticksToMs(((tickEnd - lastTick) * res) / MidiFile.DEFAULT_RESOLUTION, mpqn, res)) - (System.currentTimeMillis() - lastSleep2);
                         if (deltamillis2 > 0) {
                             try {
                                 Thread.sleep(deltamillis2);
@@ -329,7 +324,6 @@ public class Guitar extends BaseApp {
                         return;
                     }
                 }
-                lastSleep = lastSleep;
             }
             this.synth.isPlaying();
         }
@@ -413,7 +407,7 @@ public class Guitar extends BaseApp {
     @Override // net.duceng.xmidi.BaseApp, net.duceng.xmidi.Base
     protected void onActionClick(View v) {
         switch (v.getId()) {
-            case R.id.guitar_auto /* 2131034228 */:
+            case R.id.guitar_auto /* 2130968695 */:
                 this.auto = !this.auto;
                 if (this.auto) {
                     this.bAuto.getDrawable().setLevel(1);
@@ -425,7 +419,7 @@ public class Guitar extends BaseApp {
                     this.gBoard.setVisibility(0);
                 }
                 break;
-            case R.id.guitar_preset /* 2131034243 */:
+            case R.id.guitar_preset /* 2130968710 */:
                 if (this.dialogChann == null) {
                     this.dialogChann = new DialogChannel(this, this.synth);
                     this.dialogChann.setOnSelectListener(new DialogChannel.OnSelectListener() { // from class: net.duceng.xmidi.Guitar.9
@@ -439,7 +433,7 @@ public class Guitar extends BaseApp {
                 }
                 this.dialogChann.show();
                 break;
-            case R.id.guitar_tonality /* 2131034249 */:
+            case R.id.guitar_tonality /* 2130968716 */:
                 if (this.dialogTonality == null) {
                     this.dialogTonality = new DialogTonality(this, this.guitarChords);
                     this.dialogTonality.setOnSelectListener(new DialogTonality.OnSelectListener() { // from class: net.duceng.xmidi.Guitar.10

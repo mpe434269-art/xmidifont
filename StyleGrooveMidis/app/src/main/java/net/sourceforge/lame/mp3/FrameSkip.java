@@ -1,23 +1,49 @@
 package net.sourceforge.lame.mp3;
 
-/* JADX INFO: loaded from: classes8.dex */
 public class FrameSkip {
-    private int encoderDelay = -1;
-    private int encoderPadding = -1;
+  /**
+   * Skip initial samples.
+   */
+  private int encoderDelay = -1;
+  /**
+   * Skip final samples.
+   */
+  private int encoderPadding = -1;
 
-    public final int getEncoderDelay() {
-        return this.encoderDelay;
-    }
+  /**
+   * Get initial samples to skip.
+   *
+   * @return initial samples to skip
+   */
+  public final int getEncoderDelay() {
+    return encoderDelay;
+  }
 
-    public final void setEncoderDelay(int encoderDelay) {
-        this.encoderDelay = encoderDelay;
-    }
+  /**
+   * Set initial samples to skip.
+   *
+   * @param encoderDelay initial samples to skip
+   */
+  public final void setEncoderDelay(final int encoderDelay) {
+    this.encoderDelay = encoderDelay;
+  }
 
-    public final int getEncoderPadding() {
-        return this.encoderPadding;
-    }
+  /**
+   * Get final samples to skip.
+   *
+   * @return final samples to skip
+   */
+  public final int getEncoderPadding() {
+    return encoderPadding;
+  }
 
-    public final void setEncoderPadding(int enccoderPadding) {
-        this.encoderPadding = enccoderPadding;
-    }
+  /**
+   * Set final samples to skip.
+   *
+   * @param enccoderPadding final samples to skip
+   */
+  public final void setEncoderPadding(int enccoderPadding) {
+    this.encoderPadding = enccoderPadding;
+  }
+
 }

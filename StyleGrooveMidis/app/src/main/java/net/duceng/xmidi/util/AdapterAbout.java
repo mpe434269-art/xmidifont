@@ -11,17 +11,17 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes6.dex */
+/* JADX INFO: loaded from: classes5.dex */
 public class AdapterAbout extends BaseAdapter {
     private Context context;
     private ArrayList<AboutItem> items = new ArrayList<>();
 
     public AdapterAbout(Context c) {
         this.context = c;
-        this.items.add(new AboutItem(this, this, this, this.context.getResources().getString(R.string.app_name), this.context.getResources().getString(R.string.app_abstract), null));
-        this.items.add(new AboutItem(this, this, this, this.context.getResources().getString(R.string.contact), this.context.getResources().getString(R.string.contact_content), null));
-        this.items.add(new AboutItem(this, this, this, this.context.getResources().getString(R.string.copyright), this.context.getResources().getString(R.string.copyright_content), null));
-        this.items.add(new AboutItem(this, this, this, this.context.getResources().getString(R.string.thanks), this.context.getResources().getString(R.string.thanks_content), null));
+        this.items.add(new AboutItem(this, this, this.context.getResources().getString(R.string.app_name), this.context.getResources().getString(R.string.app_abstract), null));
+        this.items.add(new AboutItem(this, this, this.context.getResources().getString(R.string.contact), this.context.getResources().getString(R.string.contact_content), null));
+        this.items.add(new AboutItem(this, this, this.context.getResources().getString(R.string.copyright), this.context.getResources().getString(R.string.copyright_content), null));
+        this.items.add(new AboutItem(this, this, this.context.getResources().getString(R.string.thanks), this.context.getResources().getString(R.string.thanks_content), null));
     }
 
     @Override // android.widget.Adapter
@@ -61,7 +61,7 @@ public class AdapterAbout extends BaseAdapter {
             this.desc = d;
         }
 
-        AboutItem(AdapterAbout adapterAbout, AdapterAbout adapterAbout2, AdapterAbout adapterAbout3, String str, String str2, AboutItem aboutItem) {
+        AboutItem(AdapterAbout adapterAbout, AdapterAbout adapterAbout2, String str, String str2, AboutItem aboutItem) {
             this(str, str2);
         }
     }
