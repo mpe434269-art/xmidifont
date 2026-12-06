@@ -893,7 +893,7 @@ public class Synth {
                 new File(PATH_RECORDINGS).mkdirs();
             } catch (Throwable th) {
             }
-            int gain = pref.getInt(Settings.SYNTH_GAIN, 3);
+            int gain = pref.getInt(Settings.SYNTH_GAIN, 4);
             setGain(gain / 10.0f);
             int polyphony = pref.getInt(Settings.SYNTH_POLYPHONY, WAH_PROGRAM);
             setPolyphony(polyphony);
@@ -905,7 +905,7 @@ public class Synth {
             setFallbackByName(pref.getString("synth_sfont_second", ""));
             latinEnabled = pref.getBoolean("latin_kit_on", true);
             XSynth.nativeAdapt = pref.getBoolean("native_adapt", false);
-            XMaster.setOn(pref.getBoolean("xmaster_on", true));
+            XMaster.setOn(pref.getBoolean("xmaster_on", false));
             this.primarySf = iLoadSFont;
             loadLatinKit(content);
             loadHat(content);

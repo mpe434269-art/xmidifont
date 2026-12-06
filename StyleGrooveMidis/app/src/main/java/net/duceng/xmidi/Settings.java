@@ -423,8 +423,8 @@ public class Settings extends Base {
         final Runnable paintMaster = new Runnable() { // from class: net.duceng.xmidi.Settings.14
             @Override // java.lang.Runnable
             public void run() {
-                boolean on = Settings.this.pref.getBoolean("xmaster_on", true);
-                masterRow.setText((on ? "● " : "○ ") + "Masterizacion tipo Yamaha (EQ + compresor + limitador)\n" + (on ? "ACTIVA: mas cuerpo, graves firmes y volumen parejo. " : "APAGADA: sonido directo del motor. ") + "Toca para cambiar.");
+                boolean on = Settings.this.pref.getBoolean("xmaster_on", false);
+                masterRow.setText((on ? "● " : "○ ") + "Masterizacion tipo Yamaha (EQ + compresor + limitador)\n" + (on ? "ACTIVA (reinicia la app para aplicar): mas cuerpo, graves y volumen parejo. EXPERIMENTAL: si la app se cierra, apagala. " : "APAGADA: sonido directo del motor. ") + "Toca para cambiar.");
                 masterRow.setTextColor(on ? -18611 : -10565377);
             }
         };
@@ -432,7 +432,7 @@ public class Settings extends Base {
         masterRow.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Settings.15
             @Override // android.view.View.OnClickListener
             public void onClick(View v) {
-                boolean now = !Settings.this.pref.getBoolean("xmaster_on", true);
+                boolean now = !Settings.this.pref.getBoolean("xmaster_on", false);
                 Settings.this.pref.edit().putBoolean("xmaster_on", now).commit();
                 XMaster.setOn(now);
                 paintMaster.run();

@@ -12,9 +12,12 @@ import java.util.Date;
 
 /** Guarda el motivo de cualquier cierre inesperado para poder diagnosticarlo. */
 public class CrashApp extends Application {
+    public static volatile Application instance;
+
     @Override
     public void onCreate() {
         super.onCreate();
+        instance = this;
         final File dir = getExternalFilesDir(null);
         final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {

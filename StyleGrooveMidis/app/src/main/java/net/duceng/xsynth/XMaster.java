@@ -4,7 +4,7 @@ package net.duceng.xsynth;
 public final class XMaster {
     private static boolean hooked;
     private static boolean loaded;
-    private static volatile boolean on = true;
+    private static volatile boolean on = false;
 
     private static native boolean installHook();
 
@@ -14,8 +14,14 @@ public final class XMaster {
     }
 
     public static synchronized boolean attach() {
-        if (true) {
-            return false; // DSP nativo desactivado: no probado en dispositivo
+        // DSP nativo: solo si el usuario lo activa en Ajustes (por defecto apagado, no probado en dispositivo)
+        try {
+            android.content.Context ctx = net.duceng.xmidi.CrashApp.instance;
+            if (ctx == null || !android.preference.PreferenceManager.getDefaultSharedPreferences(ctx).getBoolean("xmaster_on", false)) {
+                return false;
+            }
+        } catch (Throwable t) {
+            return false;
         }
         try {
             if (!loaded) {
