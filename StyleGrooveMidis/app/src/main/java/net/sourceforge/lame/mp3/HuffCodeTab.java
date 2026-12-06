@@ -1,16 +1,26 @@
 package net.sourceforge.lame.mp3;
 
-/* JADX INFO: loaded from: classes8.dex */
 public class HuffCodeTab {
-    final int[] hlen;
-    final int linmax;
-    final int[] table;
-    final int xlen;
-
-    public HuffCodeTab(int len, int max, int[] tab, int[] hl) {
-        this.xlen = len;
-        this.linmax = max;
-        this.table = tab;
-        this.hlen = hl;
-    }
+  /**
+   * max. x-index+
+   */
+  final int xlen;
+  /**
+   * max number to be stored in linbits
+   */
+  final int linmax;
+  /**
+   * pointer to array[xlen][ylen]
+   */
+  final int[] table;
+  /**
+   * pointer to array[xlen][ylen]
+   */
+  final int[] hlen;
+  public HuffCodeTab(final int len, final int max, final int[] tab, final int[] hl) {
+    xlen = len;
+    linmax = max;
+    table = tab;
+    hlen = hl;
+  }
 }

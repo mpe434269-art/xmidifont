@@ -9,10 +9,6 @@ import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import java.io.File;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 import net.duceng.xmidi.ui.DialogChannel;
 import net.duceng.xmidi.ui.DialogPreset;
 import net.duceng.xmidi.widgets.MusicScore;
@@ -20,7 +16,7 @@ import net.duceng.xmidi.widgets.PianoBoard;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 
-/* JADX INFO: loaded from: classes4.dex */
+/* JADX INFO: loaded from: classes3.dex */
 public class Keyboard extends BaseApp {
     private Button bPreset;
     private ImageButton buttonLock;
@@ -29,7 +25,7 @@ public class Keyboard extends BaseApp {
     private PianoBoard pianoBoard;
     private PianoBoard pianoBoardFix;
     private int scoreStatus = 0;
-    private final ExecutorService scoreExec = Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ExecutorService scoreExec = java.util.concurrent.Executors.newSingleThreadExecutor();
     private PianoBoard.PianoBoardListener pianoListener = new PianoBoard.PianoBoardListener() { // from class: net.duceng.xmidi.Keyboard.1
         @Override // net.duceng.xmidi.widgets.PianoBoard.PianoBoardListener
         public void onKeysChanged(int note, int val) {
@@ -94,32 +90,32 @@ public class Keyboard extends BaseApp {
         this.pianoBoardFix.setScroll(55);
         this.pianoBoard.setPianoBoardListener(this.pianoListener);
         this.pianoBoardFix.setPianoBoardListener(this.pianoListener);
-        class BeatL implements Synth.BeatListener {
-            private long pre = 0L;
-            private final AtomicLong latest = new AtomicLong(0L);
-            private final AtomicBoolean pending = new AtomicBoolean(false);
+        this.synth.setBeatListener(new Synth.BeatListener() {
+            private long pre = 0;
+            private final java.util.concurrent.atomic.AtomicLong latest = new java.util.concurrent.atomic.AtomicLong(0);
+            private final java.util.concurrent.atomic.AtomicBoolean pending = new java.util.concurrent.atomic.AtomicBoolean(false);
 
             @Override // net.duceng.xsynth.Synth.BeatListener
             public void onBeating(long ticks) {
+                // El dibujo de la partitura va en otro hilo para no frenar la reproduccion
                 this.latest.set(ticks);
                 if (this.pending.compareAndSet(false, true)) {
-                    Keyboard.this.scoreExec.execute(new Runnable() { // from class: net.duceng.xmidi.Keyboard.3.1
-                        @Override // java.lang.Runnable
+                    Keyboard.this.scoreExec.execute(new Runnable() {
+                        @Override
                         public void run() {
-                            BeatL.this.pending.set(false);
-                            long t = BeatL.this.latest.get();
+                            pending.set(false);
+                            long t = latest.get();
                             try {
-                                Keyboard.this.musicScore.shadeNotes((int) t, (int) BeatL.this.pre, 2);
+                                Keyboard.this.musicScore.shadeNotes((int) t, (int) pre, 2);
                             } catch (RuntimeException e) {
                                 e.printStackTrace();
                             }
-                            BeatL.this.pre = t;
+                            pre = t;
                         }
                     });
                 }
             }
-        }
-        this.synth.setBeatListener(new BeatL());
+        });
     }
 
     @Override // net.duceng.xmidi.BaseApp, android.app.Activity
@@ -146,7 +142,7 @@ public class Keyboard extends BaseApp {
     @Override // net.duceng.xmidi.BaseApp, net.duceng.xmidi.Base
     protected void onActionClick(View v) {
         switch (v.getId()) {
-            case R.id.keyboard_lock /* 2131034251 */:
+            case R.id.keyboard_lock /* 2130968718 */:
                 this.pianoBoard.setLocked(!this.pianoBoard.isLocked());
                 this.pianoBoardFix.setLocked(!this.pianoBoardFix.isLocked());
                 if (this.pianoBoard.isLocked()) {
@@ -155,7 +151,7 @@ public class Keyboard extends BaseApp {
                     this.buttonLock.getDrawable().setLevel(0);
                 }
                 break;
-            case R.id.keyboard_preset /* 2131034252 */:
+            case R.id.keyboard_preset /* 2130968719 */:
                 if (this.channDialog == null) {
                     this.channDialog = new DialogChannel(this, this.synth);
                     this.channDialog.setOnSelectListener(new DialogChannel.OnSelectListener() { // from class: net.duceng.xmidi.Keyboard.4
@@ -169,7 +165,7 @@ public class Keyboard extends BaseApp {
                 }
                 this.channDialog.show();
                 break;
-            case R.id.keyboard_score /* 2131034253 */:
+            case R.id.keyboard_score /* 2130968720 */:
                 this.scoreStatus++;
                 if (this.scoreStatus > 2) {
                     this.scoreStatus = 0;

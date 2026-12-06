@@ -4,7 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class RestSymbol implements MusicSymbol {
     private NoteDuration duration;
     private int starttime;
@@ -88,7 +88,7 @@ public class RestSymbol implements MusicSymbol {
         int y3 = (ytop + 16) - 1;
         canvas.drawLine(0.0f, y3, 9.0f, y3 + 8, paint);
         paint.setStrokeWidth(3.0f);
-        canvas.drawLine(7.0f, y3 + 6, 1.0f, y3 + 6, paint);
+        canvas.drawLine(7, y3 + 6, 1.0f, y3 + 6, paint);
         paint.setStrokeWidth(1.0f);
         canvas.drawLine(0.0f, y3 + 5 + 1, 6.0f, y3 + 12, paint);
     }

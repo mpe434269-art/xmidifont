@@ -1,257 +1,192 @@
+/**
+ * Mpeg Layer-1 audio decoder 
+ *
+ * Copyright (C) 1999-2010 The L.A.M.E. project
+ *
+ * Initially written by Michael Hipp, see also AUTHORS and README.
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Library General Public
+ * License as published by the Free Software Foundation; either
+ * version 2 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.	 See the GNU
+ * Library General Public License for more details.
+ *
+ * You should have received a copy of the GNU Library General Public
+ * License along with this library; if not, write to the
+ * Free Software Foundation, Inc., 59 Temple Place - Suite 330,
+ * Boston, MA 02111-1307, USA.
+ *
+ * @author Ken H�ndel
+ */
 package net.sourceforge.lame.mpg;
 
-import java.lang.reflect.Array;
+import net.sourceforge.lame.mpg.MPGLib.ProcessedBytes;
+import net.sourceforge.lame.mpg.MPGLib.mpstr_tag;
 
-/* JADX INFO: loaded from: classes3.dex */
 public class Layer1 {
-    static final /* synthetic */ boolean $assertionsDisabled = false;
-    private Common common;
-    private Decode decode;
+  private Common common;
+  private Decode decode;
 
-    public Layer1(Common c, Decode d) {
-        this.common = c;
-        this.decode = d;
+  public Layer1(Common c, Decode d) {
+    common = c;
+    decode = d;
+  }
+
+  private void I_step_one(final mpstr_tag mp, final int balloc[],
+                          final int scale_index[], final Frame fr) {
+    int ba = 0;
+    int sca = 0;
+
+    assert (fr.stereo == 1 || fr.stereo == 2);
+    if (fr.stereo == 2) {
+      int i;
+      int jsbound = fr.jsbound;
+      for (i = 0; i < jsbound; i++) {
+        balloc[ba++] = common.getbits(mp, 4);
+        balloc[ba++] = common.getbits(mp, 4);
+      }
+      for (i = jsbound; i < MPG123.SBLIMIT; i++)
+        balloc[ba++] = common.getbits(mp, 4);
+
+      ba = 0;
+
+      for (i = 0; i < jsbound; i++) {
+        if ((balloc[ba]++) != 0)
+          scale_index[sca++] = common.getbits(mp, 6);
+        if ((balloc[ba++]) != 0)
+          scale_index[sca++] = common.getbits(mp, 6);
+      }
+      for (i = jsbound; i < MPG123.SBLIMIT; i++)
+        if ((balloc[ba++]) != 0) {
+          scale_index[sca++] = common.getbits(mp, 6);
+          scale_index[sca++] = common.getbits(mp, 6);
+        }
+    } else {
+      int i;
+      for (i = 0; i < MPG123.SBLIMIT; i++)
+        balloc[ba++] = common.getbits(mp, 4);
+      ba = 0;
+      for (i = 0; i < MPG123.SBLIMIT; i++)
+        if ((balloc[ba++]) != 0)
+          scale_index[sca++] = common.getbits(mp, 6);
+    }
+  }
+
+  private void I_step_two(final mpstr_tag mp, final float fraction[][],
+                          final int balloc[], final int scale_index[], final Frame fr) {
+    int i, n;
+    int smpb[] = new int[2 * MPG123.SBLIMIT]; /* values: 0-65535 */
+    int sample;
+    int ba = 0;
+    int sca = 0;
+
+    assert (fr.stereo == 1 || fr.stereo == 2);
+    if (fr.stereo == 2) {
+      int jsbound = fr.jsbound;
+      int f0 = 0;
+      int f1 = 0;
+      ba = 0;
+      for (sample = 0, i = 0; i < jsbound; i++) {
+        n = balloc[ba++];
+        if (n != 0)
+          smpb[sample++] = common.getbits(mp, n + 1);
+        n = balloc[ba++];
+        if (n != 0)
+          smpb[sample++] = common.getbits(mp, n + 1);
+      }
+      for (i = jsbound; i < MPG123.SBLIMIT; i++) {
+        n = balloc[ba++];
+        if (n != 0)
+          smpb[sample++] = common.getbits(mp, n + 1);
+      }
+      ba = 0;
+      for (sample = 0, i = 0; i < jsbound; i++) {
+        n = balloc[ba++];
+        if (n != 0)
+          fraction[0][f0++] = (float) (((-1) << n) + (smpb[sample++]) + 1)
+              * common.muls[n + 1][scale_index[sca++]];
+        else
+          fraction[0][f0++] = 0.0f;
+        n = balloc[ba++];
+        if (n != 0)
+          fraction[1][f1++] = (float) (((-1) << n) + (smpb[sample++]) + 1)
+              * common.muls[n + 1][scale_index[sca++]];
+        else
+          fraction[1][f1++] = 0.0f;
+      }
+      for (i = jsbound; i < MPG123.SBLIMIT; i++) {
+        n = balloc[ba++];
+        if (n != 0) {
+          float samp = (float) (((-1) << n) + (smpb[sample++]) + 1);
+          fraction[0][f0++] = samp
+              * common.muls[n + 1][scale_index[sca++]];
+          fraction[1][f1++] = samp
+              * common.muls[n + 1][scale_index[sca++]];
+        } else
+          fraction[0][f0++] = fraction[1][f1++] = 0.0f;
+      }
+      for (i = fr.down_sample_sblimit; i < 32; i++)
+        fraction[0][i] = fraction[1][i] = 0.0f;
+    } else {
+      int f0 = 0;
+      ba = 0;
+      for (sample = 0, i = 0; i < MPG123.SBLIMIT; i++) {
+        n = balloc[ba++];
+        if (n != 0)
+          smpb[sample++] = common.getbits(mp, n + 1);
+      }
+      ba = 0;
+      for (sample = 0, i = 0; i < MPG123.SBLIMIT; i++) {
+        n = balloc[ba++];
+        if (n != 0)
+          fraction[0][f0++] = (float) (((-1) << n) + (smpb[sample++]) + 1)
+              * common.muls[n + 1][scale_index[sca++]];
+        else
+          fraction[0][f0++] = 0.0f;
+      }
+      for (i = fr.down_sample_sblimit; i < 32; i++)
+        fraction[0][i] = 0.0f;
+    }
+  }
+
+  public int do_layer1(final mpstr_tag mp, final float[] pcm_sample,
+                       final ProcessedBytes pcm_point) {
+    int clip = 0;
+    int balloc[] = new int[2 * MPG123.SBLIMIT];
+    int scale_index[] = new int[2 * MPG123.SBLIMIT];
+    float fraction[][] = new float[2][MPG123.SBLIMIT];
+    Frame fr = mp.fr;
+    int i, stereo = fr.stereo;
+    int single = fr.single;
+
+    fr.jsbound = (fr.mode == MPG123.MPG_MD_JOINT_STEREO) ? (fr.mode_ext << 2) + 4
+        : 32;
+
+    if (stereo == 1 || single == 3)
+      single = 0;
+
+    I_step_one(mp, balloc, scale_index, fr);
+
+    for (i = 0; i < MPG123.SCALE_BLOCK; i++) {
+      I_step_two(mp, fraction, balloc, scale_index, fr);
+
+      if (single >= 0) {
+        clip += decode.synth1to1mono(mp, fraction[single], 0,
+            pcm_sample, pcm_point);
+      } else {
+        ProcessedBytes p1 = new ProcessedBytes();
+        p1.pb = pcm_point.pb;
+        clip += decode
+            .synth_1to1(mp, fraction[0], 0, 0, pcm_sample, p1);
+        clip += decode.synth_1to1(mp, fraction[1], 0, 1, pcm_sample,
+            pcm_point);
+      }
     }
 
-    private void I_step_one(MPGLib.mpstr_tag mp, int[] balloc, int[] scale_index, Frame fr) {
-        int ba = 0;
-        int sca = 0;
-        if (fr.stereo != 1 && fr.stereo != 2) {
-            throw new AssertionError();
-        }
-        if (fr.stereo == 2) {
-            int jsbound = fr.jsbound;
-            for (int i = 0; i < jsbound; i++) {
-                int ba2 = ba + 1;
-                balloc[ba] = this.common.getbits(mp, 4);
-                ba = ba2 + 1;
-                balloc[ba2] = this.common.getbits(mp, 4);
-            }
-            int i2 = jsbound;
-            while (i2 < 32) {
-                balloc[ba] = this.common.getbits(mp, 4);
-                i2++;
-                ba++;
-            }
-            int ba3 = 0;
-            int i3 = 0;
-            while (i3 < jsbound) {
-                int i4 = balloc[ba3];
-                balloc[ba3] = i4 + 1;
-                if (i4 != 0) {
-                    scale_index[sca] = this.common.getbits(mp, 6);
-                    sca++;
-                }
-                int sca2 = ba3 + 1;
-                if (balloc[ba3] != 0) {
-                    scale_index[sca] = this.common.getbits(mp, 6);
-                    sca++;
-                }
-                i3++;
-                ba3 = sca2;
-            }
-            int i5 = jsbound;
-            while (i5 < 32) {
-                int ba4 = ba3 + 1;
-                if (balloc[ba3] != 0) {
-                    int sca3 = sca + 1;
-                    scale_index[sca] = this.common.getbits(mp, 6);
-                    sca = sca3 + 1;
-                    scale_index[sca3] = this.common.getbits(mp, 6);
-                }
-                i5++;
-                ba3 = ba4;
-            }
-            return;
-        }
-        int i6 = 0;
-        while (i6 < 32) {
-            balloc[ba] = this.common.getbits(mp, 4);
-            i6++;
-            ba++;
-        }
-        int ba5 = 0;
-        int i7 = 0;
-        while (i7 < 32) {
-            int ba6 = ba5 + 1;
-            if (balloc[ba5] != 0) {
-                scale_index[sca] = this.common.getbits(mp, 6);
-                sca++;
-            }
-            i7++;
-            ba5 = ba6;
-        }
-    }
-
-    private void I_step_two(MPGLib.mpstr_tag mp, float[][] fraction, int[] balloc, int[] scale_index, Frame fr) {
-        int[] smpb = new int[64];
-        int sca = 0;
-        if (fr.stereo != 1 && fr.stereo != 2) {
-            throw new AssertionError();
-        }
-        if (fr.stereo == 2) {
-            int jsbound = fr.jsbound;
-            int f0 = 0;
-            int f1 = 0;
-            int n = 0;
-            int sample = 0;
-            int i = 0;
-            while (i < jsbound) {
-                int ba = n + 1;
-                int n2 = balloc[n];
-                if (n2 != 0) {
-                    smpb[sample] = this.common.getbits(mp, n2 + 1);
-                    sample++;
-                }
-                int ba2 = ba + 1;
-                int n3 = balloc[ba];
-                if (n3 != 0) {
-                    smpb[sample] = this.common.getbits(mp, n3 + 1);
-                    sample++;
-                }
-                i++;
-                n = ba2;
-            }
-            int i2 = jsbound;
-            while (i2 < 32) {
-                int ba3 = n + 1;
-                int n4 = balloc[n];
-                if (n4 != 0) {
-                    smpb[sample] = this.common.getbits(mp, n4 + 1);
-                    sample++;
-                }
-                i2++;
-                n = ba3;
-            }
-            int n5 = 0;
-            int sample2 = 0;
-            int i3 = 0;
-            while (i3 < jsbound) {
-                int ba4 = n5 + 1;
-                int n6 = balloc[n5];
-                if (n6 != 0) {
-                    fraction[0][f0] = (((-1) << n6) + smpb[sample2] + 1) * this.common.muls[n6 + 1][scale_index[sca]];
-                    f0++;
-                    sample2++;
-                    sca++;
-                } else {
-                    fraction[0][f0] = 0.0f;
-                    f0++;
-                }
-                int f2 = ba4 + 1;
-                int n7 = balloc[ba4];
-                if (n7 != 0) {
-                    fraction[1][f1] = (((-1) << n7) + smpb[sample2] + 1) * this.common.muls[n7 + 1][scale_index[sca]];
-                    f1++;
-                    sample2++;
-                    sca++;
-                } else {
-                    fraction[1][f1] = 0.0f;
-                    f1++;
-                }
-                i3++;
-                n5 = f2;
-            }
-            int i4 = jsbound;
-            while (i4 < 32) {
-                int ba5 = n5 + 1;
-                int n8 = balloc[n5];
-                if (n8 != 0) {
-                    int sample3 = sample2 + 1;
-                    float samp = ((-1) << n8) + smpb[sample2] + 1;
-                    int sca2 = sca + 1;
-                    fraction[0][f0] = this.common.muls[n8 + 1][scale_index[sca]] * samp;
-                    fraction[1][f1] = this.common.muls[n8 + 1][scale_index[sca2]] * samp;
-                    f1++;
-                    sample2 = sample3;
-                    f0++;
-                    sca = sca2 + 1;
-                } else {
-                    float[] fArr = fraction[0];
-                    fraction[1][f1] = 0.0f;
-                    fArr[f0] = 0.0f;
-                    f0++;
-                    f1++;
-                }
-                i4++;
-                n5 = ba5;
-            }
-            for (int i5 = fr.down_sample_sblimit; i5 < 32; i5++) {
-                float[] fArr2 = fraction[0];
-                fraction[1][i5] = 0.0f;
-                fArr2[i5] = 0.0f;
-            }
-            return;
-        }
-        int f3 = 0;
-        int n9 = 0;
-        int sample4 = 0;
-        int i6 = 0;
-        while (i6 < 32) {
-            int ba6 = n9 + 1;
-            int n10 = balloc[n9];
-            if (n10 != 0) {
-                smpb[sample4] = this.common.getbits(mp, n10 + 1);
-                sample4++;
-            }
-            i6++;
-            n9 = ba6;
-        }
-        int n11 = 0;
-        int i7 = 0;
-        int sample5 = 0;
-        while (i7 < 32) {
-            int ba7 = n11 + 1;
-            int n12 = balloc[n11];
-            if (n12 != 0) {
-                fraction[0][f3] = (((-1) << n12) + smpb[sample5] + 1) * this.common.muls[n12 + 1][scale_index[sca]];
-                f3++;
-                sample5++;
-                sca++;
-            } else {
-                fraction[0][f3] = 0.0f;
-                f3++;
-            }
-            i7++;
-            n11 = ba7;
-        }
-        int ba8 = fr.down_sample_sblimit;
-        for (int i8 = ba8; i8 < 32; i8++) {
-            fraction[0][i8] = 0.0f;
-        }
-    }
-
-    public int do_layer1(MPGLib.mpstr_tag mp, float[] pcm_sample, MPGLib.ProcessedBytes pcm_point) {
-        char c;
-        int[] balloc = new int[64];
-        int[] scale_index = new int[64];
-        char c2 = 1;
-        float[][] fraction = (float[][]) Array.newInstance((Class<?>) Float.TYPE, 2, 32);
-        Frame fr = mp.fr;
-        int stereo = fr.stereo;
-        int single = fr.single;
-        fr.jsbound = fr.mode == 1 ? (fr.mode_ext << 2) + 4 : 32;
-        int single2 = (stereo == 1 || single == 3) ? 0 : single;
-        I_step_one(mp, balloc, scale_index, fr);
-        int clip = 0;
-        int i = 0;
-        while (i < 12) {
-            I_step_two(mp, fraction, balloc, scale_index, fr);
-            if (single2 >= 0) {
-                clip += this.decode.synth1to1mono(mp, fraction[single2], 0, pcm_sample, pcm_point);
-                c = c2;
-            } else {
-                MPGLib.ProcessedBytes p1 = new MPGLib.ProcessedBytes();
-                p1.pb = pcm_point.pb;
-                c = c2;
-                clip = clip + this.decode.synth_1to1(mp, fraction[0], 0, 0, pcm_sample, p1) + this.decode.synth_1to1(mp, fraction[c], 0, 1, pcm_sample, pcm_point);
-            }
-            i++;
-            stereo = stereo;
-            fr = fr;
-            c2 = c;
-            scale_index = scale_index;
-        }
-        return clip;
-    }
+    return clip;
+  }
 }

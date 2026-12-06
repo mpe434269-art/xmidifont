@@ -1,65 +1,92 @@
+/*
+ *      GTK plotting routines source file
+ *
+ *      Copyright (c) 1999 Mark Taylor
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Library General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the
+ * Free Software Foundation, Inc., 59 Temple Place - Suite 330,
+ * Boston, MA 02111-1307, USA.
+ */
 package net.sourceforge.lame.mp3;
 
-import java.lang.reflect.Array;
-
-/* JADX INFO: loaded from: classes8.dex */
+/**
+ * used by the frame analyzer
+ */
 public class PlottingData {
-    public int bitrate;
-    public int crc;
-    public int emph;
-    int frameNum;
-    int frameNum123;
-    public int framesize;
-    double frametime;
-    public int i_stereo;
-    public int js;
-    public int maindata;
-    public int mean_bits;
-    public int ms_stereo;
-    int num_samples;
-    public int padding;
-    public int resvsize;
-    public int sampfreq;
-    public int stereo;
-    int totbits;
-    public double[][][] mpg123xr = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 2, Encoder.ENCDELAY);
-    public double[][][] sfb = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 2, 22);
-    public double[][][] sfb_s = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 2, 39);
-    public int[][] qss = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    public int[][] big_values = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    public int[][][] sub_gain = (int[][][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2, 3);
-    public int[][] scalefac_scale = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    public int[][] preflag = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    public int[][] mpg123blocktype = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    public int[][] mixed = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    public int[][] mainbits = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    public int[][] sfbits = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    public int[] scfsi = new int[2];
-    double[][] pcmdata = (double[][]) Array.newInstance((Class<?>) Double.TYPE, 2, 1600);
-    double[][] pcmdata2 = (double[][]) Array.newInstance((Class<?>) Double.TYPE, 2, 1776);
-    double[][][] xr = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 2, Encoder.ENCDELAY);
-    double[] ms_ratio = new double[2];
-    double[] ms_ener_ratio = new double[2];
-    double[][] energy_save = (double[][]) Array.newInstance((Class<?>) Double.TYPE, 4, Encoder.BLKSIZE);
-    double[][][] energy = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 4, Encoder.BLKSIZE);
-    double[][] pe = (double[][]) Array.newInstance((Class<?>) Double.TYPE, 2, 4);
-    double[][][] thr = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 4, 22);
-    double[][][] en = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 4, 22);
-    double[][][] thr_s = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 4, 39);
-    double[][][] en_s = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 4, 39);
-    double[] ers_save = new double[4];
-    double[][] ers = (double[][]) Array.newInstance((Class<?>) Double.TYPE, 2, 4);
-    double[][][] LAMEsfb = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 2, 22);
-    double[][][] LAMEsfb_s = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 2, 39);
-    int[][] LAMEqss = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    double[][][] xfsf = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 2, 22);
-    double[][][] xfsf_s = (double[][][]) Array.newInstance((Class<?>) Double.TYPE, 2, 2, 39);
-    int[][] over = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    double[][] tot_noise = (double[][]) Array.newInstance((Class<?>) Double.TYPE, 2, 2);
-    double[][] max_noise = (double[][]) Array.newInstance((Class<?>) Double.TYPE, 2, 2);
-    double[][] over_noise = (double[][]) Array.newInstance((Class<?>) Double.TYPE, 2, 2);
-    int[][] over_SSD = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    int[][] blocktype = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    int[][] LAMEmainbits = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
-    int[][] LAMEsfbits = (int[][]) Array.newInstance((Class<?>) Integer.TYPE, 2, 2);
+  public double mpg123xr[][][] = new double[2][2][576];
+  public double sfb[][][] = new double[2][2][Encoder.SBMAX_l];
+  public double sfb_s[][][] = new double[2][2][3 * Encoder.SBMAX_s];
+  public int qss[][] = new int[2][2];
+  public int big_values[][] = new int[2][2];
+  public int sub_gain[][][] = new int[2][2][3];
+  public int scalefac_scale[][] = new int[2][2];
+  public int preflag[][] = new int[2][2];
+  public int mpg123blocktype[][] = new int[2][2];
+  public int mixed[][] = new int[2][2];
+
+	/* L,R, M and S values */
+  public int mainbits[][] = new int[2][2];
+  public int sfbits[][] = new int[2][2];
+  public int framesize, stereo, js, ms_stereo, i_stereo, emph, bitrate,
+      sampfreq, maindata;
+  public int crc, padding;
+  public int scfsi[] = new int[2], mean_bits, resvsize;
+  /**
+   * current frame number
+   */
+  int frameNum;
+  int frameNum123;
+  /**
+   * number of pcm samples read for this frame
+   */
+  int num_samples;
+  /**
+   * starting time of frame, in seconds
+   */
+  double frametime;
+  double pcmdata[][] = new double[2][1600];
+  double pcmdata2[][] = new double[2][1152 + 1152 - Encoder.DECDELAY];
+  double xr[][][] = new double[2][2][576];
+  double ms_ratio[] = new double[2];
+  double ms_ener_ratio[] = new double[2];
+  /**
+   * psymodel is one ahead
+   */
+  double energy_save[][] = new double[4][Encoder.BLKSIZE];
+  double energy[][][] = new double[2][4][Encoder.BLKSIZE];
+  double pe[][] = new double[2][4];
+  double thr[][][] = new double[2][4][Encoder.SBMAX_l];
+  double en[][][] = new double[2][4][Encoder.SBMAX_l];
+  double thr_s[][][] = new double[2][4][3 * Encoder.SBMAX_s];
+  double en_s[][][] = new double[2][4][3 * Encoder.SBMAX_s];
+  /**
+   * psymodel is one ahead
+   */
+  double ers_save[] = new double[4];
+  double ers[][] = new double[2][4];
+  double LAMEsfb[][][] = new double[2][2][Encoder.SBMAX_l];
+  double LAMEsfb_s[][][] = new double[2][2][3 * Encoder.SBMAX_s];
+  int LAMEqss[][] = new int[2][2];
+  double xfsf[][][] = new double[2][2][Encoder.SBMAX_l];
+  double xfsf_s[][][] = new double[2][2][3 * Encoder.SBMAX_s];
+  int over[][] = new int[2][2];
+  double tot_noise[][] = new double[2][2];
+  double max_noise[][] = new double[2][2];
+  double over_noise[][] = new double[2][2];
+  int over_SSD[][] = new int[2][2];
+  int blocktype[][] = new int[2][2];
+  int LAMEmainbits[][] = new int[2][2];
+  int LAMEsfbits[][] = new int[2][2];
+  int totbits;
 }

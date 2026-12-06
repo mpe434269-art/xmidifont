@@ -1,365 +1,641 @@
+/*
+ *      LAME MP3 encoding engine
+ *
+ *      Copyright (c) 1999 Mark Taylor
+ *      Copyright (c) 2000-2002 Takehiro Tominaga
+ *      Copyright (c) 2000-2005 Robert Hegemann
+ *      Copyright (c) 2001 Gabriel Bouvigne
+ *      Copyright (c) 2001 John Dahlstrom
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Library General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, write to the
+ * Free Software Foundation, Inc., 59 Temple Place - Suite 330,
+ * Boston, MA 02111-1307, USA.
+ */
+
+/* $Id: Encoder.java,v 1.24 2012/03/12 18:38:59 kenchis Exp $ */
 package net.sourceforge.lame.mp3;
 
-import java.lang.reflect.Array;
-
-/* JADX INFO: loaded from: classes8.dex */
 public class Encoder {
-    static final /* synthetic */ boolean $assertionsDisabled = false;
-    public static final int BLKSIZE = 1024;
-    public static final int BLKSIZE_s = 256;
-    public static final int CBANDS = 64;
-    public static final int DECDELAY = 528;
-    public static final int ENCDELAY = 576;
-    public static final int FFTOFFSET = 272;
-    public static final int HBLKSIZE = 513;
-    public static final int HBLKSIZE_s = 129;
-    public static final int MDCTDELAY = 48;
-    public static final int MPG_MD_LR_I = 1;
-    public static final int MPG_MD_LR_LR = 0;
-    public static final int MPG_MD_MS_I = 3;
-    public static final int MPG_MD_MS_LR = 2;
-    public static final int NORM_TYPE = 0;
-    public static final int POSTDELAY = 1152;
-    public static final int PSFB12 = 6;
-    public static final int PSFB21 = 6;
-    public static final int SBLIMIT = 32;
-    public static final int SBMAX_l = 22;
-    public static final int SBMAX_s = 13;
-    public static final int SBPSY_l = 21;
-    public static final int SBPSY_s = 12;
-    public static final int SHORT_TYPE = 2;
-    public static final int START_TYPE = 1;
-    public static final int STOP_TYPE = 3;
-    private static final float[] fircoef = {-0.1039435f, -0.18920651f, -0.216236f, -0.155915f, 3.898045E-17f, 0.2338725f, 0.50455f, 0.756825f, 0.93549f};
-    BitStream bs;
-    private NewMDCT newMDCT = new NewMDCT();
-    public PsyModel psy;
-    QuantizePVT qupvt;
-    VBRTag vbr;
+  /**
+   * ENCDELAY The encoder delay.
+   * <p/>
+   * Minimum allowed is MDCTDELAY (see below)
+   * <p/>
+   * The first 96 samples will be attenuated, so using a value less than 96
+   * will result in corrupt data for the first 96-ENCDELAY samples.
+   * <p/>
+   * suggested: 576 set to 1160 to sync with FhG.
+   */
+  public static final int ENCDELAY = 576;
+  /**
+   * make sure there is at least one complete frame after the last frame
+   * containing real data
+   * <p/>
+   * Using a value of 288 would be sufficient for a a very sophisticated
+   * decoder that can decode granule-by-granule instead of frame by frame. But
+   * lets not assume this, and assume the decoder will not decode frame N
+   * unless it also has data for frame N+1
+   */
+  public static final int POSTDELAY = 1152;
+  /**
+   * delay of the MDCT used in mdct.c original ISO routines had a delay of
+   * 528! Takehiro's routines:
+   */
+  public static final int MDCTDELAY = 48;
+  public static final int FFTOFFSET = (224 + MDCTDELAY);
+  /**
+   * Most decoders, including the one we use, have a delay of 528 samples.
+   */
+  public static final int DECDELAY = 528;
+  /**
+   * number of subbands
+   */
+  public static final int SBLIMIT = 32;
 
-    public final void setModules(BitStream bs, PsyModel psy, QuantizePVT qupvt, VBRTag vbr) {
-        this.bs = bs;
-        this.psy = psy;
-        this.vbr = vbr;
-        this.qupvt = qupvt;
+  /***********************************************************************
+   *
+   * encoder and decoder delays
+   *
+   ***********************************************************************/
+
+  /**
+   * <PRE>
+   * layer III enc->dec delay:  1056 (1057?)   (observed)
+   * layer  II enc->dec delay:   480  (481?)   (observed)
+   *
+   * polyphase 256-16             (dec or enc)        = 240
+   * mdct      256+32  (9*32)     (dec or enc)        = 288
+   * total:    512+16
+   *
+   * My guess is that delay of polyphase filterbank is actualy 240.5
+   * (there are technical reasons for this, see postings in mp3encoder).
+   * So total Encode+Decode delay = ENCDELAY + 528 + 1
+   * </PRE>
+   */
+  /**
+   * parition bands bands
+   */
+  public static final int CBANDS = 64;
+  /**
+   * number of critical bands/scale factor bands where masking is computed
+   */
+  public static final int SBPSY_l = 21;
+  public static final int SBPSY_s = 12;
+  /**
+   * total number of scalefactor bands encoded
+   */
+  public static final int SBMAX_l = 22;
+  public static final int SBMAX_s = 13;
+  public static final int PSFB21 = 6;
+  public static final int PSFB12 = 6;
+  /**
+   * FFT sizes
+   */
+  public static final int BLKSIZE = 1024;
+  public static final int HBLKSIZE = (BLKSIZE / 2 + 1);
+  public static final int BLKSIZE_s = 256;
+  public static final int HBLKSIZE_s = (BLKSIZE_s / 2 + 1);
+  public static final int NORM_TYPE = 0;
+  public static final int START_TYPE = 1;
+  public static final int SHORT_TYPE = 2;
+  public static final int STOP_TYPE = 3;
+  /**
+   * <PRE>
+   * Mode Extention:
+   * When we are in stereo mode, there are 4 possible methods to store these
+   * two channels. The stereo modes -m? are using a subset of them.
+   * <p/>
+   * -ms: MPG_MD_LR_LR
+   * -mj: MPG_MD_LR_LR and MPG_MD_MS_LR
+   * -mf: MPG_MD_MS_LR
+   * -mi: all
+   * </PRE>
+   */
+  public static final int MPG_MD_LR_LR = 0;
+  public static final int MPG_MD_LR_I = 1;
+  public static final int MPG_MD_MS_LR = 2;
+  public static final int MPG_MD_MS_I = 3;
+  /**
+   * <PRE>
+   * encodeframe()           Layer 3
+   * <p/>
+   * encode a single frame
+   * <p/>
+   * <p/>
+   * lame_encode_frame()
+   * <p/>
+   * <p/>
+   * gr 0            gr 1
+   * inbuf:           |--------------|--------------|--------------|
+   * <p/>
+   * <p/>
+   * Polyphase (18 windows, each shifted 32)
+   * gr 0:
+   * window1          <----512---.
+   * window18                 <----512---.
+   * <p/>
+   * gr 1:
+   * window1                         <----512---.
+   * window18                                <----512---.
+   * <p/>
+   * <p/>
+   * <p/>
+   * MDCT output:  |--------------|--------------|--------------|
+   * <p/>
+   * FFT's                    <---------1024---------.
+   * <---------1024-------.
+   * <p/>
+   * <p/>
+   * <p/>
+   * inbuf = buffer of PCM data size=MP3 framesize
+   * encoder acts on inbuf[ch][0], but output is delayed by MDCTDELAY
+   * so the MDCT coefficints are from inbuf[ch][-MDCTDELAY]
+   * <p/>
+   * psy-model FFT has a 1 granule delay, so we feed it data for the
+   * next granule.
+   * FFT is centered over granule:  224+576+224
+   * So FFT starts at:   576-224-MDCTDELAY
+   * <p/>
+   * MPEG2:  FFT ends at:  BLKSIZE+576-224-MDCTDELAY      (1328)
+   * MPEG1:  FFT ends at:  BLKSIZE+2*576-224-MDCTDELAY    (1904)
+   * <p/>
+   * MPEG2:  polyphase first window:  [0..511]
+   * 18th window:   [544..1055]          (1056)
+   * MPEG1:            36th window:   [1120..1631]         (1632)
+   * data needed:  512+framesize-32
+   * <p/>
+   * A close look newmdct.c shows that the polyphase filterbank
+   * only uses data from [0..510] for each window.  Perhaps because the window
+   * used by the filterbank is zero for the last point, so Takehiro's
+   * code doesn't bother to compute with it.
+   * <p/>
+   * FFT starts at 576-224-MDCTDELAY (304)  = 576-FFTOFFSET
+   * <p/>
+   * </PRE>
+   */
+
+  private static final float fircoef[] = {-0.0207887f * 5, -0.0378413f * 5,
+      -0.0432472f * 5, -0.031183f * 5, 7.79609e-18f * 5, 0.0467745f * 5,
+      0.10091f * 5, 0.151365f * 5, 0.187098f * 5};
+  public PsyModel psy;
+  BitStream bs;
+  VBRTag vbr;
+  QuantizePVT qupvt;
+  private NewMDCT newMDCT = new NewMDCT();
+
+  public final void setModules(BitStream bs, PsyModel psy, QuantizePVT qupvt,
+                               VBRTag vbr) {
+    this.bs = bs;
+    this.psy = psy;
+    this.vbr = vbr;
+    this.qupvt = qupvt;
+  }
+
+  /**
+   * auto-adjust of ATH, useful for low volume Gabriel Bouvigne 3 feb 2001
+   * <p/>
+   * modifies some values in gfp.internal_flags.ATH (gfc.ATH)
+   */
+  private void adjust_ATH(final LameInternalFlags gfc) {
+    float gr2_max, max_pow;
+
+    if (gfc.ATH.useAdjust == 0) {
+      gfc.ATH.adjust = 1.0f;
+      /* no adjustment */
+      return;
     }
 
-    private void adjust_ATH(LameInternalFlags gfc) {
-        float max_pow;
-        float gr2_max;
-        if (gfc.ATH.useAdjust == 0) {
-            gfc.ATH.adjust = 1.0f;
-            return;
+		/* jd - 2001 mar 12, 27, jun 30 */
+		/* loudness based on equal loudness curve; */
+		/* use granule with maximum combined loudness */
+    max_pow = gfc.loudness_sq[0][0];
+    gr2_max = gfc.loudness_sq[1][0];
+    if (gfc.channels_out == 2) {
+      max_pow += gfc.loudness_sq[0][1];
+      gr2_max += gfc.loudness_sq[1][1];
+    } else {
+      max_pow += max_pow;
+      gr2_max += gr2_max;
+    }
+    if (gfc.mode_gr == 2) {
+      max_pow = Math.max(max_pow, gr2_max);
+    }
+    max_pow *= 0.5; /* max_pow approaches 1.0 for full band noise */
+
+		/* jd - 2001 mar 31, jun 30 */
+		/* user tuning of ATH adjustment region */
+    max_pow *= gfc.ATH.aaSensitivityP;
+
+		/*
+		 * adjust ATH depending on range of maximum value
+		 */
+
+		/* jd - 2001 feb27, mar12,20, jun30, jul22 */
+		/* continuous curves based on approximation */
+		/* to GB's original values. */
+		/* For an increase in approximate loudness, */
+		/* set ATH adjust to adjust_limit immediately */
+		/* after a delay of one frame. */
+		/* For a loudness decrease, reduce ATH adjust */
+		/* towards adjust_limit gradually. */
+		/* max_pow is a loudness squared or a power. */
+    if (max_pow > 0.03125) { /* ((1 - 0.000625)/ 31.98) from curve below */
+      if (gfc.ATH.adjust >= 1.0) {
+        gfc.ATH.adjust = 1.0f;
+      } else {
+				/* preceding frame has lower ATH adjust; */
+				/* ascend only to the preceding adjust_limit */
+				/* in case there is leading low volume */
+        if (gfc.ATH.adjust < gfc.ATH.adjustLimit) {
+          gfc.ATH.adjust = gfc.ATH.adjustLimit;
         }
-        float max_pow2 = gfc.loudness_sq[0][0];
-        float gr2_max2 = gfc.loudness_sq[1][0];
-        if (gfc.channels_out == 2) {
-            max_pow = max_pow2 + gfc.loudness_sq[0][1];
-            gr2_max = gr2_max2 + gfc.loudness_sq[1][1];
+      }
+      gfc.ATH.adjustLimit = 1.0f;
+    } else { /* adjustment curve */
+			/* about 32 dB maximum adjust (0.000625) */
+      final float adj_lim_new = 31.98f * max_pow + 0.000625f;
+      if (gfc.ATH.adjust >= adj_lim_new) { /* descend gradually */
+        gfc.ATH.adjust *= adj_lim_new * 0.075 + 0.925;
+        if (gfc.ATH.adjust < adj_lim_new) { /* stop descent */
+          gfc.ATH.adjust = adj_lim_new;
+        }
+      } else { /* ascend */
+        if (gfc.ATH.adjustLimit >= adj_lim_new) {
+          gfc.ATH.adjust = adj_lim_new;
         } else {
-            max_pow = max_pow2 + max_pow2;
-            gr2_max = gr2_max2 + gr2_max2;
-        }
-        if (gfc.mode_gr == 2) {
-            max_pow = Math.max(max_pow, gr2_max);
-        }
-        float max_pow3 = ((float) (((double) max_pow) * 0.5d)) * gfc.ATH.aaSensitivityP;
-        if (max_pow3 > 0.03125d) {
-            if (gfc.ATH.adjust >= 1.0d) {
-                gfc.ATH.adjust = 1.0f;
-            } else if (gfc.ATH.adjust < gfc.ATH.adjustLimit) {
-                gfc.ATH.adjust = gfc.ATH.adjustLimit;
-            }
-            gfc.ATH.adjustLimit = 1.0f;
-            return;
-        }
-        float adj_lim_new = (31.98f * max_pow3) + 6.25E-4f;
-        if (gfc.ATH.adjust >= adj_lim_new) {
-            ATH ath = gfc.ATH;
-            ath.adjust = (float) (((double) ath.adjust) * ((((double) adj_lim_new) * 0.075d) + 0.925d));
-            if (gfc.ATH.adjust < adj_lim_new) {
-                gfc.ATH.adjust = adj_lim_new;
-            }
-        } else if (gfc.ATH.adjustLimit >= adj_lim_new) {
-            gfc.ATH.adjust = adj_lim_new;
-        } else if (gfc.ATH.adjust < gfc.ATH.adjustLimit) {
+					/* preceding frame has lower ATH adjust; */
+					/* ascend only to the preceding adjust_limit */
+          if (gfc.ATH.adjust < gfc.ATH.adjustLimit) {
             gfc.ATH.adjust = gfc.ATH.adjustLimit;
+          }
         }
-        gfc.ATH.adjustLimit = adj_lim_new;
+      }
+      gfc.ATH.adjustLimit = adj_lim_new;
     }
+  }
 
-    private void updateStats(LameInternalFlags gfc) {
-        if (gfc.bitrate_index < 0 || gfc.bitrate_index >= 16) {
-            throw new AssertionError();
-        }
-        if (gfc.mode_ext < 0 || gfc.mode_ext >= 4) {
-            throw new AssertionError();
-        }
-        int[] iArr = gfc.bitrate_stereoMode_Hist[gfc.bitrate_index];
-        iArr[4] = iArr[4] + 1;
-        int[] iArr2 = gfc.bitrate_stereoMode_Hist[15];
-        iArr2[4] = iArr2[4] + 1;
-        if (gfc.channels_out == 2) {
-            int[] iArr3 = gfc.bitrate_stereoMode_Hist[gfc.bitrate_index];
-            int i = gfc.mode_ext;
-            iArr3[i] = iArr3[i] + 1;
-            int[] iArr4 = gfc.bitrate_stereoMode_Hist[15];
-            int i2 = gfc.mode_ext;
-            iArr4[i2] = iArr4[i2] + 1;
-        }
-        for (int gr = 0; gr < gfc.mode_gr; gr++) {
-            for (int ch = 0; ch < gfc.channels_out; ch++) {
-                int bt = gfc.l3_side.tt[gr][ch].block_type;
-                if (gfc.l3_side.tt[gr][ch].mixed_block_flag != 0) {
-                    bt = 4;
-                }
-                int[] iArr5 = gfc.bitrate_blockType_Hist[gfc.bitrate_index];
-                iArr5[bt] = iArr5[bt] + 1;
-                int[] iArr6 = gfc.bitrate_blockType_Hist[gfc.bitrate_index];
-                iArr6[5] = iArr6[5] + 1;
-                int[] iArr7 = gfc.bitrate_blockType_Hist[15];
-                iArr7[bt] = iArr7[bt] + 1;
-                int[] iArr8 = gfc.bitrate_blockType_Hist[15];
-                iArr8[5] = iArr8[5] + 1;
-            }
-        }
+  /**
+   * <PRE>
+   * some simple statistics
+   * <p/>
+   * bitrate index 0: free bitrate . not allowed in VBR mode
+   * : bitrates, kbps depending on MPEG version
+   * bitrate index 15: forbidden
+   * <p/>
+   * mode_ext:
+   * 0:  LR
+   * 1:  LR-i
+   * 2:  MS
+   * 3:  MS-i
+   * </PRE>
+   */
+  private void updateStats(final LameInternalFlags gfc) {
+    int gr, ch;
+    assert (0 <= gfc.bitrate_index && gfc.bitrate_index < 16);
+    assert (0 <= gfc.mode_ext && gfc.mode_ext < 4);
+
+		/* count bitrate indices */
+    gfc.bitrate_stereoMode_Hist[gfc.bitrate_index][4]++;
+    gfc.bitrate_stereoMode_Hist[15][4]++;
+
+		/* count 'em for every mode extension in case of 2 channel encoding */
+    if (gfc.channels_out == 2) {
+      gfc.bitrate_stereoMode_Hist[gfc.bitrate_index][gfc.mode_ext]++;
+      gfc.bitrate_stereoMode_Hist[15][gfc.mode_ext]++;
     }
-
-    private void lame_encode_frame_init(LameGlobalFlags gfp, float[][] inbuf) {
-        LameInternalFlags gfc = gfp.internal_flags;
-        if (gfc.lame_encode_frame_init == 0) {
-            float[] primebuff0 = new float[2014];
-            float[] primebuff1 = new float[2014];
-            gfc.lame_encode_frame_init = 1;
-            int j = 0;
-            for (int i = 0; i < ((gfc.mode_gr + 1) * ENCDELAY) + 286; i++) {
-                if (i < gfc.mode_gr * ENCDELAY) {
-                    primebuff0[i] = 0.0f;
-                    if (gfc.channels_out == 2) {
-                        primebuff1[i] = 0.0f;
-                    }
-                } else {
-                    primebuff0[i] = inbuf[0][j];
-                    if (gfc.channels_out == 2) {
-                        primebuff1[i] = inbuf[1][j];
-                    }
-                    j++;
-                }
-            }
-            for (int gr = 0; gr < gfc.mode_gr; gr++) {
-                for (int ch = 0; ch < gfc.channels_out; ch++) {
-                    gfc.l3_side.tt[gr][ch].block_type = 2;
-                }
-            }
-            this.newMDCT.mdct_sub48(gfc, primebuff0, primebuff1);
-            if (gfc.mf_size < (gfp.getFrameSize() + BLKSIZE) - 272) {
-                throw new AssertionError();
-            }
-            if (gfc.mf_size < (gfp.getFrameSize() + 512) - 32) {
-                throw new AssertionError();
-            }
-        }
+    for (gr = 0; gr < gfc.mode_gr; ++gr) {
+      for (ch = 0; ch < gfc.channels_out; ++ch) {
+        int bt = gfc.l3_side.tt[gr][ch].block_type;
+        if (gfc.l3_side.tt[gr][ch].mixed_block_flag != 0)
+          bt = 4;
+        gfc.bitrate_blockType_Hist[gfc.bitrate_index][bt]++;
+        gfc.bitrate_blockType_Hist[gfc.bitrate_index][5]++;
+        gfc.bitrate_blockType_Hist[15][bt]++;
+        gfc.bitrate_blockType_Hist[15][5]++;
+      }
     }
+  }
 
-    public final int lame_encode_mp3_frame(LameGlobalFlags gfp, float[] inbuf_l, float[] inbuf_r, byte[] mp3buf, int mp3bufPos, int mp3buf_size) {
-        float[] ms_ener_ratio;
-        LameInternalFlags gfc;
-        float[][] inbuf;
-        int gr;
-        III_psy_ratio[][] masking;
-        float[][] pe_use;
-        int ret;
-        III_psy_ratio[][] masking_LR = (III_psy_ratio[][]) Array.newInstance((Class<?>) III_psy_ratio.class, 2, 2);
-        masking_LR[0][0] = new III_psy_ratio();
-        masking_LR[0][1] = new III_psy_ratio();
-        masking_LR[1][0] = new III_psy_ratio();
-        masking_LR[1][1] = new III_psy_ratio();
-        III_psy_ratio[][] masking_MS = (III_psy_ratio[][]) Array.newInstance((Class<?>) III_psy_ratio.class, 2, 2);
-        masking_MS[0][0] = new III_psy_ratio();
-        masking_MS[0][1] = new III_psy_ratio();
-        masking_MS[1][0] = new III_psy_ratio();
-        masking_MS[1][1] = new III_psy_ratio();
-        LameInternalFlags gfc2 = gfp.internal_flags;
-        float[][] tot_ener = (float[][]) Array.newInstance((Class<?>) Float.TYPE, 2, 4);
-        float[] ms_ener_ratio2 = {0.5f, 0.5f};
-        float[][] pe = {new float[]{0.0f, 0.0f}, new float[]{0.0f, 0.0f}};
-        float[][] pe_MS = {new float[]{0.0f, 0.0f}, new float[]{0.0f, 0.0f}};
-        float[][] inbuf2 = {inbuf_l, inbuf_r};
-        if (gfc2.lame_encode_frame_init == 0) {
-            lame_encode_frame_init(gfp, inbuf2);
-        }
-        gfc2.padding = 0;
-        int i = gfc2.slot_lag - gfc2.frac_SpF;
-        gfc2.slot_lag = i;
-        if (i < 0) {
-            gfc2.slot_lag += gfp.getOutSampleRate();
-            gfc2.padding = 1;
-        }
-        int i2 = gfc2.psymodel;
-        int i3 = FFTOFFSET;
-        int i4 = ENCDELAY;
-        if (i2 != 0) {
-            float[][] bufp = new float[2][];
-            int ret2 = 0;
-            int[] blocktype = new int[2];
-            gr = 0;
-            while (gr < gfc2.mode_gr) {
-                int bufpPos = ret2;
-                int ch = 0;
-                while (ch < bufpPos) {
-                    bufp[ch] = inbuf2[ch];
-                    int bufpPos2 = ((gr * ENCDELAY) + i4) - i3;
-                    ch++;
-                    bufpPos = bufpPos2;
-                }
-                if (gfp.getVBR() == VbrMode.vbr_mtrh || gfp.getVBR() == VbrMode.vbr_mt) {
-                    ret = this.psy.L3psycho_anal_vbr(gfp, bufp, bufpPos, gr, masking_LR, masking_MS, pe[gr], pe_MS[gr], tot_ener[gr], blocktype);
-                } else {
-                    PsyModel psyModel = this.psy;
-                    float[] fArr = pe[gr];
-                    float[] fArr2 = pe_MS[gr];
-                    float[] fArr3 = tot_ener[gr];
-                    gr = gr;
-                    int gr2 = bufpPos;
-                    blocktype = blocktype;
-                    bufp = bufp;
-                    ms_ener_ratio2 = ms_ener_ratio2;
-                    gfc2 = gfc2;
-                    inbuf2 = inbuf2;
-                    ret = psyModel.L3psycho_anal_ns(gfp, bufp, gr2, gr, masking_LR, masking_MS, fArr, fArr2, fArr3, blocktype);
-                }
-                if (ret != 0) {
-                    return -4;
-                }
-                if (gfp.getMode() == MPEGMode.JOINT_STEREO) {
-                    ms_ener_ratio2[gr] = tot_ener[gr][2] + tot_ener[gr][3];
-                    if (ms_ener_ratio2[gr] > 0.0f) {
-                        ms_ener_ratio2[gr] = tot_ener[gr][3] / ms_ener_ratio2[gr];
-                    }
-                }
-                for (int ch2 = 0; ch2 < gfc2.channels_out; ch2++) {
-                    GrInfo cod_info = gfc2.l3_side.tt[gr][ch2];
-                    cod_info.block_type = blocktype[ch2];
-                    cod_info.mixed_block_flag = 0;
-                }
-                gr++;
-                ms_ener_ratio2 = ms_ener_ratio2;
-                gfc2 = gfc2;
-                ret2 = bufpPos;
-                inbuf2 = inbuf2;
-                blocktype = blocktype;
-                bufp = bufp;
-                i4 = ENCDELAY;
-                i3 = FFTOFFSET;
-            }
-            ms_ener_ratio = ms_ener_ratio2;
-            gfc = gfc2;
-            inbuf = inbuf2;
+  private void lame_encode_frame_init(final LameGlobalFlags gfp,
+                                      final float inbuf[][]) {
+    final LameInternalFlags gfc = gfp.internal_flags;
+
+    int ch, gr;
+
+    if (gfc.lame_encode_frame_init == 0) {
+			/* prime the MDCT/polyphase filterbank with a short block */
+      int i, j;
+      float primebuff0[] = new float[286 + 1152 + 576];
+      float primebuff1[] = new float[286 + 1152 + 576];
+      gfc.lame_encode_frame_init = 1;
+      for (i = 0, j = 0; i < 286 + 576 * (1 + gfc.mode_gr); ++i) {
+        if (i < 576 * gfc.mode_gr) {
+          primebuff0[i] = 0;
+          if (gfc.channels_out == 2)
+            primebuff1[i] = 0;
         } else {
-            ms_ener_ratio = ms_ener_ratio2;
-            gfc = gfc2;
-            inbuf = inbuf2;
-            gr = 0;
-            while (gr < gfc.mode_gr) {
-                for (int ch3 = 0; ch3 < gfc.channels_out; ch3++) {
-                    gfc.l3_side.tt[gr][ch3].block_type = 0;
-                    gfc.l3_side.tt[gr][ch3].mixed_block_flag = 0;
-                    float[] fArr4 = pe_MS[gr];
-                    pe[gr][ch3] = 700.0f;
-                    fArr4[ch3] = 700.0f;
-                }
-                gr++;
-            }
+          primebuff0[i] = inbuf[0][j];
+          if (gfc.channels_out == 2)
+            primebuff1[i] = inbuf[1][j];
+          ++j;
         }
-        adjust_ATH(gfc);
-        this.newMDCT.mdct_sub48(gfc, inbuf[0], inbuf[1]);
-        gfc.mode_ext = 0;
-        if (gfp.force_ms) {
-            gfc.mode_ext = 2;
-        } else if (gfp.getMode() == MPEGMode.JOINT_STEREO) {
-            float sum_pe_MS = 0.0f;
-            float sum_pe_LR = 0.0f;
-            gr = 0;
-            while (gr < gfc.mode_gr) {
-                for (int ch4 = 0; ch4 < gfc.channels_out; ch4++) {
-                    sum_pe_MS += pe_MS[gr][ch4];
-                    sum_pe_LR += pe[gr][ch4];
-                }
-                gr++;
-            }
-            if (sum_pe_MS <= ((double) sum_pe_LR) * 1.0d) {
-                GrInfo[] gi0 = gfc.l3_side.tt[0];
-                GrInfo[] gi1 = gfc.l3_side.tt[gfc.mode_gr - 1];
-                if (gi0[0].block_type == gi0[1].block_type && gi1[0].block_type == gi1[1].block_type) {
-                    gfc.mode_ext = 2;
-                }
-            }
+      }
+			/* polyphase filtering / mdct */
+      for (gr = 0; gr < gfc.mode_gr; gr++) {
+        for (ch = 0; ch < gfc.channels_out; ch++) {
+          gfc.l3_side.tt[gr][ch].block_type = SHORT_TYPE;
         }
-        if (gfc.mode_ext == 2) {
-            masking = masking_MS;
-            pe_use = pe_MS;
-        } else {
-            masking = masking_LR;
-            pe_use = pe;
-        }
-        if (gfp.analysis && gfc.pinfo != null) {
-            gr = 0;
-            while (gr < gfc.mode_gr) {
-                for (int ch5 = 0; ch5 < gfc.channels_out; ch5++) {
-                    gfc.pinfo.ms_ratio[gr] = gfc.ms_ratio[gr];
-                    gfc.pinfo.ms_ener_ratio[gr] = ms_ener_ratio[gr];
-                    gfc.pinfo.blocktype[gr][ch5] = gfc.l3_side.tt[gr][ch5].block_type;
-                    gfc.pinfo.pe[gr][ch5] = pe_use[gr][ch5];
-                    System.arraycopy(gfc.l3_side.tt[gr][ch5].xr, 0, gfc.pinfo.xr[gr][ch5], 0, ENCDELAY);
-                    if (gfc.mode_ext == 2) {
-                        gfc.pinfo.ers[gr][ch5] = gfc.pinfo.ers[gr][ch5 + 2];
-                        System.arraycopy(gfc.pinfo.energy[gr][ch5 + 2], 0, gfc.pinfo.energy[gr][ch5], 0, gfc.pinfo.energy[gr][ch5].length);
-                    }
-                }
-                gr++;
-            }
-        }
-        if (gfp.getVBR() == VbrMode.vbr_off || gfp.getVBR() == VbrMode.vbr_abr) {
-            for (int i5 = 0; i5 < 18; i5++) {
-                gfc.nsPsy.pefirbuf[i5] = gfc.nsPsy.pefirbuf[i5 + 1];
-            }
-            float f = 0.0f;
-            for (int gr3 = 0; gr3 < gfc.mode_gr; gr3++) {
-                for (int ch6 = 0; ch6 < gfc.channels_out; ch6++) {
-                    f += pe_use[gr3][ch6];
-                }
-            }
-            gfc.nsPsy.pefirbuf[18] = f;
-            float f2 = gfc.nsPsy.pefirbuf[9];
-            for (int i6 = 0; i6 < 9; i6++) {
-                f2 += (gfc.nsPsy.pefirbuf[i6] + gfc.nsPsy.pefirbuf[18 - i6]) * fircoef[i6];
-            }
-            float f3 = ((gfc.mode_gr * 3350) * gfc.channels_out) / f2;
-            for (int gr4 = 0; gr4 < gfc.mode_gr; gr4++) {
-                for (int ch7 = 0; ch7 < gfc.channels_out; ch7++) {
-                    float[] fArr5 = pe_use[gr4];
-                    fArr5[ch7] = fArr5[ch7] * f3;
-                }
-            }
-        }
-        gfc.iteration_loop.iteration_loop(gfp, pe_use, ms_ener_ratio, masking);
-        this.bs.format_bitstream(gfp);
-        int mp3count = this.bs.copy_buffer(gfc, mp3buf, mp3bufPos, mp3buf_size, 1);
-        if (gfp.bWriteVbrTag) {
-            this.vbr.addVbrFrame(gfp);
-        }
-        if (gfp.analysis && gfc.pinfo != null) {
-            for (int ch8 = 0; ch8 < gfc.channels_out; ch8++) {
-                for (int j = 0; j < 272; j++) {
-                    gfc.pinfo.pcmdata[ch8][j] = gfc.pinfo.pcmdata[ch8][gfp.getFrameSize() + j];
-                }
-                for (int j2 = FFTOFFSET; j2 < 1600; j2++) {
-                    gfc.pinfo.pcmdata[ch8][j2] = inbuf[ch8][j2 - 272];
-                }
-            }
-            this.qupvt.set_frame_pinfo(gfp, masking);
-        }
-        updateStats(gfc);
-        return mp3count;
+      }
+      newMDCT.mdct_sub48(gfc, primebuff0, primebuff1);
+
+			/* check FFT will not use a negative starting offset */
+      assert (576 >= FFTOFFSET);
+			/* check if we have enough data for FFT */
+      assert (gfc.mf_size >= (BLKSIZE + gfp.getFrameSize() - FFTOFFSET));
+			/* check if we have enough data for polyphase filterbank */
+      assert (gfc.mf_size >= (512 + gfp.getFrameSize() - 32));
     }
+
+  }
+
+  public final int lame_encode_mp3_frame(final LameGlobalFlags gfp,
+                                         final float[] inbuf_l, final float[] inbuf_r, byte[] mp3buf,
+                                         int mp3bufPos, int mp3buf_size) {
+    int mp3count;
+    III_psy_ratio masking_LR[][] = new III_psy_ratio[2][2]; /*
+																 * LR masking &
+																 * energy
+																 */
+    masking_LR[0][0] = new III_psy_ratio();
+    masking_LR[0][1] = new III_psy_ratio();
+    masking_LR[1][0] = new III_psy_ratio();
+    masking_LR[1][1] = new III_psy_ratio();
+    III_psy_ratio masking_MS[][] = new III_psy_ratio[2][2];
+		/* MS masking & energy */
+    masking_MS[0][0] = new III_psy_ratio();
+    masking_MS[0][1] = new III_psy_ratio();
+    masking_MS[1][0] = new III_psy_ratio();
+    masking_MS[1][1] = new III_psy_ratio();
+    III_psy_ratio masking[][];
+		/* pointer to selected maskings */
+    final float[] inbuf[] = new float[2][];
+    final LameInternalFlags gfc = gfp.internal_flags;
+
+    float tot_ener[][] = new float[2][4];
+    float ms_ener_ratio[] = {.5f, .5f};
+    float[][] pe = {{0.f, 0.f}, {0.f, 0.f}}, pe_MS = {{0.f, 0.f},
+        {0.f, 0.f}};
+    float[][] pe_use;
+
+    int ch, gr;
+
+    inbuf[0] = inbuf_l;
+    inbuf[1] = inbuf_r;
+
+    if (gfc.lame_encode_frame_init == 0) {
+			/* first run? */
+      lame_encode_frame_init(gfp, inbuf);
+
+    }
+
+    /********************** padding *****************************/
+    /**
+     * <PRE>
+     * padding method as described in
+     * "MPEG-Layer3 / Bitstream Syntax and Decoding"
+     * by Martin Sieler, Ralph Sperschneider
+     *
+     * note: there is no padding for the very first frame
+     *
+     * Robert Hegemann 2000-06-22
+     * </PRE>
+     */
+    gfc.padding = 0;
+    if ((gfc.slot_lag -= gfc.frac_SpF) < 0) {
+      gfc.slot_lag += gfp.getOutSampleRate();
+      gfc.padding = 1;
+    }
+
+    /****************************************
+     * Stage 1: psychoacoustic model *
+     ****************************************/
+
+    if (gfc.psymodel != 0) {
+			/*
+			 * psychoacoustic model psy model has a 1 granule (576) delay that
+			 * we must compensate for (mt 6/99).
+			 */
+      int ret;
+      final float bufp[][] = new float[2][];
+			/* address of beginning of left & right granule */
+      int bufpPos = 0;
+			/* address of beginning of left & right granule */
+      int blocktype[] = new int[2];
+
+      for (gr = 0; gr < gfc.mode_gr; gr++) {
+
+        for (ch = 0; ch < gfc.channels_out; ch++) {
+          bufp[ch] = inbuf[ch];
+          bufpPos = 576 + gr * 576 - FFTOFFSET;
+        }
+        if (gfp.getVBR() == VbrMode.vbr_mtrh || gfp.getVBR() == VbrMode.vbr_mt) {
+          ret = psy.L3psycho_anal_vbr(gfp, bufp, bufpPos, gr,
+              masking_LR, masking_MS, pe[gr], pe_MS[gr],
+              tot_ener[gr], blocktype);
+        } else {
+          ret = psy.L3psycho_anal_ns(gfp, bufp, bufpPos, gr,
+              masking_LR, masking_MS, pe[gr], pe_MS[gr],
+              tot_ener[gr], blocktype);
+        }
+        if (ret != 0)
+          return -4;
+
+        if (gfp.getMode() == MPEGMode.JOINT_STEREO) {
+          ms_ener_ratio[gr] = tot_ener[gr][2] + tot_ener[gr][3];
+          if (ms_ener_ratio[gr] > 0)
+            ms_ener_ratio[gr] = tot_ener[gr][3] / ms_ener_ratio[gr];
+        }
+
+				/* block type flags */
+        for (ch = 0; ch < gfc.channels_out; ch++) {
+          final GrInfo cod_info = gfc.l3_side.tt[gr][ch];
+          cod_info.block_type = blocktype[ch];
+          cod_info.mixed_block_flag = 0;
+        }
+      }
+    } else {
+			/* no psy model */
+      for (gr = 0; gr < gfc.mode_gr; gr++)
+        for (ch = 0; ch < gfc.channels_out; ch++) {
+          gfc.l3_side.tt[gr][ch].block_type = NORM_TYPE;
+          gfc.l3_side.tt[gr][ch].mixed_block_flag = 0;
+          pe_MS[gr][ch] = pe[gr][ch] = 700;
+        }
+    }
+
+		/* auto-adjust of ATH, useful for low volume */
+    adjust_ATH(gfc);
+
+    /****************************************
+     * Stage 2: MDCT *
+     ****************************************/
+
+		/* polyphase filtering / mdct */
+    newMDCT.mdct_sub48(gfc, inbuf[0], inbuf[1]);
+
+    /****************************************
+     * Stage 3: MS/LR decision *
+     ****************************************/
+
+		/* Here will be selected MS or LR coding of the 2 stereo channels */
+    gfc.mode_ext = MPG_MD_LR_LR;
+
+    if (gfp.force_ms) {
+      gfc.mode_ext = MPG_MD_MS_LR;
+    } else if (gfp.getMode() == MPEGMode.JOINT_STEREO) {
+			/*
+			 * ms_ratio = is scaled, for historical reasons, to look like a
+			 * ratio of side_channel / total. 0 = signal is 100% mono .5 = L & R
+			 * uncorrelated
+			 */
+
+      /**
+       * <PRE>
+       * [0] and [1] are the results for the two granules in MPEG-1,
+       * in MPEG-2 it's only a faked averaging of the same value
+       * _prev is the value of the last granule of the previous frame
+       * _next is the value of the first granule of the next frame
+       * </PRE>
+       */
+
+      float sum_pe_MS = 0;
+      float sum_pe_LR = 0;
+      for (gr = 0; gr < gfc.mode_gr; gr++) {
+        for (ch = 0; ch < gfc.channels_out; ch++) {
+          sum_pe_MS += pe_MS[gr][ch];
+          sum_pe_LR += pe[gr][ch];
+        }
+      }
+
+			/* based on PE: M/S coding would not use much more bits than L/R */
+      if (sum_pe_MS <= 1.00 * sum_pe_LR) {
+
+        final GrInfo gi0[] = gfc.l3_side.tt[0];
+        final GrInfo gi1[] = gfc.l3_side.tt[gfc.mode_gr - 1];
+
+        if (gi0[0].block_type == gi0[1].block_type
+            && gi1[0].block_type == gi1[1].block_type) {
+
+          gfc.mode_ext = MPG_MD_MS_LR;
+        }
+      }
+    }
+
+		/* bit and noise allocation */
+    if (gfc.mode_ext == MPG_MD_MS_LR) {
+      masking = masking_MS; /* use MS masking */
+      pe_use = pe_MS;
+    } else {
+      masking = masking_LR; /* use LR masking */
+      pe_use = pe;
+    }
+
+		/* copy data for MP3 frame analyzer */
+    if (gfp.analysis && gfc.pinfo != null) {
+      for (gr = 0; gr < gfc.mode_gr; gr++) {
+        for (ch = 0; ch < gfc.channels_out; ch++) {
+          gfc.pinfo.ms_ratio[gr] = gfc.ms_ratio[gr];
+          gfc.pinfo.ms_ener_ratio[gr] = ms_ener_ratio[gr];
+          gfc.pinfo.blocktype[gr][ch] = gfc.l3_side.tt[gr][ch].block_type;
+          gfc.pinfo.pe[gr][ch] = pe_use[gr][ch];
+          System.arraycopy(gfc.l3_side.tt[gr][ch].xr, 0,
+              gfc.pinfo.xr[gr][ch], 0, 576);
+					/*
+					 * in psymodel, LR and MS data was stored in pinfo. switch
+					 * to MS data:
+					 */
+          if (gfc.mode_ext == MPG_MD_MS_LR) {
+            gfc.pinfo.ers[gr][ch] = gfc.pinfo.ers[gr][ch + 2];
+            System.arraycopy(gfc.pinfo.energy[gr][ch + 2], 0,
+                gfc.pinfo.energy[gr][ch], 0,
+                gfc.pinfo.energy[gr][ch].length);
+          }
+        }
+      }
+    }
+
+    /****************************************
+     * Stage 4: quantization loop *
+     ****************************************/
+
+    if (gfp.getVBR() == VbrMode.vbr_off || gfp.getVBR() == VbrMode.vbr_abr) {
+
+      int i;
+      float f;
+
+      for (i = 0; i < 18; i++)
+        gfc.nsPsy.pefirbuf[i] = gfc.nsPsy.pefirbuf[i + 1];
+
+      f = 0.0f;
+      for (gr = 0; gr < gfc.mode_gr; gr++)
+        for (ch = 0; ch < gfc.channels_out; ch++)
+          f += pe_use[gr][ch];
+      gfc.nsPsy.pefirbuf[18] = f;
+
+      f = gfc.nsPsy.pefirbuf[9];
+      for (i = 0; i < 9; i++)
+        f += (gfc.nsPsy.pefirbuf[i] + gfc.nsPsy.pefirbuf[18 - i])
+            * fircoef[i];
+
+      f = (670 * 5 * gfc.mode_gr * gfc.channels_out) / f;
+      for (gr = 0; gr < gfc.mode_gr; gr++) {
+        for (ch = 0; ch < gfc.channels_out; ch++) {
+          pe_use[gr][ch] *= f;
+        }
+      }
+    }
+    gfc.iteration_loop.iteration_loop(gfp, pe_use, ms_ener_ratio, masking);
+
+    /****************************************
+     * Stage 5: bitstream formatting *
+     ****************************************/
+
+		/* write the frame to the bitstream */
+    bs.format_bitstream(gfp);
+
+		/* copy mp3 bit buffer into array */
+    mp3count = bs.copy_buffer(gfc, mp3buf, mp3bufPos, mp3buf_size, 1);
+
+    if (gfp.bWriteVbrTag)
+      vbr.addVbrFrame(gfp);
+
+    if (gfp.analysis && gfc.pinfo != null) {
+      for (ch = 0; ch < gfc.channels_out; ch++) {
+        int j;
+        for (j = 0; j < FFTOFFSET; j++)
+          gfc.pinfo.pcmdata[ch][j] = gfc.pinfo.pcmdata[ch][j
+              + gfp.getFrameSize()];
+        for (j = FFTOFFSET; j < 1600; j++) {
+          gfc.pinfo.pcmdata[ch][j] = inbuf[ch][j - FFTOFFSET];
+        }
+      }
+      qupvt.set_frame_pinfo(gfp, masking);
+    }
+
+    updateStats(gfc);
+
+    return mp3count;
+  }
+
 }

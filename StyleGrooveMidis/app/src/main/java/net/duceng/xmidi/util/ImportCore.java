@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Locale;
 
-/* JADX INFO: loaded from: classes6.dex */
+/* JADX INFO: loaded from: classes5.dex */
 public final class ImportCore {
     public static String styleName(String str, String str2) {
         if (str != null && "sty".equals(str2)) {
@@ -88,51 +88,50 @@ public final class ImportCore {
         byte[] h = new byte[12];
         FileInputStream in = null;
         try {
-            FileInputStream in2 = new FileInputStream(f);
-            if (in2.read(h) < 12) {
-                try {
-                    in2.close();
-                    return "El archivo no se pudo leer.";
-                } catch (IOException e) {
-                    return "El archivo no se pudo leer.";
-                }
-            }
             try {
-                in2.close();
-            } catch (IOException e2) {
-            }
-            if ("sty".equals(kind)) {
-                if (h[0] == 77 && h[1] == 84 && h[2] == 104 && h[3] == 100) {
-                    return null;
-                }
-                return "No parece un estilo Yamaha (.sty) valido.";
-            }
-            if (!"sf2".equals(kind)) {
-                return null;
-            }
-            if (h[0] == 82 && h[1] == 73 && h[2] == 70 && h[3] == 70 && h[8] == 115 && h[9] == 102 && h[10] == 98 && h[11] == 107) {
-                return null;
-            }
-            return "No parece un soundfont (.sf2) valido.";
-        } catch (Throwable th) {
-            if (0 != 0) {
-                try {
-                    in.close();
-                } catch (IOException e3) {
-                }
-            }
-            try {
-                throw th;
-            } catch (IOException e4) {
-                String str = "El archivo no se pudo leer: " + e4.getMessage();
-                if (0 != 0) {
+                in = new FileInputStream(f);
+                if (in.read(h) < 12) {
                     try {
                         in.close();
-                    } catch (IOException e5) {
+                    } catch (IOException e) {
+                    }
+                    return "El archivo no se pudo leer.";
+                }
+                try {
+                    in.close();
+                } catch (IOException e2) {
+                }
+                if ("sty".equals(kind)) {
+                    if (h[0] == 77 && h[1] == 84 && h[2] == 104 && h[3] == 100) {
+                        return null;
+                    }
+                    return "No parece un estilo Yamaha (.sty) valido.";
+                }
+                if (!"sf2".equals(kind)) {
+                    return null;
+                }
+                if (h[0] == 82 && h[1] == 73 && h[2] == 70 && h[3] == 70 && h[8] == 115 && h[9] == 102 && h[10] == 98 && h[11] == 107) {
+                    return null;
+                }
+                return "No parece un soundfont (.sf2) valido.";
+            } catch (Throwable th) {
+                if (in != null) {
+                    try {
+                        in.close();
+                    } catch (IOException e3) {
                     }
                 }
-                return str;
+                throw th;
             }
+        } catch (IOException e4) {
+            String str = "El archivo no se pudo leer: " + e4.getMessage();
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (IOException e5) {
+                }
+            }
+            return str;
         }
     }
 }

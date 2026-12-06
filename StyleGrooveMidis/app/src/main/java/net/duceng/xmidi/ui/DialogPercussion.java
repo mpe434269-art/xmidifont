@@ -10,7 +10,7 @@ import android.widget.GridView;
 import android.widget.ListAdapter;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes5.dex */
+/* JADX INFO: loaded from: classes4.dex */
 public class DialogPercussion extends XDialog {
     private OnSelectListener onSelectListener;
     private String[] percussions;

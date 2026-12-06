@@ -2,7 +2,7 @@ package net.duceng.xmidi.widgets.score;
 
 import java.util.ArrayList;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class MidiKey {
     public static final int A = 3;
     public static final int Aflat = 4;

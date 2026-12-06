@@ -6,24 +6,22 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import android.text.Editable;
-import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
+import android.view.WindowManager;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.LinearLayout;
-import android.widget.ListAdapter;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -31,42 +29,19 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.Iterator;
 import java.util.Locale;
 import net.duceng.xmidi.util.Immersive;
 import net.duceng.xmidi.util.Importer;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 
-/* JADX INFO: loaded from: classes5.dex */
+/**
+ * Biblioteca de ritmos: buscador, carpetas (crear / mover / sacar / renombrar / borrar), insignias PSR-E y PSR-SX,
+ * volumen del estilo y animaciones.
+ */
 public class DialogSty extends Dialog {
-    private ItemAdapter adapter;
-    private boolean animateNext;
-    private LinearLayout chipRow;
-    private final TextView[] chips;
-    private TextView countText;
-    private File current;
-    private int filter;
-    private int generation;
-    private GridView grid;
-    private final ArrayList<Item> items;
-    private long lastPick;
-    private String lastSig;
-    private OnSelectListener onSelectListener;
-    private View panel;
-    private TextView pathText;
-    private File root;
-    private boolean scrollToSelected;
-    private EditText search;
-    private File selectedFile;
-    private final Handler ui;
-    private TextView volLabel;
-    private SeekBar volSeek;
-    private VolumeControl volumeControl;
-
     public interface OnSelectListener {
         void onSelect(File file);
     }
@@ -76,36 +51,49 @@ public class DialogSty extends Dialog {
 
         int max();
 
-        void set(int i);
+        void set(int v);
     }
 
     private static final class Item {
         File file;
+        boolean up;
         int series;
         String sub;
-        boolean up;
-
-        private Item() {
-        }
     }
+
+    private OnSelectListener onSelectListener;
+    private VolumeControl volumeControl;
+    private SeekBar volSeek;
+    private TextView volLabel;
+    private TextView pathText;
+    private TextView countText;
+    private GridView grid;
+    private EditText search;
+    private LinearLayout chipRow;
+    private final TextView[] chips = new TextView[3];
+    private final ArrayList<Item> items = new ArrayList<>();
+    private ItemAdapter adapter;
+    private File root;
+    private File current;
+    private int filter = -1; // -1 todos, 1 E, 2 SX
+    private int generation = 0;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private View panel;
+    private File selectedFile;
+    private String lastSig = "";
+    private boolean scrollToSelected = false;
+    private boolean animateNext = true;
+    private long lastPick = 0;
 
     public DialogSty(Context context) {
         super(context, R.style.dialog);
-        this.chips = new TextView[3];
-        this.items = new ArrayList<>();
-        this.filter = -1;
-        this.generation = 0;
-        this.ui = new Handler(Looper.getMainLooper());
-        this.lastSig = "";
-        this.scrollToSelected = false;
-        this.animateNext = true;
-        this.lastPick = 0L;
     }
 
     public void setOnSelectListener(OnSelectListener l) {
         this.onSelectListener = l;
     }
 
+    /** Ritmo actual: se resalta en amarillo y al abrir la biblioteca se navega a su carpeta. */
     public void setCurrentFile(File f) {
         this.selectedFile = f;
     }
@@ -114,171 +102,172 @@ public class DialogSty extends Dialog {
         this.volumeControl = v;
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public int dp(float v) {
+    private int dp(float v) {
         return Fx.dp(getContext(), v);
     }
 
     private TextView pill(String text, int top, int bottom, View.OnClickListener l) {
         TextView t = new TextView(getContext());
         t.setText(text);
-        t.setTextColor(-1);
-        t.setTextSize(13.0f);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(13);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setGravity(17);
+        t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
-        t.setPadding(dp(14.0f), 0, dp(14.0f), 0);
-        t.setBackground(Fx.grad(top, bottom, 22.0f, 1442840575, 1.0f, getContext()));
+        t.setPadding(dp(14), 0, dp(14), 0);
+        t.setBackground(Fx.grad(top, bottom, 22, 0x55ffffff, 1f, getContext()));
         t.setOnClickListener(l);
         Fx.pressFx(t);
         return t;
     }
 
-    @Override // android.app.Dialog
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
-        LinearLayout actions;
-        int i;
         requestWindowFeature(1);
         super.onCreate(savedInstanceState);
-        Context c = getContext();
+        final Context c = getContext();
         this.root = new File(Synth.PATH_STY);
         this.current = this.root;
-        FrameLayout frameLayout = new FrameLayout(c);
-        frameLayout.setBackgroundColor(-872415232);
-        frameLayout.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.1
-            @Override // android.view.View.OnClickListener
+
+        FrameLayout scrim = new FrameLayout(c);
+        scrim.setBackgroundColor(0xcc000000);
+        scrim.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
-                DialogSty.this.dismiss();
+                dismiss();
             }
         });
-        LinearLayout linearLayout = new LinearLayout(c);
-        this.panel = linearLayout;
-        linearLayout.setOrientation(1);
-        linearLayout.setBackgroundResource(R.drawable.bg_panel_metal);
-        linearLayout.setPadding(dp(14.0f), dp(10.0f), dp(14.0f), dp(10.0f));
-        linearLayout.setClickable(true);
+
+        LinearLayout p = new LinearLayout(c);
+        this.panel = p;
+        p.setOrientation(LinearLayout.VERTICAL);
+        p.setBackgroundResource(R.drawable.bg_panel_metal);
+        p.setPadding(dp(14), dp(10), dp(14), dp(10));
+        p.setClickable(true);
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(-1, -1);
-        plp.setMargins(dp(70.0f), dp(10.0f), dp(70.0f), dp(10.0f));
-        frameLayout.addView(linearLayout, plp);
-        LinearLayout linearLayout2 = new LinearLayout(c);
-        linearLayout2.setGravity(16);
-        TextView icon = Fx.badge(c, "🎶", -15801, -2530806, 40, 22.0f);
-        linearLayout2.addView(icon);
+        plp.setMargins(dp(70), dp(10), dp(70), dp(10));
+        scrim.addView(p, plp);
+
+        // ---- cabecera
+        LinearLayout head = new LinearLayout(c);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        final TextView icon = Fx.badge(c, "🎶", 0xffffc247, 0xffd9620a, 40, 22);
+        head.addView(icon);
         LinearLayout titles = new LinearLayout(c);
-        titles.setOrientation(1);
-        titles.setPadding(dp(12.0f), 0, 0, 0);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(dp(12), 0, 0, 0);
         TextView title = new TextView(c);
         title.setText("BIBLIOTECA DE RITMOS");
         title.setTextColor(Fx.GOLD_LIGHT);
-        title.setTextSize(17.0f);
+        title.setTextSize(17);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setLetterSpacing(0.08f);
         titles.addView(title);
         this.pathText = new TextView(c);
-        this.pathText.setTextColor(-6642766);
-        this.pathText.setTextSize(11.0f);
+        this.pathText.setTextColor(0xff9aa3b2);
+        this.pathText.setTextSize(11);
         this.pathText.setSingleLine(true);
-        this.pathText.setEllipsize(TextUtils.TruncateAt.START);
+        this.pathText.setEllipsize(android.text.TextUtils.TruncateAt.START);
         titles.addView(this.pathText);
-        linearLayout2.addView(titles, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
         this.countText = new TextView(c);
         this.countText.setTextColor(Fx.MINT);
-        this.countText.setTextSize(12.0f);
+        this.countText.setTextSize(12);
         this.countText.setTypeface(Typeface.DEFAULT_BOLD);
-        this.countText.setPadding(0, 0, dp(12.0f), 0);
-        linearLayout2.addView(this.countText);
-        TextView close = pill("✕", -10869456, -13757928, new View.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.2
-            @Override // android.view.View.OnClickListener
+        this.countText.setPadding(0, 0, dp(12), 0);
+        head.addView(this.countText);
+        TextView close = pill("✕", 0xff5a2530, 0xff2e1218, new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
-                DialogSty.this.dismiss();
+                dismiss();
             }
         });
-        close.setPadding(dp(14.0f), 0, dp(14.0f), 0);
-        linearLayout2.addView(close, new LinearLayout.LayoutParams(-2, dp(38.0f)));
-        linearLayout.addView(linearLayout2, new LinearLayout.LayoutParams(-1, -2));
-        icon.animate().rotationBy(360.0f).setDuration(1400L).start();
+        close.setPadding(dp(14), 0, dp(14), 0);
+        head.addView(close, new LinearLayout.LayoutParams(-2, dp(38)));
+        p.addView(head, new LinearLayout.LayoutParams(-1, -2));
+        icon.animate().rotationBy(360f).setDuration(1400).start();
+
+        // ---- buscador
         LinearLayout sb = new LinearLayout(c);
-        sb.setGravity(16);
-        sb.setBackground(Fx.grad(-15921389, -15394786, 24.0f, -11910864, 1.2f, c));
-        sb.setPadding(dp(14.0f), 0, dp(8.0f), 0);
+        sb.setGravity(Gravity.CENTER_VERTICAL);
+        sb.setBackground(Fx.grad(0xff0d0f13, 0xff15181e, 24, 0xff4a4130, 1.2f, c));
+        sb.setPadding(dp(14), 0, dp(8), 0);
         TextView mag = new TextView(c);
         mag.setText("🔍");
-        mag.setTextSize(16.0f);
+        mag.setTextSize(16);
         sb.addView(mag);
         this.search = new EditText(c);
         this.search.setHint("Buscar ritmos (en todas las carpetas)...");
-        this.search.setHintTextColor(-9670016);
-        this.search.setTextColor(-1);
-        this.search.setTextSize(15.0f);
+        this.search.setHintTextColor(0xff6c7280);
+        this.search.setTextColor(Color.WHITE);
+        this.search.setTextSize(15);
         this.search.setSingleLine(true);
         this.search.setBackground(null);
-        this.search.setPadding(dp(10.0f), 0, dp(10.0f), 0);
-        this.search.setImeOptions(268435459);
-        sb.addView(this.search, new LinearLayout.LayoutParams(0, dp(42.0f), 1.0f));
+        this.search.setPadding(dp(10), 0, dp(10), 0);
+        this.search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        sb.addView(this.search, new LinearLayout.LayoutParams(0, dp(42), 1f));
         final TextView clr = new TextView(c);
         clr.setText("✕");
-        clr.setTextColor(-6642766);
-        clr.setTextSize(15.0f);
-        clr.setPadding(dp(10.0f), dp(6.0f), dp(10.0f), dp(6.0f));
-        clr.setVisibility(8);
-        clr.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.3
-            @Override // android.view.View.OnClickListener
+        clr.setTextColor(0xff9aa3b2);
+        clr.setTextSize(15);
+        clr.setPadding(dp(10), dp(6), dp(10), dp(6));
+        clr.setVisibility(View.GONE);
+        clr.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
-                DialogSty.this.search.setText("");
+                search.setText("");
             }
         });
         sb.addView(clr);
-        LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(-1, dp(44.0f));
-        sblp.topMargin = dp(8.0f);
-        linearLayout.addView(sb, sblp);
-        this.search.addTextChangedListener(new TextWatcher() { // from class: net.duceng.xmidi.ui.DialogSty.4
-            @Override // android.text.TextWatcher
+        LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(-1, dp(44));
+        sblp.topMargin = dp(8);
+        p.addView(sb, sblp);
+        this.search.addTextChangedListener(new TextWatcher() {
+            @Override
             public void beforeTextChanged(CharSequence s, int a, int b, int d) {
             }
 
-            @Override // android.text.TextWatcher
+            @Override
             public void onTextChanged(CharSequence s, int a, int b, int d) {
             }
 
-            @Override // android.text.TextWatcher
+            @Override
             public void afterTextChanged(Editable s) {
-                clr.setVisibility(s.length() > 0 ? 0 : 8);
-                DialogSty.this.reload();
+                clr.setVisibility(s.length() > 0 ? View.VISIBLE : View.GONE);
+                reload();
             }
         });
-        LinearLayout actions2 = new LinearLayout(c);
-        actions2.setGravity(16);
+
+        // ---- fila de acciones: filtros + volumen + botones
+        LinearLayout actions = new LinearLayout(c);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
         this.chipRow = new LinearLayout(c);
         String[] chipNames = {"TODOS", "PSR-E", "PSR-SX"};
         final int[] chipFilter = {-1, 1, 2};
-        int i2 = 0;
-        for (int i3 = 3; i2 < i3; i3 = 3) {
-            final int idx = i2;
-            TextView close2 = close;
-            TextView ch = pill(chipNames[i2], -13420476, -15000026, new View.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.5
-                @Override // android.view.View.OnClickListener
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            TextView ch = pill(chipNames[i], 0xff333844, 0xff1b1e26, new View.OnClickListener() {
+                @Override
                 public void onClick(View v) {
-                    DialogSty.this.filter = chipFilter[idx];
-                    DialogSty.this.paintChips();
-                    DialogSty.this.reload();
+                    filter = chipFilter[idx];
+                    paintChips();
+                    reload();
                 }
             });
-            this.chips[i2] = ch;
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(32.0f));
-            lp.rightMargin = dp(6.0f);
+            this.chips[i] = ch;
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(32));
+            lp.rightMargin = dp(6);
             this.chipRow.addView(ch, lp);
-            i2++;
-            close = close2;
         }
-        actions2.addView(this.chipRow);
+        actions.addView(this.chipRow);
         if (this.volumeControl != null) {
             LinearLayout vol = new LinearLayout(c);
-            vol.setGravity(16);
-            vol.setBackground(Fx.grad(-14539218, -15460837, 20.0f, -12959924, 1.0f, c));
-            vol.setPadding(dp(12.0f), 0, dp(10.0f), 0);
+            vol.setGravity(Gravity.CENTER_VERTICAL);
+            vol.setBackground(Fx.grad(0xff22262e, 0xff14161b, 20, 0xff3a3f4c, 1f, c));
+            vol.setPadding(dp(12), 0, dp(10), 0);
             this.volLabel = new TextView(c);
             this.volLabel.setTextColor(Fx.GOLD);
-            this.volLabel.setTextSize(11.0f);
+            this.volLabel.setTextSize(11);
             this.volLabel.setTypeface(Typeface.DEFAULT_BOLD);
             this.volLabel.setSingleLine(true);
             vol.addView(this.volLabel);
@@ -288,125 +277,124 @@ public class DialogSty extends Dialog {
             this.volSeek.setProgressTintList(ColorStateList.valueOf(Fx.GOLD));
             this.volSeek.setThumbTintList(ColorStateList.valueOf(Fx.GOLD_LIGHT));
             this.volLabel.setText("🔊 VOLUMEN STY  " + this.volumeControl.get());
-            this.volSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { // from class: net.duceng.xmidi.ui.DialogSty.6
-                @Override // android.widget.SeekBar.OnSeekBarChangeListener
+            this.volSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
                 public void onProgressChanged(SeekBar b, int pr, boolean user) {
                     if (user) {
-                        DialogSty.this.volumeControl.set(pr);
+                        volumeControl.set(pr);
                     }
-                    DialogSty.this.volLabel.setText("🔊 VOLUMEN STY  " + pr);
+                    volLabel.setText("🔊 VOLUMEN STY  " + pr);
                 }
 
-                @Override // android.widget.SeekBar.OnSeekBarChangeListener
+                @Override
                 public void onStartTrackingTouch(SeekBar b) {
                 }
 
-                @Override // android.widget.SeekBar.OnSeekBarChangeListener
+                @Override
                 public void onStopTrackingTouch(SeekBar b) {
                 }
             });
-            i = -2;
-            vol.addView(this.volSeek, new LinearLayout.LayoutParams(0, -2, 1.0f));
-            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(0, dp(36.0f), 1.0f);
-            vlp.leftMargin = dp(6.0f);
-            vlp.rightMargin = dp(6.0f);
-            actions = actions2;
+            vol.addView(this.volSeek, new LinearLayout.LayoutParams(0, -2, 1f));
+            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(0, dp(36), 1f);
+            vlp.leftMargin = dp(6);
+            vlp.rightMargin = dp(6);
             actions.addView(vol, vlp);
         } else {
-            actions = actions2;
-            i = -2;
-            actions.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1.0f));
+            actions.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         }
-        TextView newFolder = pill("📁+ CARPETA", -12454, -3573248, new View.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.7
-            @Override // android.view.View.OnClickListener
+        TextView newFolder = pill("📁+ CARPETA", 0xffffcf5a, 0xffc97a00, new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
-                DialogSty.this.askNewFolder();
+                askNewFolder();
             }
         });
-        newFolder.setTextColor(-14018048);
-        LinearLayout.LayoutParams nflp = new LinearLayout.LayoutParams(i, dp(34.0f));
-        nflp.rightMargin = dp(6.0f);
+        newFolder.setTextColor(0xff2a1a00);
+        LinearLayout.LayoutParams nflp = new LinearLayout.LayoutParams(-2, dp(34));
+        nflp.rightMargin = dp(6);
         actions.addView(newFolder, nflp);
-        TextView imp = pill("⇩ IMPORTAR", -11746305, -14986538, new View.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.8
-            @Override // android.view.View.OnClickListener
+        TextView imp = pill("⇩ IMPORTAR", 0xff4cc3ff, 0xff1b52d6, new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
-                Activity a = Importer.activityOf(DialogSty.this.getContext());
+                Activity a = Importer.activityOf(getContext());
                 if (a != null) {
-                    DialogSty.this.dismiss();
+                    dismiss();
                     a.startActivityForResult(Importer.pickIntent(), Importer.REQ_STY);
                 }
             }
         });
-        actions.addView(imp, new LinearLayout.LayoutParams(-2, dp(34.0f)));
+        actions.addView(imp, new LinearLayout.LayoutParams(-2, dp(34)));
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
-        alp.topMargin = dp(8.0f);
-        linearLayout.addView(actions, alp);
+        alp.topMargin = dp(8);
+        p.addView(actions, alp);
+
+        // ---- cuadricula
         this.grid = new GridView(c);
         this.grid.setNumColumns(2);
-        this.grid.setHorizontalSpacing(dp(8.0f));
-        this.grid.setVerticalSpacing(dp(8.0f));
-        this.grid.setSelector(new ColorDrawable(0));
+        this.grid.setHorizontalSpacing(dp(8));
+        this.grid.setVerticalSpacing(dp(8));
+        this.grid.setSelector(new android.graphics.drawable.ColorDrawable(0));
         this.grid.setClipToPadding(false);
-        this.grid.setPadding(0, dp(6.0f), 0, dp(4.0f));
+        this.grid.setPadding(0, dp(6), 0, dp(4));
         this.adapter = new ItemAdapter();
-        this.grid.setAdapter((ListAdapter) this.adapter);
-        this.grid.setOnItemClickListener(new AdapterView.OnItemClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.9
-            @Override // android.widget.AdapterView.OnItemClickListener
-            public void onItemClick(AdapterView<?> parent, View view, int pos, long id) {
-                if (pos >= 0 && pos < DialogSty.this.items.size()) {
-                    Item it = (Item) DialogSty.this.items.get(pos);
-                    if (it.up || it.file.isDirectory()) {
-                        DialogSty.this.search.setText("");
-                        DialogSty.this.current = it.file;
-                        DialogSty.this.animateNext = true;
-                        DialogSty.this.reload();
+        this.grid.setAdapter(this.adapter);
+        this.grid.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(android.widget.AdapterView<?> parent, View view, int pos, long id) {
+                if (pos < 0 || pos >= items.size()) {
+                    return;
+                }
+                final Item it = items.get(pos);
+                if (it.up || it.file.isDirectory()) {
+                    search.setText("");
+                    current = it.file;
+                    animateNext = true;
+                    reload();
+                } else if (it.file.canRead() && onSelectListener != null) {
+                    long now = android.os.SystemClock.uptimeMillis();
+                    if (now - lastPick < 700) {
                         return;
                     }
-                    if (it.file.canRead() && DialogSty.this.onSelectListener != null) {
-                        long now = SystemClock.uptimeMillis();
-                        if (now - DialogSty.this.lastPick >= 700) {
-                            DialogSty.this.lastPick = now;
-                            DialogSty.this.selectedFile = it.file;
-                            DialogSty.this.onSelectListener.onSelect(it.file);
-                        }
-                    }
+                    lastPick = now;
+                    selectedFile = it.file;
+                    onSelectListener.onSelect(it.file);
                 }
             }
         });
-        this.grid.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.10
-            @Override // android.widget.AdapterView.OnItemLongClickListener
-            public boolean onItemLongClick(AdapterView<?> parent, View view, int pos, long id) {
-                if (pos >= 0 && pos < DialogSty.this.items.size() && !((Item) DialogSty.this.items.get(pos)).up) {
-                    DialogSty.this.showActions(((Item) DialogSty.this.items.get(pos)).file);
-                    return true;
+        this.grid.setOnItemLongClickListener(new android.widget.AdapterView.OnItemLongClickListener() {
+            @Override
+            public boolean onItemLongClick(android.widget.AdapterView<?> parent, View view, int pos, long id) {
+                if (pos < 0 || pos >= items.size() || items.get(pos).up) {
+                    return false;
                 }
-                return false;
+                showActions(items.get(pos).file);
+                return true;
             }
         });
-        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, 0, 1.0f);
-        glp.topMargin = dp(8.0f);
-        linearLayout.addView(this.grid, glp);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        glp.topMargin = dp(8);
+        p.addView(this.grid, glp);
+
         paintChips();
-        setContentView(frameLayout);
+        setContentView(scrim);
         reload();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void paintChips() {
+    private void paintChips() {
         int[] f = {-1, 1, 2};
         for (int i = 0; i < 3; i++) {
-            boolean on = this.filter == f[i];
-            this.chips[i].setBackground(on ? Fx.grad(Fx.GOLD_LIGHT, Fx.GOLD, 22.0f, -1, 1.0f, getContext()) : Fx.grad(-13420476, -15000026, 22.0f, 1442840575, 1.0f, getContext()));
-            this.chips[i].setTextColor(on ? -14018048 : -1);
+            boolean on = filter == f[i];
+            this.chips[i].setBackground(on ? Fx.grad(0xffffe29a, 0xffc9a55c, 22, 0xffffffff, 1f, getContext())
+                    : Fx.grad(0xff333844, 0xff1b1e26, 22, 0x55ffffff, 1f, getContext()));
+            this.chips[i].setTextColor(on ? 0xff2a1a00 : Color.WHITE);
         }
     }
 
-    @Override // android.app.Dialog
+    @Override
     protected void onStart() {
         super.onStart();
-        getWindow().setLayout(-1, -1);
-        getWindow().setBackgroundDrawable(new ColorDrawable(0));
-        getWindow().setSoftInputMode(18);
+        getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
         Immersive.apply(getWindow());
         if (this.volumeControl != null && this.volSeek != null) {
             this.volSeek.setProgress(this.volumeControl.get());
@@ -414,8 +402,8 @@ public class DialogSty extends Dialog {
         if (this.panel != null) {
             this.panel.setScaleX(0.9f);
             this.panel.setScaleY(0.9f);
-            this.panel.setAlpha(0.0f);
-            this.panel.animate().scaleX(1.0f).scaleY(1.0f).alpha(1.0f).setDuration(240L).start();
+            this.panel.setAlpha(0f);
+            this.panel.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(240).start();
         }
         if (this.selectedFile != null && this.search != null && this.search.getText().length() == 0) {
             File par = this.selectedFile.getParentFile();
@@ -428,13 +416,11 @@ public class DialogSty extends Dialog {
         reload();
     }
 
-    @Override // android.app.Dialog
+    @Override
     public void onBackPressed() {
         if (this.search != null && this.search.getText().length() > 0) {
             this.search.setText("");
-            return;
-        }
-        if (this.current != null && !this.current.equals(this.root) && this.current.getParentFile() != null) {
+        } else if (this.current != null && !this.current.equals(this.root) && this.current.getParentFile() != null) {
             this.current = this.current.getParentFile();
             reload();
         } else {
@@ -442,144 +428,119 @@ public class DialogSty extends Dialog {
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void reload() {
+    // ------------------------------------------------------------------
+    //  Carga de la lista (en segundo plano) + busqueda recursiva
+    // ------------------------------------------------------------------
+    private void reload() {
         if (this.grid == null) {
             return;
         }
-        int gen = this.generation + 1;
-        this.generation = gen;
-        String q = this.search.getText().toString().trim().toLowerCase(Locale.ROOT);
-        File dir = this.current;
-        File rootDir = this.root;
-        int flt = this.filter;
-        new Thread(new AnonymousClass11(q, dir, rootDir, flt, gen)).start();
-    }
-
-    /* JADX INFO: renamed from: net.duceng.xmidi.ui.DialogSty$11, reason: invalid class name */
-    class AnonymousClass11 implements Runnable {
-        final /* synthetic */ File val$dir;
-        final /* synthetic */ int val$flt;
-        final /* synthetic */ int val$gen;
-        final /* synthetic */ String val$q;
-        final /* synthetic */ File val$rootDir;
-
-        AnonymousClass11(String str, File file, File file2, int i, int i2) {
-            this.val$q = str;
-            this.val$dir = file;
-            this.val$rootDir = file2;
-            this.val$flt = i;
-            this.val$gen = i2;
-        }
-
-        @Override // java.lang.Runnable
-        public void run() {
-            final ArrayList<Item> res = new ArrayList<>();
-            if (this.val$q.length() != 0) {
-                DialogSty.walk(this.val$rootDir, this.val$rootDir, this.val$q, this.val$flt, res, 0);
-            } else {
-                if (!this.val$dir.getAbsolutePath().equals(this.val$rootDir.getAbsolutePath()) && this.val$dir.getParentFile() != null) {
-                    Item up = new Item();
-                    up.file = this.val$dir.getParentFile();
-                    up.up = true;
-                    res.add(up);
-                }
-                File[] fs = this.val$dir.listFiles();
-                if (fs != null) {
-                    for (File f : fs) {
-                        DialogSty.addIfOk(res, f, this.val$flt, null);
+        final int gen = ++this.generation;
+        final String q = this.search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        final File dir = this.current;
+        final File rootDir = this.root;
+        final int flt = this.filter;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final ArrayList<Item> res = new ArrayList<>();
+                if (q.length() == 0) {
+                    if (!dir.getAbsolutePath().equals(rootDir.getAbsolutePath()) && dir.getParentFile() != null) {
+                        Item up = new Item();
+                        up.file = dir.getParentFile();
+                        up.up = true;
+                        res.add(up);
                     }
+                    File[] fs = dir.listFiles();
+                    if (fs != null) {
+                        for (File f : fs) {
+                            addIfOk(res, f, flt, null);
+                        }
+                    }
+                } else {
+                    walk(rootDir, rootDir, q, flt, res, 0);
                 }
+                sortItems(res);
+                final int total = res.size();
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (gen != generation) {
+                            return;
+                        }
+                        StringBuilder sg = new StringBuilder();
+                        sg.append(dir.getAbsolutePath()).append('|').append(q).append('|').append(flt).append('|')
+                                .append(selectedFile == null ? "" : selectedFile.getAbsolutePath());
+                        for (Item it : res) {
+                            sg.append(';').append(it.file.getAbsolutePath()).append(it.file.lastModified());
+                        }
+                        String sig = sg.toString();
+                        boolean changed = !sig.equals(lastSig);
+                        if (changed) {
+                            lastSig = sig;
+                            items.clear();
+                            items.addAll(res);
+                            adapter.notifyDataSetChanged();
+                            ui.postDelayed(new Runnable() {
+                                @Override
+                                public void run() {
+                                    animateNext = false;
+                                }
+                            }, 450);
+                        }
+                        if (scrollToSelected) {
+                            scrollToSelected = false;
+                            for (int k = 0; k < items.size(); k++) {
+                                if (selectedFile != null && !items.get(k).up && items.get(k).file.equals(selectedFile)) {
+                                    grid.setSelection(k);
+                                    break;
+                                }
+                            }
+                        }
+                        pathText.setText(q.length() > 0 ? "Resultados para \"" + q + "\"" : "📂 " + relPath(dir));
+                        int n = 0;
+                        for (Item it : res) {
+                            if (!it.up) {
+                                n++;
+                            }
+                        }
+                        countText.setText(n + (n == 1 ? " elemento" : " elementos"));
+                    }
+                });
             }
-            DialogSty.sortItems(res);
-            res.size();
-            DialogSty.this.ui.post(new Runnable() { // from class: net.duceng.xmidi.ui.DialogSty.11.1
-                @Override // java.lang.Runnable
-                public void run() {
-                    StringBuilder sbAppend;
-                    String strRelPath;
-                    if (AnonymousClass11.this.val$gen != DialogSty.this.generation) {
-                        return;
-                    }
-                    StringBuilder sg = new StringBuilder();
-                    sg.append(AnonymousClass11.this.val$dir.getAbsolutePath()).append('|').append(AnonymousClass11.this.val$q).append('|').append(AnonymousClass11.this.val$flt).append('|').append(DialogSty.this.selectedFile == null ? "" : DialogSty.this.selectedFile.getAbsolutePath());
-                    for (Item it : res) {
-                        sg.append(';').append(it.file.getAbsolutePath()).append(it.file.lastModified());
-                    }
-                    String sig = sg.toString();
-                    boolean changed = !sig.equals(DialogSty.this.lastSig);
-                    if (changed) {
-                        DialogSty.this.lastSig = sig;
-                        DialogSty.this.items.clear();
-                        DialogSty.this.items.addAll(res);
-                        DialogSty.this.adapter.notifyDataSetChanged();
-                        DialogSty.this.ui.postDelayed(new Runnable() { // from class: net.duceng.xmidi.ui.DialogSty.11.1.1
-                            @Override // java.lang.Runnable
-                            public void run() {
-                                DialogSty.this.animateNext = false;
-                            }
-                        }, 450L);
-                    }
-                    if (DialogSty.this.scrollToSelected) {
-                        DialogSty.this.scrollToSelected = false;
-                        for (int k = 0; k < DialogSty.this.items.size(); k++) {
-                            if (DialogSty.this.selectedFile != null && !((Item) DialogSty.this.items.get(k)).up && ((Item) DialogSty.this.items.get(k)).file.equals(DialogSty.this.selectedFile)) {
-                                DialogSty.this.grid.setSelection(k);
-                                break;
-                            }
-                        }
-                    }
-                    TextView textView = DialogSty.this.pathText;
-                    if (AnonymousClass11.this.val$q.length() > 0) {
-                        sbAppend = new StringBuilder().append("Resultados para \"").append(AnonymousClass11.this.val$q);
-                        strRelPath = "\"";
-                    } else {
-                        sbAppend = new StringBuilder().append("📂 ");
-                        strRelPath = DialogSty.this.relPath(AnonymousClass11.this.val$dir);
-                    }
-                    textView.setText(sbAppend.append(strRelPath).toString());
-                    int n = 0;
-                    Iterator it2 = res.iterator();
-                    while (it2.hasNext()) {
-                        if (!((Item) it2.next()).up) {
-                            n++;
-                        }
-                    }
-                    DialogSty.this.countText.setText(n + (n == 1 ? " elemento" : " elementos"));
-                }
-            });
-        }
+        }).start();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public String relPath(File dir) {
+    private String relPath(File dir) {
         String r = dir.getAbsolutePath();
         String b = this.root.getAbsolutePath();
-        return r.equals(b) ? "Estilos" : "Estilos" + r.substring(b.length());
+        if (r.equals(b)) {
+            return "Estilos";
+        }
+        return "Estilos" + r.substring(b.length());
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public static void walk(File base, File dir, String q, int flt, ArrayList<Item> out, int depth) {
+    private static void walk(File base, File dir, String q, int flt, ArrayList<Item> out, int depth) {
         File[] fs = dir.listFiles();
         if (fs == null || depth > 8 || out.size() > 600) {
             return;
         }
         for (File f : fs) {
-            if (!f.getName().startsWith(".")) {
-                if (f.isDirectory()) {
-                    if (f.getName().toLowerCase(Locale.ROOT).contains(q)) {
-                        addIfOk(out, f, flt, base);
-                    }
-                    walk(base, f, q, flt, out, depth + 1);
-                } else if (f.getName().toLowerCase(Locale.ROOT).contains(q)) {
+            if (f.getName().startsWith(".")) {
+                continue;
+            }
+            if (f.isDirectory()) {
+                if (f.getName().toLowerCase(Locale.ROOT).contains(q)) {
                     addIfOk(out, f, flt, base);
                 }
+                walk(base, f, q, flt, out, depth + 1);
+            } else if (f.getName().toLowerCase(Locale.ROOT).contains(q)) {
+                addIfOk(out, f, flt, base);
             }
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public static void addIfOk(ArrayList<Item> out, File f, int flt, File base) {
+    private static void addIfOk(ArrayList<Item> out, File f, int flt, File base) {
         if (f.getName().startsWith(".")) {
             return;
         }
@@ -598,7 +559,7 @@ public class DialogSty extends Dialog {
                 return;
             }
             long s = f.length();
-            it.sub = Math.max(1L, s / 1024) + " KB";
+            it.sub = Math.max(1, s / 1024) + " KB";
             if (base != null && f.getParentFile() != null && !f.getParentFile().equals(base)) {
                 it.sub += "  •  " + f.getParentFile().getName();
             }
@@ -606,10 +567,9 @@ public class DialogSty extends Dialog {
         out.add(it);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public static void sortItems(ArrayList<Item> l) {
-        Collections.sort(l, new Comparator<Item>() { // from class: net.duceng.xmidi.ui.DialogSty.12
-            @Override // java.util.Comparator
+    private static void sortItems(ArrayList<Item> l) {
+        Collections.sort(l, new Comparator<Item>() {
+            @Override
             public int compare(Item a, Item b) {
                 if (a.up != b.up) {
                     return a.up ? -1 : 1;
@@ -624,143 +584,137 @@ public class DialogSty extends Dialog {
         });
     }
 
+    // ------------------------------------------------------------------
+    //  Adaptador de tarjetas
+    // ------------------------------------------------------------------
     private class ItemAdapter extends BaseAdapter {
-        private ItemAdapter() {
-        }
-
-        @Override // android.widget.Adapter
+        @Override
         public int getCount() {
-            return DialogSty.this.items.size();
+            return items.size();
         }
 
-        @Override // android.widget.Adapter
+        @Override
         public Item getItem(int i) {
-            return (Item) DialogSty.this.items.get(i);
+            return items.get(i);
         }
 
-        @Override // android.widget.Adapter
+        @Override
         public long getItemId(int i) {
             return i;
         }
 
-        @Override // android.widget.Adapter
+        @Override
         public View getView(int pos, View convert, ViewGroup parent) {
+            final Context c = getContext();
+            final Item it = items.get(pos);
+            LinearLayout row = new LinearLayout(c);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(10), dp(8), dp(10), dp(8));
+            final boolean isSel = !it.up && selectedFile != null && it.file.equals(selectedFile);
+            row.setBackground(Fx.cardBg(c, isSel));
+            row.setMinimumHeight(dp(64));
             View badge;
-            int subColor;
-            Context c = DialogSty.this.getContext();
-            Item it = (Item) DialogSty.this.items.get(pos);
-            LinearLayout linearLayout = new LinearLayout(c);
-            linearLayout.setGravity(16);
-            linearLayout.setPadding(DialogSty.this.dp(10.0f), DialogSty.this.dp(8.0f), DialogSty.this.dp(10.0f), DialogSty.this.dp(8.0f));
-            boolean isSel = (it.up || DialogSty.this.selectedFile == null || !it.file.equals(DialogSty.this.selectedFile)) ? false : true;
-            linearLayout.setBackground(Fx.cardBg(c, isSel));
-            linearLayout.setMinimumHeight(DialogSty.this.dp(64.0f));
             String name = it.file.getName();
             String sub = it.sub == null ? "" : it.sub;
+            int subColor = 0xff9aa3b2;
             if (it.up) {
-                badge = Fx.badge(c, "⬆", -8748138, -12959662, 46, 22.0f);
+                badge = Fx.badge(c, "⬆", 0xff7a8396, 0xff3a4052, 46, 22);
                 name = "Volver";
                 sub = it.file.getName();
-                subColor = -6642766;
             } else if (it.file.isDirectory()) {
                 badge = Fx.imageBadge(c, R.drawable.folder_art, 46);
-                subColor = -12454;
+                subColor = 0xffffcf5a;
             } else {
                 int[] col = Fx.seriesColors(it.series);
-                View badge2 = Fx.imageBadge(c, Fx.seriesRes(it.series), 46);
+                badge = Fx.imageBadge(c, Fx.seriesRes(it.series), 46);
                 sub = Fx.seriesLabel(it.series) + "  •  " + sub;
-                int subColor2 = col[0];
-                if (!isSel) {
-                    badge = badge2;
-                    subColor = subColor2;
-                } else {
+                subColor = col[0];
+                if (isSel) {
                     sub = "▶ EN USO  •  " + sub;
-                    badge = badge2;
-                    subColor = -12454;
+                    subColor = 0xffffcf5a;
                 }
             }
-            linearLayout.addView(badge);
-            LinearLayout col2 = new LinearLayout(c);
-            col2.setOrientation(1);
-            col2.setPadding(DialogSty.this.dp(12.0f), 0, 0, 0);
+            row.addView(badge);
+            LinearLayout col = new LinearLayout(c);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setPadding(dp(12), 0, 0, 0);
             TextView nm = new TextView(c);
             nm.setText(name);
-            nm.setTextColor(-1);
-            nm.setTextSize(15.0f);
+            nm.setTextColor(Color.WHITE);
+            nm.setTextSize(15);
             nm.setTypeface(Typeface.DEFAULT_BOLD);
             nm.setSingleLine(true);
-            nm.setEllipsize(TextUtils.TruncateAt.END);
-            col2.addView(nm);
+            nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            col.addView(nm);
             TextView sb = new TextView(c);
             sb.setText(sub);
             sb.setTextColor(subColor);
-            sb.setTextSize(11.0f);
+            sb.setTextSize(11);
             sb.setSingleLine(true);
-            sb.setEllipsize(TextUtils.TruncateAt.END);
-            col2.addView(sb);
-            linearLayout.addView(col2, new LinearLayout.LayoutParams(0, -2, 1.0f));
-            if (DialogSty.this.animateNext) {
-                Fx.popIn(linearLayout, pos);
+            sb.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            col.addView(sb);
+            row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (animateNext) {
+                Fx.popIn(row, pos);
             }
-            return linearLayout;
+            return row;
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void toast(String m) {
-        Toast.makeText(getContext(), m, 0).show();
+    // ------------------------------------------------------------------
+    //  Carpetas y archivos
+    // ------------------------------------------------------------------
+    private void toast(String m) {
+        Toast.makeText(getContext(), m, Toast.LENGTH_SHORT).show();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void askNewFolder() {
+    private void askNewFolder() {
         final EditText et = new EditText(getContext());
         et.setHint("Nombre de la carpeta");
         et.setSingleLine(true);
-        new AlertDialog.Builder(getContext()).setTitle("Nueva carpeta de ritmos").setView(et).setPositiveButton("Crear", new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.13
-            @Override // android.content.DialogInterface.OnClickListener
-            public void onClick(DialogInterface d, int w) {
-                String n = et.getText().toString().trim().replaceAll("[\\\\/:*?\"<>|]", "_");
-                if (n.length() == 0) {
-                    return;
-                }
-                File f = new File(DialogSty.this.current, n);
-                if (f.exists()) {
-                    DialogSty.this.toast("Ya existe esa carpeta");
-                } else if (f.mkdirs()) {
-                    DialogSty.this.toast("Carpeta creada");
-                    DialogSty.this.reload();
-                } else {
-                    DialogSty.this.toast("No se pudo crear la carpeta");
-                }
-            }
-        }).setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null).show();
+        new AlertDialog.Builder(getContext()).setTitle("Nueva carpeta de ritmos").setView(et)
+                .setPositiveButton("Crear", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        String n = et.getText().toString().trim().replaceAll("[\\\\/:*?\"<>|]", "_");
+                        if (n.length() == 0) {
+                            return;
+                        }
+                        File f = new File(current, n);
+                        if (f.exists()) {
+                            toast("Ya existe esa carpeta");
+                        } else if (f.mkdirs()) {
+                            toast("Carpeta creada");
+                            reload();
+                        } else {
+                            toast("No se pudo crear la carpeta");
+                        }
+                    }
+                }).setNegativeButton("Cancelar", null).show();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void showActions(final File f) {
+    private void showActions(final File f) {
         ArrayList<String> opts = new ArrayList<>();
         opts.add("📂  Mover a una carpeta...");
-        boolean inSub = !f.getParentFile().getAbsolutePath().equals(this.root.getAbsolutePath());
+        final boolean inSub = !f.getParentFile().getAbsolutePath().equals(this.root.getAbsolutePath());
         if (inSub) {
             opts.add("⬆  Sacar de esta carpeta");
         }
         opts.add("✏  Renombrar");
         opts.add("🗑  Eliminar");
-        final String[] arr = (String[]) opts.toArray(new String[0]);
-        new AlertDialog.Builder(getContext()).setTitle(f.getName()).setItems(arr, new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.14
-            @Override // android.content.DialogInterface.OnClickListener
+        final String[] arr = opts.toArray(new String[0]);
+        new AlertDialog.Builder(getContext()).setTitle(f.getName()).setItems(arr, new DialogInterface.OnClickListener() {
+            @Override
             public void onClick(DialogInterface d, int which) {
                 String s = arr[which];
                 if (s.contains("Mover")) {
-                    DialogSty.this.pickDestination(f);
-                    return;
-                }
-                if (s.contains("Sacar")) {
-                    DialogSty.this.moveTo(f, f.getParentFile().getParentFile());
+                    pickDestination(f);
+                } else if (s.contains("Sacar")) {
+                    moveTo(f, f.getParentFile().getParentFile());
                 } else if (s.contains("Renombrar")) {
-                    DialogSty.this.rename(f);
+                    rename(f);
                 } else {
-                    DialogSty.this.confirmDelete(f);
+                    confirmDelete(f);
                 }
             }
         }).show();
@@ -781,36 +735,31 @@ public class DialogSty extends Dialog {
     }
 
     private static void Arrays_sort(File[] fs) {
-        Arrays.sort(fs, new Comparator<File>() { // from class: net.duceng.xmidi.ui.DialogSty.15
-            @Override // java.util.Comparator
+        java.util.Arrays.sort(fs, new Comparator<File>() {
+            @Override
             public int compare(File a, File b) {
                 return a.getName().compareToIgnoreCase(b.getName());
             }
         });
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void pickDestination(final File f) {
+    private void pickDestination(final File f) {
         final ArrayList<File> dirs = new ArrayList<>();
         dirs.add(this.root);
         collectDirs(this.root, dirs, f.isDirectory() ? f : null, 0);
-        String[] names = new String[dirs.size()];
-        int i = 0;
-        while (i < names.length) {
+        final String[] names = new String[dirs.size()];
+        for (int i = 0; i < names.length; i++) {
             names[i] = i == 0 ? "🏠  Raiz (Estilos)" : "📁  " + relPath(dirs.get(i)).substring("Estilos/".length());
-            i++;
         }
-        new AlertDialog.Builder(getContext()).setTitle("Mover \"" + f.getName() + "\" a...").setItems(names, new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.16
-            @Override // android.content.DialogInterface.OnClickListener
+        new AlertDialog.Builder(getContext()).setTitle("Mover \"" + f.getName() + "\" a...").setItems(names, new DialogInterface.OnClickListener() {
+            @Override
             public void onClick(DialogInterface d, int which) {
-                DialogSty.this.moveTo(f, (File) dirs.get(which));
+                moveTo(f, dirs.get(which));
             }
-        }).setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null).show();
+        }).setNegativeButton("Cancelar", null).show();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void moveTo(File f, File destDir) {
-        String str;
+    private void moveTo(File f, File destDir) {
         if (destDir == null || f.getParentFile().equals(destDir)) {
             return;
         }
@@ -829,70 +778,62 @@ public class DialogSty extends Dialog {
                 FileInputStream in = new FileInputStream(f);
                 FileOutputStream out = new FileOutputStream(dest);
                 byte[] b = new byte[16384];
-                while (true) {
-                    int n = in.read(b);
-                    if (n <= 0) {
-                        break;
-                    } else {
-                        out.write(b, 0, n);
-                    }
+                int n;
+                while ((n = in.read(b)) > 0) {
+                    out.write(b, 0, n);
                 }
                 in.close();
                 out.close();
                 ok = f.delete();
-            } catch (Throwable th) {
+            } catch (Throwable t) {
                 ok = false;
             }
         }
-        if (ok) {
-            str = "Movido a " + (destDir.equals(this.root) ? "la raiz" : destDir.getName());
-        } else {
-            str = "No se pudo mover";
-        }
-        toast(str);
+        toast(ok ? "Movido a " + (destDir.equals(this.root) ? "la raiz" : destDir.getName()) : "No se pudo mover");
         reload();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void rename(final File f) {
+    private void rename(final File f) {
         final EditText et = new EditText(getContext());
         et.setText(f.getName());
         et.setSingleLine(true);
-        new AlertDialog.Builder(getContext()).setTitle("Renombrar").setView(et).setPositiveButton("Guardar", new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.17
-            @Override // android.content.DialogInterface.OnClickListener
-            public void onClick(DialogInterface d, int w) {
-                String n = et.getText().toString().trim().replaceAll("[\\\\/:*?\"<>|]", "_");
-                if (n.length() == 0) {
-                    return;
-                }
-                File nf = new File(f.getParentFile(), n);
-                if (nf.exists()) {
-                    DialogSty.this.toast("Ya existe ese nombre");
-                } else {
-                    DialogSty.this.toast(f.renameTo(nf) ? "Renombrado" : "No se pudo renombrar");
-                    DialogSty.this.reload();
-                }
-            }
-        }).setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null).show();
+        new AlertDialog.Builder(getContext()).setTitle("Renombrar").setView(et)
+                .setPositiveButton("Guardar", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        String n = et.getText().toString().trim().replaceAll("[\\\\/:*?\"<>|]", "_");
+                        if (n.length() == 0) {
+                            return;
+                        }
+                        File nf = new File(f.getParentFile(), n);
+                        if (nf.exists()) {
+                            toast("Ya existe ese nombre");
+                        } else {
+                            toast(f.renameTo(nf) ? "Renombrado" : "No se pudo renombrar");
+                            reload();
+                        }
+                    }
+                }).setNegativeButton("Cancelar", null).show();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void confirmDelete(final File f) {
-        new AlertDialog.Builder(getContext()).setTitle("Eliminar").setMessage("¿Eliminar \"" + f.getName() + "\"" + (f.isDirectory() ? " y todo lo que contiene?" : "?")).setPositiveButton("Eliminar", new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogSty.18
-            @Override // android.content.DialogInterface.OnClickListener
-            public void onClick(DialogInterface d, int w) {
-                DialogSty.deleteRec(f);
-                DialogSty.this.reload();
-            }
-        }).setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null).show();
+    private void confirmDelete(final File f) {
+        new AlertDialog.Builder(getContext()).setTitle("Eliminar").setMessage("¿Eliminar \"" + f.getName() + "\"" + (f.isDirectory() ? " y todo lo que contiene?" : "?"))
+                .setPositiveButton("Eliminar", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        deleteRec(f);
+                        reload();
+                    }
+                }).setNegativeButton("Cancelar", null).show();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public static void deleteRec(File f) {
-        File[] fs;
-        if (f.isDirectory() && (fs = f.listFiles()) != null) {
-            for (File x : fs) {
-                deleteRec(x);
+    private static void deleteRec(File f) {
+        if (f.isDirectory()) {
+            File[] fs = f.listFiles();
+            if (fs != null) {
+                for (File x : fs) {
+                    deleteRec(x);
+                }
             }
         }
         f.delete();

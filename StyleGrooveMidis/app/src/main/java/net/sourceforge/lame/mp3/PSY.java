@@ -1,9 +1,24 @@
 package net.sourceforge.lame.mp3;
 
-/* JADX INFO: loaded from: classes8.dex */
+/**
+ * PSY Model related stuff
+ */
 public class PSY {
-    float[] bo_l_weight = new float[22];
-    float[] bo_s_weight = new float[13];
-    float mask_adjust;
-    float mask_adjust_short;
+  /**
+   * The dbQ stuff.
+   */
+  float mask_adjust;
+  /**
+   * The dbQ stuff.
+   */
+  float mask_adjust_short;
+  /* at transition from one scalefactor band to next */
+  /**
+   * Band weight long scalefactor bands.
+   */
+  float bo_l_weight[] = new float[Encoder.SBMAX_l];
+  /**
+   * Band weight short scalefactor bands.
+   */
+  float bo_s_weight[] = new float[Encoder.SBMAX_s];
 }

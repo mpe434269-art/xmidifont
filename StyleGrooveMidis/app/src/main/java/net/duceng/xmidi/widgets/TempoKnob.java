@@ -8,22 +8,20 @@ import android.graphics.Shader;
 import android.view.MotionEvent;
 import android.view.View;
 
-/* JADX INFO: loaded from: classes2.dex */
+/** Perilla metalica de tempo: gira segun el BPM y se arrastra verticalmente para cambiarlo. */
 public class TempoKnob extends View {
-    private float acc;
-    private float angle;
-    private float lastY;
-    private Listener listener;
-    private final Paint paint;
-
     public interface Listener {
-        void onDelta(int i);
+        void onDelta(int bpmDelta);
     }
+
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float angle = 0.0f;
+    private Listener listener;
+    private float lastY;
+    private float acc;
 
     public TempoKnob(Context c) {
         super(c);
-        this.paint = new Paint(1);
-        this.angle = 0.0f;
     }
 
     public void setListener(Listener l) {
@@ -31,43 +29,44 @@ public class TempoKnob extends View {
     }
 
     public void setBpm(int bpm) {
-        this.angle = (((Math.max(40, Math.min(240, bpm)) - 40) / 200.0f) * 270.0f) - 135.0f;
+        this.angle = -135.0f + ((Math.max(40, Math.min(240, bpm)) - 40) / 200.0f) * 270.0f;
         invalidate();
     }
 
-    @Override // android.view.View
+    @Override
     protected void onDraw(Canvas canvas) {
         float cx = getWidth() / 2.0f;
         float cy = getHeight() / 2.0f;
         float r = Math.min(cx, cy) - 2.0f;
-        if (r <= 0.0f) {
+        if (r <= 0) {
             return;
         }
         this.paint.setStyle(Paint.Style.FILL);
-        this.paint.setShader(new RadialGradient(cx - (r / 3.0f), cy - (r / 3.0f), r * 1.4f, new int[]{-723724, -5723992, -12829636}, (float[]) null, Shader.TileMode.CLAMP));
+        this.paint.setShader(new RadialGradient(cx - r / 3.0f, cy - r / 3.0f, r * 1.4f,
+            new int[]{0xfff4f4f4, 0xffa8a8a8, 0xff3c3c3c}, null, Shader.TileMode.CLAMP));
         canvas.drawCircle(cx, cy, r, this.paint);
         this.paint.setShader(null);
         this.paint.setStyle(Paint.Style.STROKE);
         this.paint.setStrokeWidth(2.0f);
-        this.paint.setColor(-15066598);
+        this.paint.setColor(0xff1a1a1a);
         canvas.drawCircle(cx, cy, r, this.paint);
         canvas.save();
         canvas.rotate(this.angle, cx, cy);
         this.paint.setStrokeWidth(Math.max(3.0f, r / 7.0f));
         this.paint.setStrokeCap(Paint.Cap.ROUND);
-        this.paint.setColor(-14671840);
-        canvas.drawLine(cx, cy - (0.25f * r), cx, cy - (0.8f * r), this.paint);
+        this.paint.setColor(0xff202020);
+        canvas.drawLine(cx, cy - r * 0.25f, cx, cy - r * 0.8f, this.paint);
         canvas.restore();
     }
 
-    @Override // android.view.View
+    @Override
     public boolean onTouchEvent(MotionEvent e) {
         switch (e.getAction() & 255) {
             case 0:
                 this.lastY = e.getY();
                 this.acc = 0.0f;
                 getParent().requestDisallowInterceptTouchEvent(true);
-                break;
+                return true;
             case 2:
                 this.acc += this.lastY - e.getY();
                 this.lastY = e.getY();
@@ -78,8 +77,9 @@ public class TempoKnob extends View {
                         this.listener.onDelta(steps);
                     }
                 }
-                break;
+                return true;
+            default:
+                return true;
         }
-        return true;
     }
 }

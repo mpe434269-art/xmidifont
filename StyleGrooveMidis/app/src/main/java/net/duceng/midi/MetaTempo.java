@@ -1,6 +1,6 @@
 package net.duceng.midi;
 
-/* JADX INFO: loaded from: classes9.dex */
+/* JADX INFO: loaded from: classes7.dex */
 public class MetaTempo extends EventMeta {
     public static final int DEFAULT_BPM = 120;
     public static final int DEFAULT_MPQN = 500000;
@@ -9,7 +9,7 @@ public class MetaTempo extends EventMeta {
 
     public MetaTempo() {
         super(0, 0, (short) 81, MidiUtil.intToBytes(DEFAULT_MPQN, 3));
-        this.bpm = 120;
+        this.bpm = DEFAULT_BPM;
         this.mpqn = DEFAULT_MPQN;
     }
 

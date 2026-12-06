@@ -1,10 +1,9 @@
 package net.sourceforge.lame.mp3;
 
-/* JADX INFO: loaded from: classes8.dex */
 public class MeanBits {
-    int bits;
+  int bits;
 
-    public MeanBits(int meanBits) {
-        this.bits = meanBits;
-    }
+  public MeanBits(final int meanBits) {
+    bits = meanBits;
+  }
 }

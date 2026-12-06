@@ -2,7 +2,7 @@ package net.duceng.xmidi.widgets.score;
 
 import java.io.Serializable;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class MidiTime implements Serializable {
     private static int[] $SWITCH_TABLE$net$duceng$xmidi$widgets$score$NoteDuration;
     private int denominator;
@@ -81,7 +81,7 @@ public class MidiTime implements Serializable {
     }
 
     public MidiTime(int numerator, int denominator, int resolution, int mpqn) {
-        int beat2;
+        int beat;
         if (numerator <= 0 || denominator <= 0 || resolution <= 0) {
             throw new RuntimeException("Invalid time signature");
         }
@@ -91,12 +91,12 @@ public class MidiTime implements Serializable {
         this.resolution = resolution;
         this.mpqn = mpqn;
         if (denominator < 4) {
-            beat2 = resolution * 2;
+            beat = resolution * 2;
         } else {
-            int beat = denominator / 4;
-            beat2 = resolution / beat;
+            int beat2 = denominator / 4;
+            beat = resolution / beat2;
         }
-        this.measure = numerator2 * beat2;
+        this.measure = numerator2 * beat;
     }
 
     public int GetMeasure(int time) {

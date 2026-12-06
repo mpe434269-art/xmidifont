@@ -9,7 +9,7 @@ import android.widget.TextView;
 import java.lang.reflect.Array;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes6.dex */
+/* JADX INFO: loaded from: classes5.dex */
 public class AdapterProgram extends BaseExpandableListAdapter {
     private Context context;
     private String[] groups;

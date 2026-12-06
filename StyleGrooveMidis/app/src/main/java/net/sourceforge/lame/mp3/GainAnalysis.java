@@ -1,340 +1,530 @@
+/*
+ *  ReplayGainAnalysis - analyzes input samples and give the recommended dB change
+ *  Copyright (C) 2001 David Robinson and Glen Sawyer
+ *  Improvements and optimizations added by Frank Klemm, and by Marcel Muller 
+ *
+ *  This library is free software; you can redistribute it and/or
+ *  modify it under the terms of the GNU Lesser General Public
+ *  License as published by the Free Software Foundation; either
+ *  version 2.1 of the License, or (at your option) any later version.
+ *
+ *  This library is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ *  Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public
+ *  License along with this library; if not, write to the Free Software
+ *  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ *
+ *  concept and filter values by David Robinson (David@Robinson.org)
+ *    -- blame him if you think the idea is flawed
+ *  original coding by Glen Sawyer (mp3gain@hotmail.com)
+ *    -- blame him if you think this runs too slowly, or the coding is otherwise flawed
+ *
+ *  lots of code improvements by Frank Klemm ( http://www.uni-jena.de/~pfk/mpp/ )
+ *    -- credit him for all the _good_ programming ;)
+ *
+ *
+ *  For an explanation of the concepts and the basic algorithms involved, go to:
+ *    http://www.replaygain.org/
+ */
+
+/*
+ *  Here's the deal. Call
+ *
+ *    InitGainAnalysis ( long samplefreq );
+ *
+ *  to initialize everything. Call
+ *
+ *    AnalyzeSamples ( const Float_t*  left_samples,
+ *                     const Float_t*  right_samples,
+ *                     size_t          num_samples,
+ *                     int             num_channels );
+ *
+ *  as many times as you want, with as many or as few samples as you want.
+ *  If mono, pass the sample buffer in through left_samples, leave
+ *  right_samples NULL, and make sure num_channels = 1.
+ *
+ *    GetTitleGain()
+ *
+ *  will return the recommended dB level change for all samples analyzed
+ *  SINCE THE LAST TIME you called GetTitleGain() OR InitGainAnalysis().
+ *
+ *    GetAlbumGain()
+ *
+ *  will return the recommended dB level change for all samples analyzed
+ *  since InitGainAnalysis() was called and finalized with GetTitleGain().
+ *
+ *  Pseudo-code to process an album:
+ *
+ *    Float_t       l_samples [4096];
+ *    Float_t       r_samples [4096];
+ *    size_t        num_samples;
+ *    unsigned int  num_songs;
+ *    unsigned int  i;
+ *
+ *    InitGainAnalysis ( 44100 );
+ *    for ( i = 1; i <= num_songs; i++ ) {
+ *        while ( ( num_samples = getSongSamples ( song[i], left_samples, right_samples ) ) > 0 )
+ *            AnalyzeSamples ( left_samples, right_samples, num_samples, 2 );
+ *        fprintf ("Recommended dB change for song %2d: %+6.2f dB\n", i, GetTitleGain() );
+ *    }
+ *    fprintf ("Recommended dB change for whole album: %+6.2f dB\n", GetAlbumGain() );
+ */
+
+/*
+ *  So here's the main source of potential code confusion:
+ *
+ *  The filters applied to the incoming samples are IIR filters,
+ *  meaning they rely on up to <filter order> number of previous samples
+ *  AND up to <filter order> number of previous filtered samples.
+ *
+ *  I set up the AnalyzeSamples routine to minimize memory usage and interface
+ *  complexity. The speed isn't compromised too much (I don't think), but the
+ *  internal complexity is higher than it should be for such a relatively
+ *  simple routine.
+ *
+ *  Optimization/clarity suggestions are welcome.
+ */
 package net.sourceforge.lame.mp3;
 
 import java.util.Arrays;
 
-/* JADX INFO: loaded from: classes8.dex */
 public class GainAnalysis {
-    public static final int GAIN_ANALYSIS_ERROR = 0;
-    public static final int GAIN_ANALYSIS_OK = 1;
-    public static final int GAIN_NOT_ENOUGH_SAMPLES = -24601;
-    public static final int INIT_GAIN_ANALYSIS_ERROR = 0;
-    public static final int INIT_GAIN_ANALYSIS_OK = 1;
-    static final int MAX_ORDER = 10;
-    static final int MAX_SAMPLES_PER_WINDOW = 2401;
-    private static final int MAX_SAMP_FREQ = 48000;
-    static final float MAX_dB = 120.0f;
-    private static final float PINK_REF = 64.82f;
-    private static final float RMS_PERCENTILE = 0.95f;
-    private static final int RMS_WINDOW_TIME_DENOMINATOR = 20;
-    private static final int RMS_WINDOW_TIME_NUMERATOR = 1;
-    static final float STEPS_per_dB = 100.0f;
-    private static final int YULE_ORDER = 10;
-    private static final float[][] ABYule = {new float[]{0.038575996f, -3.846646f, -0.021603672f, 7.8150167f, -0.0012339532f, -11.341703f, -9.291678E-5f, 13.055042f, -0.016552603f, -12.287599f, 0.021615269f, 9.482938f, -0.020740451f, -5.8725786f, 0.0059429808f, 2.7546587f, 0.0030642801f, -0.8698438f, 1.2025322E-4f, 0.13919315f, 0.0028846369f}, new float[]{0.054186564f, -3.4784596f, -0.029110078f, 6.363178f, -0.008487094f, -8.547515f, -0.008511657f, 9.476936f, -0.008349909f, -8.814987f, 0.022452932f, 6.8540154f, -0.025963385f, -4.39471f, 0.016248649f, 2.196117f, -0.0024087904f, -0.751043f, 0.006746137f, 0.13149318f, -0.0018776378f}, new float[]{0.154573f, -2.3789883f, -0.09331049f, 2.8486814f, -0.062478803f, -2.6457717f, 0.021635419f, 2.2369766f, -0.055883933f, -1.6714815f, 0.047814768f, 1.0059595f, 0.002223126f, -0.4595346f, 0.031740926f, 0.16378164f, -0.013905894f, -0.050320778f, 0.0065142065f, 0.023478974f, -0.008813627f}, new float[]{0.30296907f, -1.6127317f, -0.22613989f, 1.079775f, -0.08587324f, -0.2565626f, 0.032829303f, -0.16276719f, -0.009157029f, -0.22638893f, -0.023641411f, 0.391208f, -0.0058445605f, -0.2213814f, 0.062761016f, 0.045002352f, -8.280867E-6f, 0.020058518f, 0.002058619f, 0.003024391f, -0.02950135f}, new float[]{0.33642304f, -1.4985898f, -0.2557224f, 0.87350273f, -0.1182857f, 0.122050226f, 0.11921149f, -0.80774945f, -0.0783449f, 0.47854796f, -0.004699779f, -0.124534585f, -0.0058950023f, -0.040675104f, 0.05724228f, 0.08333755f, 0.00832044f, -0.04237348f, -0.016353814f, 0.029772073f, -0.017601766f}, new float[]{0.44915256f, -0.6282062f, -0.14351757f, 0.29661784f, -0.22784394f, -0.37256372f, -0.014191401f, 0.0021376787f, 0.040782627f, -0.4202982f, -0.12398163f, 0.2219965f, 0.040975653f, 0.0061342437f, 0.10478503f, 0.067476206f, -0.018638877f, 0.057848204f, -0.031934284f, 0.032227542f, 0.0054190774f}, new float[]{0.5661947f, -1.0480033f, -0.7546446f, 0.29156312f, 0.16242138f, -0.26806f, 0.16744244f, 0.008199996f, -0.18901604f, 0.45054734f, 0.30931783f, -0.33032402f, -0.2756296f, 0.06739368f, 0.006473107f, -0.047842544f, 0.08647504f, 0.016399078f, -0.037889846f, 0.018073643f, -0.005882154f}, new float[]{0.581005f, -0.51035327f, -0.53174907f, -0.31863564f, -0.142898f, -0.20256414f, 0.17520705f, 0.14728154f, 0.023779452f, 0.3895264f, 0.15558448f, -0.23313272f, -0.2534479f, -0.05246019f, 0.016284624f, -0.025059618f, 0.06920468f, 0.024423573f, -0.037216116f, 0.01818801f, -0.007496188f}, new float[]{0.5364879f, -0.2504987f, -0.42163035f, -0.43193942f, -0.002759536f, -0.03424681f, 0.042678423f, -0.046783287f, -0.102148645f, 0.264083f, 0.14590773f, 0.1511313f, -0.024598649f, -0.17556493f, -0.11202315f, -0.1882301f, -0.04060034f, 0.054777205f, 0.047886655f, 0.0470441f, -0.022179369f}};
-    private static final float[][] ABButter = {new float[]{0.9862119f, -1.9722338f, -1.9724238f, 0.972614f, 0.9862119f}, new float[]{0.98500174f, -1.9697785f, -1.9700035f, 0.9702285f, 0.98500174f}, new float[]{0.9793893f, -1.9583538f, -1.9587786f, 0.9592035f, 0.9793893f}, new float[]{0.97531843f, -1.9500276f, -1.9506369f, 0.95124614f, 0.97531843f}, new float[]{0.9731652f, -1.9456103f, -1.9463304f, 0.9470507f, 0.9731652f}, new float[]{0.96454513f, -1.9278328f, -1.9290903f, 0.93034774f, 0.96454513f}, new float[]{0.9600914f, -1.9185895f, -1.9201828f, 0.9217762f, 0.9600914f}, new float[]{0.95856917f, -1.9154211f, -1.9171383f, 0.9188556f, 0.95856917f}, new float[]{0.94597685f, -1.8890331f, -1.8919537f, 0.89487433f, 0.94597685f}};
+  public static final int GAIN_NOT_ENOUGH_SAMPLES = -24601;
+  public static final int GAIN_ANALYSIS_ERROR = 0;
+  public static final int GAIN_ANALYSIS_OK = 1;
+  public static final int INIT_GAIN_ANALYSIS_ERROR = 0;
+  public static final int INIT_GAIN_ANALYSIS_OK = 1;
+  /**
+   * Table entries per dB
+   */
+  static final float STEPS_per_dB = 100.f;
+  /**
+   * Table entries for 0...MAX_dB (normal max. values are 70...80 dB)
+   */
+  static final float MAX_dB = 120.f;
+  /**
+   * calibration value for 89dB
+   */
+  private static final float PINK_REF = 64.82f;
+  private static final int YULE_ORDER = 10;
+  static final int MAX_ORDER = YULE_ORDER;
+  /**
+   * percentile which is louder than the proposed level
+   */
+  private static final float RMS_PERCENTILE = 0.95f;
+  /**
+   * maximum allowed sample frequency [Hz]
+   */
+  private static final int MAX_SAMP_FREQ = 48000;
+  private static final int RMS_WINDOW_TIME_NUMERATOR = 1;
+  /**
+   * numerator / denominator = time slice size [s]
+   */
+  private static final int RMS_WINDOW_TIME_DENOMINATOR = 20;
+  /**
+   * max. Samples per Time slice
+   */
+  static final int MAX_SAMPLES_PER_WINDOW = ((MAX_SAMP_FREQ * RMS_WINDOW_TIME_NUMERATOR)
+      / RMS_WINDOW_TIME_DENOMINATOR + 1);
 
-    private void filterYule(float[] input, int inputPos, float[] output, int outputPos, int nSamples, float[] kernel) {
-        while (true) {
-            int nSamples2 = nSamples - 1;
-            if (nSamples != 0) {
-                output[outputPos] = (((((((((((((((((((((input[inputPos + 0] * kernel[0]) + 1.0E-10f) - (output[outputPos - 1] * kernel[1])) + (input[inputPos - 1] * kernel[2])) - (output[outputPos - 2] * kernel[3])) + (input[inputPos - 2] * kernel[4])) - (output[outputPos - 3] * kernel[5])) + (input[inputPos - 3] * kernel[6])) - (output[outputPos - 4] * kernel[7])) + (input[inputPos - 4] * kernel[8])) - (output[outputPos - 5] * kernel[9])) + (input[inputPos - 5] * kernel[10])) - (output[outputPos - 6] * kernel[11])) + (input[inputPos - 6] * kernel[12])) - (output[outputPos - 7] * kernel[13])) + (input[inputPos - 7] * kernel[14])) - (output[outputPos - 8] * kernel[15])) + (input[inputPos - 8] * kernel[16])) - (output[outputPos - 9] * kernel[17])) + (input[inputPos - 9] * kernel[18])) - (output[outputPos - 10] * kernel[19])) + (input[inputPos - 10] * kernel[RMS_WINDOW_TIME_DENOMINATOR]);
-                outputPos++;
-                inputPos++;
-                nSamples = nSamples2;
-            } else {
-                return;
-            }
-        }
+  private static final float ABYule[][] = {
+      {0.03857599435200f, -3.84664617118067f, -0.02160367184185f,
+          7.81501653005538f, -0.00123395316851f, -11.34170355132042f,
+          -0.00009291677959f, 13.05504219327545f, -0.01655260341619f,
+          -12.28759895145294f, 0.02161526843274f, 9.48293806319790f,
+          -0.02074045215285f, -5.87257861775999f, 0.00594298065125f,
+          2.75465861874613f, 0.00306428023191f, -0.86984376593551f,
+          0.00012025322027f, 0.13919314567432f, 0.00288463683916f},
+      {0.05418656406430f, -3.47845948550071f, -0.02911007808948f,
+          6.36317777566148f, -0.00848709379851f, -8.54751527471874f,
+          -0.00851165645469f, 9.47693607801280f, -0.00834990904936f,
+          -8.81498681370155f, 0.02245293253339f, 6.85401540936998f,
+          -0.02596338512915f, -4.39470996079559f, 0.01624864962975f,
+          2.19611684890774f, -0.00240879051584f, -0.75104302451432f,
+          0.00674613682247f, 0.13149317958808f, -0.00187763777362f},
+      {0.15457299681924f, -2.37898834973084f, -0.09331049056315f,
+          2.84868151156327f, -0.06247880153653f, -2.64577170229825f,
+          0.02163541888798f, 2.23697657451713f, -0.05588393329856f,
+          -1.67148153367602f, 0.04781476674921f, 1.00595954808547f,
+          0.00222312597743f, -0.45953458054983f, 0.03174092540049f,
+          0.16378164858596f, -0.01390589421898f, -0.05032077717131f,
+          0.00651420667831f, 0.02347897407020f, -0.00881362733839f},
+      {0.30296907319327f, -1.61273165137247f, -0.22613988682123f,
+          1.07977492259970f, -0.08587323730772f, -0.25656257754070f,
+          0.03282930172664f, -0.16276719120440f, -0.00915702933434f,
+          -0.22638893773906f, -0.02364141202522f, 0.39120800788284f,
+          -0.00584456039913f, -0.22138138954925f, 0.06276101321749f,
+          0.04500235387352f, -0.00000828086748f, 0.02005851806501f,
+          0.00205861885564f, 0.00302439095741f, -0.02950134983287f},
+      {0.33642304856132f, -1.49858979367799f, -0.25572241425570f,
+          0.87350271418188f, -0.11828570177555f, 0.12205022308084f,
+          0.11921148675203f, -0.80774944671438f, -0.07834489609479f,
+          0.47854794562326f, -0.00469977914380f, -0.12453458140019f,
+          -0.00589500224440f, -0.04067510197014f, 0.05724228140351f,
+          0.08333755284107f, 0.00832043980773f, -0.04237348025746f,
+          -0.01635381384540f, 0.02977207319925f, -0.01760176568150f},
+      {0.44915256608450f, -0.62820619233671f, -0.14351757464547f,
+          0.29661783706366f, -0.22784394429749f, -0.37256372942400f,
+          -0.01419140100551f, 0.00213767857124f, 0.04078262797139f,
+          -0.42029820170918f, -0.12398163381748f, 0.22199650564824f,
+          0.04097565135648f, 0.00613424350682f, 0.10478503600251f,
+          0.06747620744683f, -0.01863887810927f, 0.05784820375801f,
+          -0.03193428438915f, 0.03222754072173f, 0.00541907748707f},
+      {0.56619470757641f, -1.04800335126349f, -0.75464456939302f,
+          0.29156311971249f, 0.16242137742230f, -0.26806001042947f,
+          0.16744243493672f, 0.00819999645858f, -0.18901604199609f,
+          0.45054734505008f, 0.30931782841830f, -0.33032403314006f,
+          -0.27562961986224f, 0.06739368333110f, 0.00647310677246f,
+          -0.04784254229033f, 0.08647503780351f, 0.01639907836189f,
+          -0.03788984554840f, 0.01807364323573f, -0.00588215443421f},
+      {0.58100494960553f, -0.51035327095184f, -0.53174909058578f,
+          -0.31863563325245f, -0.14289799034253f, -0.20256413484477f,
+          0.17520704835522f, 0.14728154134330f, 0.02377945217615f,
+          0.38952639978999f, 0.15558449135573f, -0.23313271880868f,
+          -0.25344790059353f, -0.05246019024463f, 0.01628462406333f,
+          -0.02505961724053f, 0.06920467763959f, 0.02442357316099f,
+          -0.03721611395801f, 0.01818801111503f, -0.00749618797172f},
+      {0.53648789255105f, -0.25049871956020f, -0.42163034350696f,
+          -0.43193942311114f, -0.00275953611929f, -0.03424681017675f,
+          0.04267842219415f, -0.04678328784242f, -0.10214864179676f,
+          0.26408300200955f, 0.14590772289388f, 0.15113130533216f,
+          -0.02459864859345f, -0.17556493366449f, -0.11202315195388f,
+          -0.18823009262115f, -0.04060034127000f, 0.05477720428674f,
+          0.04788665548180f, 0.04704409688120f, -0.02217936801134f}};
+
+  private static final float ABButter[][] = {
+      {0.98621192462708f, -1.97223372919527f, -1.97242384925416f,
+          0.97261396931306f, 0.98621192462708f},
+      {0.98500175787242f, -1.96977855582618f, -1.97000351574484f,
+          0.97022847566350f, 0.98500175787242f},
+      {0.97938932735214f, -1.95835380975398f, -1.95877865470428f,
+          0.95920349965459f, 0.97938932735214f},
+      {0.97531843204928f, -1.95002759149878f, -1.95063686409857f,
+          0.95124613669835f, 0.97531843204928f},
+      {0.97316523498161f, -1.94561023566527f, -1.94633046996323f,
+          0.94705070426118f, 0.97316523498161f},
+      {0.96454515552826f, -1.92783286977036f, -1.92909031105652f,
+          0.93034775234268f, 0.96454515552826f},
+      {0.96009142950541f, -1.91858953033784f, -1.92018285901082f,
+          0.92177618768381f, 0.96009142950541f},
+      {0.95856916599601f, -1.91542108074780f, -1.91713833199203f,
+          0.91885558323625f, 0.95856916599601f},
+      {0.94597685600279f, -1.88903307939452f, -1.89195371200558f,
+          0.89487434461664f, 0.94597685600279f}};
+
+
+  /**
+   * When calling this procedure, make sure that ip[-order] and op[-order]
+   * point to real data
+   */
+  private void filterYule(final float[] input, int inputPos, float[] output,
+                          int outputPos, int nSamples, final float[] kernel) {
+
+    while ((nSamples--) != 0) {
+      /* 1e-10 is a hack to avoid slowdown because of denormals */
+      output[outputPos] = 1e-10f + input[inputPos + 0] * kernel[0]
+          - output[outputPos - 1] * kernel[1] + input[inputPos - 1]
+          * kernel[2] - output[outputPos - 2] * kernel[3]
+          + input[inputPos - 2] * kernel[4] - output[outputPos - 3]
+          * kernel[5] + input[inputPos - 3] * kernel[6]
+          - output[outputPos - 4] * kernel[7] + input[inputPos - 4]
+          * kernel[8] - output[outputPos - 5] * kernel[9]
+          + input[inputPos - 5] * kernel[10] - output[outputPos - 6]
+          * kernel[11] + input[inputPos - 6] * kernel[12]
+          - output[outputPos - 7] * kernel[13] + input[inputPos - 7]
+          * kernel[14] - output[outputPos - 8] * kernel[15]
+          + input[inputPos - 8] * kernel[16] - output[outputPos - 9]
+          * kernel[17] + input[inputPos - 9] * kernel[18]
+          - output[outputPos - 10] * kernel[19]
+          + input[inputPos - 10] * kernel[20];
+      ++outputPos;
+      ++inputPos;
+    }
+  }
+
+  private void filterButter(final float[] input, int inputPos,
+                            float[] output, int outputPos, int nSamples, final float[] kernel) {
+
+    while ((nSamples--) != 0) {
+      output[outputPos] = input[inputPos + 0] * kernel[0]
+          - output[outputPos - 1] * kernel[1] + input[inputPos - 1]
+          * kernel[2] - output[outputPos - 2] * kernel[3]
+          + input[inputPos - 2] * kernel[4];
+      ++outputPos;
+      ++inputPos;
+    }
+  }
+
+  /**
+   * @return INIT_GAIN_ANALYSIS_OK if successful, INIT_GAIN_ANALYSIS_ERROR if
+   * not
+   */
+  private int ResetSampleFrequency(final ReplayGain rgData,
+                                   final long samplefreq) {
+		/* zero out initial values */
+    for (int i = 0; i < MAX_ORDER; i++)
+      rgData.linprebuf[i] = rgData.lstepbuf[i] = rgData.loutbuf[i] = rgData.rinprebuf[i] = rgData.rstepbuf[i] = rgData.routbuf[i] = 0.f;
+
+    switch ((int) (samplefreq)) {
+      case 48000:
+        rgData.freqindex = 0;
+        break;
+      case 44100:
+        rgData.freqindex = 1;
+        break;
+      case 32000:
+        rgData.freqindex = 2;
+        break;
+      case 24000:
+        rgData.freqindex = 3;
+        break;
+      case 22050:
+        rgData.freqindex = 4;
+        break;
+      case 16000:
+        rgData.freqindex = 5;
+        break;
+      case 12000:
+        rgData.freqindex = 6;
+        break;
+      case 11025:
+        rgData.freqindex = 7;
+        break;
+      case 8000:
+        rgData.freqindex = 8;
+        break;
+      default:
+        return INIT_GAIN_ANALYSIS_ERROR;
     }
 
-    private void filterButter(float[] input, int inputPos, float[] output, int outputPos, int nSamples, float[] kernel) {
-        while (true) {
-            int nSamples2 = nSamples - 1;
-            if (nSamples != 0) {
-                output[outputPos] = ((((input[inputPos + 0] * kernel[0]) - (output[outputPos - 1] * kernel[1])) + (input[inputPos - 1] * kernel[2])) - (output[outputPos - 2] * kernel[3])) + (input[inputPos - 2] * kernel[4]);
-                outputPos++;
-                inputPos++;
-                nSamples = nSamples2;
-            } else {
-                return;
-            }
-        }
+    rgData.sampleWindow = (int) ((samplefreq * RMS_WINDOW_TIME_NUMERATOR
+        + RMS_WINDOW_TIME_DENOMINATOR - 1) / RMS_WINDOW_TIME_DENOMINATOR);
+
+    rgData.lsum = 0.;
+    rgData.rsum = 0.;
+    rgData.totsamp = 0;
+
+    Arrays.fill(rgData.A, 0);
+
+    return INIT_GAIN_ANALYSIS_OK;
+  }
+
+  public final int InitGainAnalysis(final ReplayGain rgData,
+                                    final long samplefreq) {
+    if (ResetSampleFrequency(rgData, samplefreq) != INIT_GAIN_ANALYSIS_OK) {
+      return INIT_GAIN_ANALYSIS_ERROR;
     }
 
-    private int ResetSampleFrequency(ReplayGain rgData, long samplefreq) {
-        for (int i = 0; i < 10; i++) {
-            float[] fArr = rgData.linprebuf;
-            float[] fArr2 = rgData.lstepbuf;
-            float[] fArr3 = rgData.loutbuf;
-            float[] fArr4 = rgData.rinprebuf;
-            float[] fArr5 = rgData.rstepbuf;
-            rgData.routbuf[i] = 0.0f;
-            fArr5[i] = 0.0f;
-            fArr4[i] = 0.0f;
-            fArr3[i] = 0.0f;
-            fArr2[i] = 0.0f;
-            fArr[i] = 0.0f;
-        }
-        int i2 = (int) samplefreq;
-        switch (i2) {
-            case 8000:
-                rgData.freqindex = 8;
-                break;
-            case 11025:
-                rgData.freqindex = 7;
-                break;
-            case 12000:
-                rgData.freqindex = 6;
-                break;
-            case 16000:
-                rgData.freqindex = 5;
-                break;
-            case 22050:
-                rgData.freqindex = 4;
-                break;
-            case 24000:
-                rgData.freqindex = 3;
-                break;
-            case 32000:
-                rgData.freqindex = 2;
-                break;
-            case 44100:
-                rgData.freqindex = 1;
-                break;
-            case MAX_SAMP_FREQ /* 48000 */:
-                rgData.freqindex = 0;
-                break;
-            default:
-                return 0;
-        }
-        rgData.sampleWindow = (int) ((((samplefreq * 1) + 20) - 1) / 20);
-        rgData.lsum = 0.0d;
-        rgData.rsum = 0.0d;
+    rgData.linpre = MAX_ORDER;
+    rgData.rinpre = MAX_ORDER;
+    rgData.lstep = MAX_ORDER;
+    rgData.rstep = MAX_ORDER;
+    rgData.lout = MAX_ORDER;
+    rgData.rout = MAX_ORDER;
+
+    Arrays.fill(rgData.B, 0);
+
+    return INIT_GAIN_ANALYSIS_OK;
+  }
+
+  /**
+   * square
+   */
+  private double fsqr(final double d) {
+    return d * d;
+  }
+
+  public final int AnalyzeSamples(final ReplayGain rgData,
+                                  final float[] left_samples, final int left_samplesPos,
+                                  float[] right_samples, int right_samplesPos, final int num_samples,
+                                  final int num_channels) {
+    int curleft;
+    float[] curleftBase;
+    int curright;
+    float[] currightBase;
+    int batchsamples;
+    int cursamples;
+    int cursamplepos;
+
+    if (num_samples == 0)
+      return GAIN_ANALYSIS_OK;
+
+    cursamplepos = 0;
+    batchsamples = num_samples;
+
+    switch (num_channels) {
+      case 1:
+        right_samples = left_samples;
+        right_samplesPos = left_samplesPos;
+        break;
+      case 2:
+        break;
+      default:
+        return GAIN_ANALYSIS_ERROR;
+    }
+
+    if (num_samples < MAX_ORDER) {
+      System.arraycopy(left_samples, left_samplesPos, rgData.linprebuf,
+          MAX_ORDER, num_samples);
+      System.arraycopy(right_samples, right_samplesPos, rgData.rinprebuf,
+          MAX_ORDER, num_samples);
+    } else {
+      System.arraycopy(left_samples, left_samplesPos, rgData.linprebuf,
+          MAX_ORDER, MAX_ORDER);
+      System.arraycopy(right_samples, right_samplesPos, rgData.rinprebuf,
+          MAX_ORDER, MAX_ORDER);
+    }
+
+    while (batchsamples > 0) {
+      cursamples = batchsamples > rgData.sampleWindow - rgData.totsamp ? rgData.sampleWindow
+          - rgData.totsamp
+          : batchsamples;
+      if (cursamplepos < MAX_ORDER) {
+        curleft = rgData.linpre + cursamplepos;
+        curleftBase = rgData.linprebuf;
+        curright = rgData.rinpre + cursamplepos;
+        currightBase = rgData.rinprebuf;
+        if (cursamples > MAX_ORDER - cursamplepos)
+          cursamples = MAX_ORDER - cursamplepos;
+      } else {
+        curleft = left_samplesPos + cursamplepos;
+        curleftBase = left_samples;
+        curright = right_samplesPos + cursamplepos;
+        currightBase = right_samples;
+      }
+
+      filterYule(curleftBase, curleft, rgData.lstepbuf, rgData.lstep
+          + rgData.totsamp, cursamples, ABYule[rgData.freqindex]);
+      filterYule(currightBase, curright, rgData.rstepbuf, rgData.rstep
+          + rgData.totsamp, cursamples, ABYule[rgData.freqindex]);
+
+      filterButter(rgData.lstepbuf, rgData.lstep + rgData.totsamp,
+          rgData.loutbuf, rgData.lout + rgData.totsamp, cursamples,
+          ABButter[rgData.freqindex]);
+      filterButter(rgData.rstepbuf, rgData.rstep + rgData.totsamp,
+          rgData.routbuf, rgData.rout + rgData.totsamp, cursamples,
+          ABButter[rgData.freqindex]);
+
+      curleft = rgData.lout + rgData.totsamp;
+			/* Get the squared values */
+      curleftBase = rgData.loutbuf;
+      curright = rgData.rout + rgData.totsamp;
+      currightBase = rgData.routbuf;
+
+      int i = cursamples % 8;
+      while ((i--) != 0) {
+        rgData.lsum += fsqr(curleftBase[curleft++]);
+        rgData.rsum += fsqr(currightBase[curright++]);
+      }
+      i = cursamples / 8;
+      while ((i--) != 0) {
+        rgData.lsum += fsqr(curleftBase[curleft + 0])
+            + fsqr(curleftBase[curleft + 1])
+            + fsqr(curleftBase[curleft + 2])
+            + fsqr(curleftBase[curleft + 3])
+            + fsqr(curleftBase[curleft + 4])
+            + fsqr(curleftBase[curleft + 5])
+            + fsqr(curleftBase[curleft + 6])
+            + fsqr(curleftBase[curleft + 7]);
+        curleft += 8;
+        rgData.rsum += fsqr(currightBase[curright + 0])
+            + fsqr(currightBase[curright + 1])
+            + fsqr(currightBase[curright + 2])
+            + fsqr(currightBase[curright + 3])
+            + fsqr(currightBase[curright + 4])
+            + fsqr(currightBase[curright + 5])
+            + fsqr(currightBase[curright + 6])
+            + fsqr(currightBase[curright + 7]);
+        curright += 8;
+      }
+
+      batchsamples -= cursamples;
+      cursamplepos += cursamples;
+      rgData.totsamp += cursamples;
+      if (rgData.totsamp == rgData.sampleWindow) {
+				/* Get the Root Mean Square (RMS) for this set of samples */
+        final double val = STEPS_per_dB
+            * 10.
+            * Math.log10((rgData.lsum + rgData.rsum)
+            / rgData.totsamp * 0.5 + 1.e-37);
+        int ival = (val <= 0) ? 0 : (int) val;
+        if (ival >= rgData.A.length)
+          ival = rgData.A.length - 1;
+        rgData.A[ival]++;
+        rgData.lsum = rgData.rsum = 0.;
+
+        System.arraycopy(rgData.loutbuf, rgData.totsamp,
+            rgData.loutbuf, 0, MAX_ORDER);
+        System.arraycopy(rgData.routbuf, rgData.totsamp,
+            rgData.routbuf, 0, MAX_ORDER);
+        System.arraycopy(rgData.lstepbuf, rgData.totsamp,
+            rgData.lstepbuf, 0, MAX_ORDER);
+        System.arraycopy(rgData.rstepbuf, rgData.totsamp,
+            rgData.rstepbuf, 0, MAX_ORDER);
         rgData.totsamp = 0;
-        Arrays.fill(rgData.A, 0);
-        return 1;
+      }
+      if (rgData.totsamp > rgData.sampleWindow) {
+				/*
+				 * somehow I really screwed up: Error in programming! Contact
+				 * author about totsamp > sampleWindow
+				 */
+        return GAIN_ANALYSIS_ERROR;
+      }
+    }
+    if (num_samples < MAX_ORDER) {
+      System.arraycopy(rgData.linprebuf, num_samples, rgData.linprebuf,
+          0, MAX_ORDER - num_samples);
+      System.arraycopy(rgData.rinprebuf, num_samples, rgData.rinprebuf,
+          0, MAX_ORDER - num_samples);
+      System.arraycopy(left_samples, left_samplesPos, rgData.linprebuf,
+          MAX_ORDER - num_samples, num_samples);
+      System.arraycopy(right_samples, right_samplesPos, rgData.rinprebuf,
+          MAX_ORDER - num_samples, num_samples);
+    } else {
+      System.arraycopy(left_samples, left_samplesPos + num_samples
+          - MAX_ORDER, rgData.linprebuf, 0, MAX_ORDER);
+      System.arraycopy(right_samples, right_samplesPos + num_samples
+          - MAX_ORDER, rgData.rinprebuf, 0, MAX_ORDER);
     }
 
-    public final int InitGainAnalysis(ReplayGain rgData, long samplefreq) {
-        if (ResetSampleFrequency(rgData, samplefreq) != 1) {
-            return 0;
-        }
-        rgData.linpre = 10;
-        rgData.rinpre = 10;
-        rgData.lstep = 10;
-        rgData.rstep = 10;
-        rgData.lout = 10;
-        rgData.rout = 10;
-        Arrays.fill(rgData.B, 0);
-        return 1;
+    return GAIN_ANALYSIS_OK;
+  }
+
+  private float analyzeResult(final int[] Array, final int len) {
+    int i;
+
+    int elems = 0;
+    for (i = 0; i < len; i++)
+      elems += Array[i];
+    if (elems == 0)
+      return GAIN_NOT_ENOUGH_SAMPLES;
+
+    int upper = (int) Math.ceil(elems * (1. - RMS_PERCENTILE));
+    for (i = len; i-- > 0; ) {
+      if ((upper -= Array[i]) <= 0)
+        break;
     }
 
-    private double fsqr(double d) {
-        return d * d;
+    return (float) ((float) PINK_REF - (float) i / (float) STEPS_per_dB);
+  }
+
+  public final float GetTitleGain(final ReplayGain rgData) {
+    float retval = analyzeResult(rgData.A, rgData.A.length);
+
+    for (int i = 0; i < rgData.A.length; i++) {
+      rgData.B[i] += rgData.A[i];
+      rgData.A[i] = 0;
     }
 
-    public final int AnalyzeSamples(ReplayGain rgData, float[] left_samples, int left_samplesPos, float[] right_samples, int right_samplesPos, int num_samples, int num_channels) {
-        float[] right_samples2;
-        int right_samplesPos2;
-        int cursamples;
-        int cursamples2;
-        int curleft;
-        float[] curleftBase;
-        int curright;
-        float[] currightBase;
-        int i;
-        int curright2;
-        int ival;
-        if (num_samples == 0) {
-            return 1;
-        }
-        switch (num_channels) {
-            case 1:
-                right_samples2 = left_samples;
-                right_samplesPos2 = left_samplesPos;
-                break;
-            case 2:
-                right_samples2 = right_samples;
-                right_samplesPos2 = right_samplesPos;
-                break;
-            default:
-                return 0;
-        }
-        int cursamplepos = 10;
-        if (num_samples < 10) {
-            System.arraycopy(left_samples, left_samplesPos, rgData.linprebuf, 10, num_samples);
-            System.arraycopy(right_samples2, right_samplesPos2, rgData.rinprebuf, 10, num_samples);
-        } else {
-            System.arraycopy(left_samples, left_samplesPos, rgData.linprebuf, 10, 10);
-            System.arraycopy(right_samples2, right_samplesPos2, rgData.rinprebuf, 10, 10);
-        }
-        int cursamplepos2 = 0;
-        int batchsamples = num_samples;
-        while (batchsamples > 0) {
-            if (batchsamples > rgData.sampleWindow - rgData.totsamp) {
-                cursamples = rgData.sampleWindow - rgData.totsamp;
-            } else {
-                cursamples = batchsamples;
-            }
-            if (cursamplepos2 < cursamplepos) {
-                int curleft2 = rgData.linpre + cursamplepos2;
-                float[] curleftBase2 = rgData.linprebuf;
-                int curright3 = rgData.rinpre + cursamplepos2;
-                float[] currightBase2 = rgData.rinprebuf;
-                if (cursamples <= 10 - cursamplepos2) {
-                    cursamples2 = cursamples;
-                    curleft = curleft2;
-                    curleftBase = curleftBase2;
-                    curright = curright3;
-                    currightBase = currightBase2;
-                } else {
-                    int cursamples3 = 10 - cursamplepos2;
-                    cursamples2 = cursamples3;
-                    curleft = curleft2;
-                    curleftBase = curleftBase2;
-                    curright = curright3;
-                    currightBase = currightBase2;
-                }
-            } else {
-                int curleft3 = left_samplesPos + cursamplepos2;
-                int curright4 = right_samplesPos2 + cursamplepos2;
-                cursamples2 = cursamples;
-                curleft = curleft3;
-                curleftBase = left_samples;
-                curright = curright4;
-                currightBase = right_samples2;
-            }
-            int batchsamples2 = batchsamples;
-            int cursamplepos3 = cursamplepos2;
-            int cursamplepos4 = cursamples2;
-            filterYule(curleftBase, curleft, rgData.lstepbuf, rgData.lstep + rgData.totsamp, cursamplepos4, ABYule[rgData.freqindex]);
-            filterYule(currightBase, curright, rgData.rstepbuf, rgData.rstep + rgData.totsamp, cursamplepos4, ABYule[rgData.freqindex]);
-            filterButter(rgData.lstepbuf, rgData.totsamp + rgData.lstep, rgData.loutbuf, rgData.totsamp + rgData.lout, cursamples2, ABButter[rgData.freqindex]);
-            filterButter(rgData.rstepbuf, rgData.totsamp + rgData.rstep, rgData.routbuf, rgData.totsamp + rgData.rout, cursamples2, ABButter[rgData.freqindex]);
-            int curright5 = rgData.lout + rgData.totsamp;
-            float[] curleftBase3 = rgData.loutbuf;
-            int curright6 = rgData.rout + rgData.totsamp;
-            float[] currightBase3 = rgData.routbuf;
-            int i2 = cursamples2 % 8;
-            while (true) {
-                int i3 = i2 - 1;
-                if (i2 != 0) {
-                    int curleft4 = curright5 + 1;
-                    rgData.lsum += fsqr(curleftBase3[curright5]);
-                    rgData.rsum += fsqr(currightBase3[curright6]);
-                    cursamples2 = cursamples2;
-                    i2 = i3;
-                    curright6++;
-                    curright5 = curleft4;
-                } else {
-                    int cursamples4 = cursamples2;
-                    int i4 = cursamples4 / 8;
-                    while (true) {
-                        int i5 = i4 - 1;
-                        if (i4 != 0) {
-                            rgData.lsum += fsqr(curleftBase3[curright5 + 0]) + fsqr(curleftBase3[curright5 + 1]) + fsqr(curleftBase3[curright5 + 2]) + fsqr(curleftBase3[curright5 + 3]) + fsqr(curleftBase3[curright5 + 4]) + fsqr(curleftBase3[curright5 + 5]) + fsqr(curleftBase3[curright5 + 6]) + fsqr(curleftBase3[curright5 + 7]);
-                            curright5 += 8;
-                            rgData.rsum += fsqr(currightBase3[curright6 + 0]) + fsqr(currightBase3[curright6 + 1]) + fsqr(currightBase3[curright6 + 2]) + fsqr(currightBase3[curright6 + 3]) + fsqr(currightBase3[curright6 + 4]) + fsqr(currightBase3[curright6 + 5]) + fsqr(currightBase3[curright6 + 6]) + fsqr(currightBase3[curright6 + 7]);
-                            curright6 += 8;
-                            i4 = i5;
-                            right_samples2 = right_samples2;
-                            right_samplesPos2 = right_samplesPos2;
-                        } else {
-                            float[] right_samples3 = right_samples2;
-                            int right_samplesPos3 = right_samplesPos2;
-                            int i6 = batchsamples2 - cursamples4;
-                            int cursamplepos5 = cursamplepos3 + cursamples4;
-                            rgData.totsamp += cursamples4;
-                            if (rgData.totsamp == rgData.sampleWindow) {
-                                double val = Math.log10((((rgData.lsum + rgData.rsum) / ((double) rgData.totsamp)) * 0.5d) + 1.0E-37d) * 1000.0d;
-                                int ival2 = val <= 0.0d ? 0 : (int) val;
-                                if (ival2 >= rgData.A.length) {
-                                    ival = rgData.A.length - 1;
-                                } else {
-                                    ival = ival2;
-                                }
-                                int[] iArr = rgData.A;
-                                iArr[ival] = iArr[ival] + 1;
-                                rgData.rsum = 0.0d;
-                                rgData.lsum = 0.0d;
-                                i = 0;
-                                curright2 = 10;
-                                System.arraycopy(rgData.loutbuf, rgData.totsamp, rgData.loutbuf, 0, 10);
-                                System.arraycopy(rgData.routbuf, rgData.totsamp, rgData.routbuf, 0, 10);
-                                System.arraycopy(rgData.lstepbuf, rgData.totsamp, rgData.lstepbuf, 0, 10);
-                                System.arraycopy(rgData.rstepbuf, rgData.totsamp, rgData.rstepbuf, 0, 10);
-                                rgData.totsamp = 0;
-                            } else {
-                                i = 0;
-                                curright2 = 10;
-                            }
-                            int curleft5 = rgData.totsamp;
-                            if (curleft5 > rgData.sampleWindow) {
-                                return i;
-                            }
-                            cursamplepos2 = cursamplepos5;
-                            batchsamples = i6;
-                            right_samples2 = right_samples3;
-                            right_samplesPos2 = right_samplesPos3;
-                            cursamplepos = curright2;
-                        }
-                    }
-                }
-            }
-        }
-        int i7 = cursamplepos;
-        float[] right_samples4 = right_samples2;
-        int right_samplesPos4 = right_samplesPos2;
-        if (num_samples < i7) {
-            System.arraycopy(rgData.linprebuf, num_samples, rgData.linprebuf, 0, 10 - num_samples);
-            System.arraycopy(rgData.rinprebuf, num_samples, rgData.rinprebuf, 0, 10 - num_samples);
-            System.arraycopy(left_samples, left_samplesPos, rgData.linprebuf, 10 - num_samples, num_samples);
-            System.arraycopy(right_samples4, right_samplesPos4, rgData.rinprebuf, 10 - num_samples, num_samples);
-            return 1;
-        }
-        System.arraycopy(left_samples, (left_samplesPos + num_samples) - i7, rgData.linprebuf, 0, i7);
-        System.arraycopy(right_samples4, (right_samplesPos4 + num_samples) - i7, rgData.rinprebuf, 0, i7);
-        return 1;
-    }
+    for (int i = 0; i < MAX_ORDER; i++)
+      rgData.linprebuf[i] = rgData.lstepbuf[i] = rgData.loutbuf[i] = rgData.rinprebuf[i] = rgData.rstepbuf[i] = rgData.routbuf[i] = 0.f;
 
-    private float analyzeResult(int[] Array, int len) {
-        int i;
-        int elems = 0;
-        for (int i2 = 0; i2 < len; i2++) {
-            elems += Array[i2];
-        }
-        if (elems == 0) {
-            return -24601.0f;
-        }
-        int upper = (int) Math.ceil(((double) elems) * 0.050000011920928955d);
-        int i3 = len;
-        while (true) {
-            i = i3 - 1;
-            if (i3 <= 0) {
-                break;
-            }
-            int i4 = upper - Array[i];
-            upper = i4;
-            if (i4 <= 0) {
-                break;
-            }
-            i3 = i;
-        }
-        return PINK_REF - (i / STEPS_per_dB);
-    }
+    rgData.totsamp = 0;
+    rgData.lsum = rgData.rsum = 0.;
+    return retval;
+  }
 
-    public final float GetTitleGain(ReplayGain rgData) {
-        float retval = analyzeResult(rgData.A, rgData.A.length);
-        for (int i = 0; i < rgData.A.length; i++) {
-            int[] iArr = rgData.B;
-            iArr[i] = iArr[i] + rgData.A[i];
-            rgData.A[i] = 0;
-        }
-        for (int i2 = 0; i2 < 10; i2++) {
-            float[] fArr = rgData.linprebuf;
-            float[] fArr2 = rgData.lstepbuf;
-            float[] fArr3 = rgData.loutbuf;
-            float[] fArr4 = rgData.rinprebuf;
-            float[] fArr5 = rgData.rstepbuf;
-            rgData.routbuf[i2] = 0.0f;
-            fArr5[i2] = 0.0f;
-            fArr4[i2] = 0.0f;
-            fArr3[i2] = 0.0f;
-            fArr2[i2] = 0.0f;
-            fArr[i2] = 0.0f;
-        }
-        rgData.totsamp = 0;
-        rgData.rsum = 0.0d;
-        rgData.lsum = 0.0d;
-        return retval;
-    }
 }

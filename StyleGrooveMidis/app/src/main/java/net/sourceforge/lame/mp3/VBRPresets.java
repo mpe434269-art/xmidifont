@@ -1,38 +1,43 @@
 package net.sourceforge.lame.mp3;
 
-/* JADX INFO: loaded from: classes8.dex */
 class VBRPresets {
-    float ath_curve;
-    float ath_lower;
-    float ath_sensitivity;
-    int expY;
-    float interch;
-    float masking_adj;
-    float masking_adj_short;
-    float msfix;
-    int quant_comp;
-    int quant_comp_s;
-    int safejoint;
-    int sfb21mod;
-    float st_lrm;
-    float st_s;
-    int vbr_q;
-
-    public VBRPresets(int qual, int comp, int compS, int y, float shThreshold, float shThresholdS, float adj, float adjShort, float lower, float curve, float sens, float inter, int joint, int mod, float fix) {
-        this.vbr_q = qual;
-        this.quant_comp = comp;
-        this.quant_comp_s = compS;
-        this.expY = y;
-        this.st_lrm = shThreshold;
-        this.st_s = shThresholdS;
-        this.masking_adj = adj;
-        this.masking_adj_short = adjShort;
-        this.ath_lower = lower;
-        this.ath_curve = curve;
-        this.ath_sensitivity = sens;
-        this.interch = inter;
-        this.safejoint = joint;
-        this.sfb21mod = mod;
-        this.msfix = fix;
-    }
+  int vbr_q;
+  int quant_comp;
+  int quant_comp_s;
+  int expY;
+  /**
+   * short threshold
+   */
+  float st_lrm;
+  float st_s;
+  float masking_adj;
+  float masking_adj_short;
+  float ath_lower;
+  float ath_curve;
+  float ath_sensitivity;
+  float interch;
+  int safejoint;
+  int sfb21mod;
+  float msfix;
+  public VBRPresets(final int qual, final int comp, final int compS,
+                    final int y, final float shThreshold, final float shThresholdS,
+                    final float adj, final float adjShort, final float lower,
+                    final float curve, final float sens, final float inter,
+                    final int joint, final int mod, final float fix) {
+    vbr_q = qual;
+    quant_comp = comp;
+    quant_comp_s = compS;
+    expY = y;
+    st_lrm = shThreshold;
+    st_s = shThresholdS;
+    masking_adj = adj;
+    masking_adj_short = adjShort;
+    ath_lower = lower;
+    ath_curve = curve;
+    ath_sensitivity = sens;
+    interch = inter;
+    safejoint = joint;
+    sfb21mod = mod;
+    msfix = fix;
+  }
 }

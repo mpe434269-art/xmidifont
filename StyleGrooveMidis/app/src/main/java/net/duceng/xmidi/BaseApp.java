@@ -2,8 +2,6 @@ package net.duceng.xmidi;
 
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.media.projection.MediaProjectionManager;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.View;
@@ -11,24 +9,22 @@ import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
-import android.widget.Toast;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import net.duceng.midi.MidiFile;
 import net.duceng.xmidi.ui.DialogExplorer;
 import net.duceng.xmidi.ui.DialogMidi;
 import net.duceng.xmidi.ui.DialogTrack;
 import net.duceng.xmidi.ui.XDialog;
-import net.duceng.xmidi.util.Importer;
-import net.duceng.xmidi.util.RecorderService;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 
-/* JADX INFO: loaded from: classes4.dex */
+/* JADX INFO: loaded from: classes3.dex */
 public abstract class BaseApp extends Base {
-    private static final int REQ_MIC = 7732;
-    private static final int REQ_PROJECTION = 7731;
     private DialogExplorer dialogFile;
     protected String[] drums;
     protected String[] instruments;
@@ -38,14 +34,14 @@ public abstract class BaseApp extends Base {
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         this.synth = Synth.getInstance();
-        this.synth.setStatusListener(new Synth.StatusListener() { // from class: net.duceng.xmidi.BaseApp.1
-            @Override // net.duceng.xsynth.Synth.StatusListener
+        this.synth.setStatusListener(new Synth.StatusListener() {
+            @Override
             public void onStatusChanged(final boolean playing) {
-                BaseApp.this.runOnUiThread(new Runnable() { // from class: net.duceng.xmidi.BaseApp.1.1
-                    @Override // java.lang.Runnable
+                runOnUiThread(new Runnable() {
+                    @Override
                     public void run() {
                         View v = BaseApp.this.findViewById(R.id.act_play);
-                        if ((v instanceof ImageButton) && ((ImageButton) v).getDrawable() != null) {
+                        if (v instanceof ImageButton && ((ImageButton) v).getDrawable() != null) {
                             ((ImageButton) v).getDrawable().setLevel(playing ? 1 : 2);
                         }
                     }
@@ -68,7 +64,7 @@ public abstract class BaseApp extends Base {
             this.listTop.add(childAt2);
             childAt2.setOnClickListener(this.actionClickListener);
             if (childAt2.getId() == R.id.act_play) {
-                childAt2.setOnLongClickListener(new View.OnLongClickListener() { // from class: net.duceng.xmidi.BaseApp.2
+                childAt2.setOnLongClickListener(new View.OnLongClickListener() { // from class: net.duceng.xmidi.BaseApp.1
                     @Override // android.view.View.OnLongClickListener
                     public boolean onLongClick(View v) {
                         BaseApp.this.synth.stop();
@@ -87,7 +83,7 @@ public abstract class BaseApp extends Base {
             childAt3.setOnClickListener(this.actionClickListener);
             if (childAt3.getId() == R.id.act_beat) {
                 ((ImageButton) childAt3).getDrawable().setLevel(this.synth.isBeating() ? 1 : 0);
-                childAt3.setOnLongClickListener(new View.OnLongClickListener() { // from class: net.duceng.xmidi.BaseApp.3
+                childAt3.setOnLongClickListener(new View.OnLongClickListener() { // from class: net.duceng.xmidi.BaseApp.2
                     private DialogMidi dialogSynth;
 
                     @Override // android.view.View.OnLongClickListener
@@ -100,39 +96,42 @@ public abstract class BaseApp extends Base {
                     }
                 });
             } else if (childAt3.getId() == R.id.act_record) {
-                View.OnLongClickListener onLongClickListener = new View.OnLongClickListener() { // from class: net.duceng.xmidi.BaseApp.4
+                View.OnLongClickListener onLongClickListener = new View.OnLongClickListener() { // from class: net.duceng.xmidi.BaseApp.3
                     private EditText et;
                     private XDialog save;
 
                     @Override // android.view.View.OnLongClickListener
                     public boolean onLongClick(View v) {
-                        Toast.makeText(BaseApp.this, "Grabaciones MP3: " + Synth.PATH_RECORDINGS, 1).show();
+                        if (true) {
+                            android.widget.Toast.makeText(BaseApp.this, "Grabaciones MP3: " + Synth.PATH_RECORDINGS, 1).show();
+                            return true;
+                        }
+                        if (this.save == null) {
+                            this.save = new XDialog(BaseApp.this);
+                            this.et = new EditText(BaseApp.this);
+                            final EditText etFinal = this.et;
+                            this.save.setTitle(R.string.save);
+                            this.save.setContentView(this.et);
+                            this.save.getWapper().setPadding(12, 12, 12, 12);
+                            this.save.addButton(R.string.save, new View.OnClickListener() { // from class: net.duceng.xmidi.BaseApp.3.1
+                                @Override // android.view.View.OnClickListener
+                                public void onClick(View v2) {
+                                    BaseApp.this.saveFile(etFinal.getText().toString());
+                                }
+                            });
+                            this.save.addButton(R.string.discard, new View.OnClickListener() { // from class: net.duceng.xmidi.BaseApp.3.2
+                                @Override // android.view.View.OnClickListener
+                                public void onClick(View v2) {
+                                    BaseApp.this.synth.getRecordTrack().getEvents().clear();
+                                }
+                            });
+                            this.save.addButton(R.string.cancel, null);
+                        }
+                        Date d = new Date();
+                        SimpleDateFormat sdf = new SimpleDateFormat("yyMMddHHmmss", Locale.US);
+                        this.et.setText(String.valueOf(sdf.format(d)) + ".mid");
+                        this.save.show();
                         return true;
-                    }
-
-                    /* JADX INFO: renamed from: net.duceng.xmidi.BaseApp$4$1, reason: invalid class name */
-                    class AnonymousClass1 implements View.OnClickListener {
-                        final /* synthetic */ EditText val$etFinal;
-
-                        AnonymousClass1(EditText editText) {
-                            this.val$etFinal = editText;
-                        }
-
-                        @Override // android.view.View.OnClickListener
-                        public void onClick(View v2) {
-                            BaseApp.this.saveFile(this.val$etFinal.getText().toString());
-                        }
-                    }
-
-                    /* JADX INFO: renamed from: net.duceng.xmidi.BaseApp$4$2, reason: invalid class name */
-                    class AnonymousClass2 implements View.OnClickListener {
-                        AnonymousClass2() {
-                        }
-
-                        @Override // android.view.View.OnClickListener
-                        public void onClick(View v2) {
-                            BaseApp.this.synth.getRecordTrack().getEvents().clear();
-                        }
                     }
                 };
                 childAt3.setOnLongClickListener(onLongClickListener);
@@ -143,24 +142,24 @@ public abstract class BaseApp extends Base {
         this.title.setPadding(4, 0, 8, 0);
         this.title.setClickable(true);
         this.title.setOnClickListener(this.actionClickListener);
-        this.title.setOnLongClickListener(new View.OnLongClickListener() { // from class: net.duceng.xmidi.BaseApp.5
+        this.title.setOnLongClickListener(new View.OnLongClickListener() { // from class: net.duceng.xmidi.BaseApp.4
             private DialogTrack dialogTrack;
 
             @Override // android.view.View.OnLongClickListener
             public boolean onLongClick(View v) {
-                if (BaseApp.this.synth.getFile() == null) {
+                if (BaseApp.this.synth.getFile() != null) {
+                    if (this.dialogTrack == null) {
+                        this.dialogTrack = new DialogTrack(BaseApp.this, BaseApp.this.synth);
+                        this.dialogTrack.setOnDismissListener(new DialogInterface.OnDismissListener() { // from class: net.duceng.xmidi.BaseApp.4.1
+                            @Override // android.content.DialogInterface.OnDismissListener
+                            public void onDismiss(DialogInterface dialog) {
+                                BaseApp.this.onTrackChanged();
+                            }
+                        });
+                    }
+                    this.dialogTrack.show();
                     return true;
                 }
-                if (this.dialogTrack == null) {
-                    this.dialogTrack = new DialogTrack(BaseApp.this, BaseApp.this.synth);
-                    this.dialogTrack.setOnDismissListener(new DialogInterface.OnDismissListener() { // from class: net.duceng.xmidi.BaseApp.5.1
-                        @Override // android.content.DialogInterface.OnDismissListener
-                        public void onDismiss(DialogInterface dialog) {
-                            BaseApp.this.onTrackChanged();
-                        }
-                    });
-                }
-                this.dialogTrack.show();
                 return true;
             }
         });
@@ -200,27 +199,27 @@ public abstract class BaseApp extends Base {
     @Override // net.duceng.xmidi.Base
     protected void onActionClick(View view) {
         switch (view.getId()) {
-            case R.id.act_beat /* 2131034114 */:
+            case R.id.act_beat /* 2130968578 */:
                 this.synth.setBeating(true ^ this.synth.isBeating());
                 ((ImageButton) findViewById(R.id.act_beat)).getDrawable().setLevel(this.synth.isBeating() ? 1 : 0);
                 break;
-            case R.id.act_drums /* 2131034115 */:
+            case R.id.act_drums /* 2130968579 */:
                 finish();
                 startActivity(new Intent(this, (Class<?>) Drums.class));
                 break;
-            case R.id.act_guitar /* 2131034117 */:
+            case R.id.act_guitar /* 2130968581 */:
                 finish();
                 startActivity(new Intent(this, (Class<?>) Guitar.class));
                 break;
-            case R.id.act_keyboard /* 2131034118 */:
+            case R.id.act_keyboard /* 2130968582 */:
                 finish();
                 startActivity(new Intent(this, (Class<?>) Keyboard.class));
                 break;
-            case R.id.act_metronome /* 2131034119 */:
+            case R.id.act_metronome /* 2130968583 */:
                 finish();
                 startActivity(new Intent(this, (Class<?>) Metronome.class));
                 break;
-            case R.id.act_play /* 2131034120 */:
+            case R.id.act_play /* 2130968584 */:
                 if (this.synth.isPlaying()) {
                     this.synth.pause();
                 } else {
@@ -228,10 +227,10 @@ public abstract class BaseApp extends Base {
                 }
                 ((ImageButton) findViewById(R.id.act_play)).getDrawable().setLevel(this.synth.isPlaying() ? 1 : 2);
                 break;
-            case R.id.act_record /* 2131034121 */:
+            case R.id.act_record /* 2130968585 */:
                 toggleAudioRecording();
                 break;
-            case R.id.title /* 2131034302 */:
+            case R.id.title /* 2130968769 */:
                 showMidi();
                 break;
             default:
@@ -240,58 +239,62 @@ public abstract class BaseApp extends Base {
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void syncRecordButton() {
-        ImageButton imageButton = (ImageButton) findViewById(R.id.act_record);
-        if (imageButton != null) {
-            imageButton.getDrawable().setLevel(RecorderService.running ? 1 : 0);
+    // ---- Grabacion de audio (MP3) ----
+    private static final int REQ_PROJECTION = 7731;
+    private static final int REQ_MIC = 7732;
+
+    private void syncRecordButton() {
+        ImageButton ib = (ImageButton) findViewById(R.id.act_record);
+        if (ib != null) {
+            ib.getDrawable().setLevel(net.duceng.xmidi.util.RecorderService.running ? 1 : 0);
         }
     }
 
     protected void toggleAudioRecording() {
-        if (RecorderService.running) {
-            startService(new Intent(this, (Class<?>) RecorderService.class).setAction(RecorderService.ACTION_STOP));
+        if (net.duceng.xmidi.util.RecorderService.running) {
+            startService(new Intent(this, net.duceng.xmidi.util.RecorderService.class).setAction(net.duceng.xmidi.util.RecorderService.ACTION_STOP));
             return;
         }
-        if (Build.VERSION.SDK_INT < 29) {
-            Toast.makeText(this, "Grabar audio requiere Android 10 o superior", 1).show();
-        } else if (checkSelfPermission("android.permission.RECORD_AUDIO") != 0) {
-            requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, REQ_MIC);
-        } else {
-            MediaProjectionManager mgr = (MediaProjectionManager) getSystemService("media_projection");
-            startActivityForResult(mgr.createScreenCaptureIntent(), REQ_PROJECTION);
+        if (android.os.Build.VERSION.SDK_INT < 29) {
+            android.widget.Toast.makeText(this, "Grabar audio requiere Android 10 o superior", 1).show();
+            return;
         }
+        if (checkSelfPermission("android.permission.RECORD_AUDIO") != 0) {
+            requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, REQ_MIC);
+            return;
+        }
+        android.media.projection.MediaProjectionManager mgr = (android.media.projection.MediaProjectionManager) getSystemService("media_projection");
+        startActivityForResult(mgr.createScreenCaptureIntent(), REQ_PROJECTION);
     }
 
-    @Override // android.app.Activity
+    @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_MIC) {
             if (grantResults.length > 0 && grantResults[0] == 0) {
                 toggleAudioRecording();
             } else {
-                Toast.makeText(this, "Sin permiso de audio no se puede grabar", 1).show();
+                android.widget.Toast.makeText(this, "Sin permiso de audio no se puede grabar", 1).show();
             }
         }
     }
 
-    @Override // android.app.Activity
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 4103) {
+        if (requestCode == net.duceng.xmidi.util.Importer.REQ_MIDI) {
             if (resultCode == -1 && data != null && data.getData() != null) {
-                Importer.importAsync(this, data.getData(), new File(Synth.PATH_MIDI), new String[]{"mid", "midi", "kar"}, "mid", new Importer.Callback() { // from class: net.duceng.xmidi.BaseApp.6
-                    @Override // net.duceng.xmidi.util.Importer.Callback
+                net.duceng.xmidi.util.Importer.importAsync(this, data.getData(), new File(Synth.PATH_MIDI), new String[]{"mid", "midi", "kar"}, "mid", new net.duceng.xmidi.util.Importer.Callback() {
+                    @Override
                     public void onResult(File dest, boolean originalRemoved, String error) {
                         if (error != null || dest == null) {
-                            Toast.makeText(BaseApp.this, error != null ? error : "No se pudo importar el MIDI.", 1).show();
+                            android.widget.Toast.makeText(BaseApp.this, error != null ? error : "No se pudo importar el MIDI.", 1).show();
                         } else {
-                            Toast.makeText(BaseApp.this, "MIDI importado: " + dest.getName(), 1).show();
+                            android.widget.Toast.makeText(BaseApp.this, "MIDI importado: " + dest.getName(), 1).show();
                             BaseApp.this.onMidiChanged(dest);
                         }
                     }
                 });
-                return;
             }
             return;
         }
@@ -299,24 +302,24 @@ public abstract class BaseApp extends Base {
             return;
         }
         if (resultCode != -1 || data == null) {
-            Toast.makeText(this, "Grabacion cancelada", 0).show();
+            android.widget.Toast.makeText(this, "Grabacion cancelada", 0).show();
             return;
         }
-        RecorderService.listener = new RecorderService.Listener() { // from class: net.duceng.xmidi.BaseApp.7
-            @Override // net.duceng.xmidi.util.RecorderService.Listener
+        net.duceng.xmidi.util.RecorderService.listener = new net.duceng.xmidi.util.RecorderService.Listener() {
+            @Override
             public void onFinished(String path, String error) {
-                BaseApp.this.syncRecordButton();
+                syncRecordButton();
                 if (error != null) {
-                    Toast.makeText(BaseApp.this, error, 1).show();
+                    android.widget.Toast.makeText(BaseApp.this, error, 1).show();
                 } else if (path != null) {
-                    Toast.makeText(BaseApp.this, "Guardado: " + path, 1).show();
+                    android.widget.Toast.makeText(BaseApp.this, "Guardado: " + path, 1).show();
                 }
             }
         };
-        Intent svc = new Intent(this, (Class<?>) RecorderService.class).setAction(RecorderService.ACTION_START);
-        svc.putExtra(RecorderService.EXTRA_CODE, resultCode);
-        svc.putExtra(RecorderService.EXTRA_DATA, data);
-        if (Build.VERSION.SDK_INT >= 26) {
+        Intent svc = new Intent(this, net.duceng.xmidi.util.RecorderService.class).setAction(net.duceng.xmidi.util.RecorderService.ACTION_START);
+        svc.putExtra(net.duceng.xmidi.util.RecorderService.EXTRA_CODE, resultCode);
+        svc.putExtra(net.duceng.xmidi.util.RecorderService.EXTRA_DATA, data);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
             startForegroundService(svc);
         } else {
             startService(svc);
@@ -351,7 +354,7 @@ public abstract class BaseApp extends Base {
     private void showMidi() {
         if (this.dialogFile == null) {
             this.dialogFile = new DialogExplorer(this, this.synth);
-            this.dialogFile.setOnSelectListener(new DialogExplorer.OnSelectListener() { // from class: net.duceng.xmidi.BaseApp.8
+            this.dialogFile.setOnSelectListener(new DialogExplorer.OnSelectListener() { // from class: net.duceng.xmidi.BaseApp.5
                 @Override // net.duceng.xmidi.ui.DialogExplorer.OnSelectListener
                 public void onSelect(File f) {
                     BaseApp.this.onMidiChanged(f);
@@ -367,8 +370,8 @@ public abstract class BaseApp extends Base {
             if (f != null && f.exists()) {
                 this.title.setText("Cargando " + f.getName() + "...");
             }
-            this.synth.setFileAsync(f, new Runnable() { // from class: net.duceng.xmidi.BaseApp.9
-                @Override // java.lang.Runnable
+            this.synth.setFileAsync(f, new Runnable() {
+                @Override
                 public void run() {
                     BaseApp.this.finishMidiLoad(f);
                 }
@@ -378,8 +381,7 @@ public abstract class BaseApp extends Base {
         finishMidiLoad(f);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void finishMidiLoad(File f) {
+    private void finishMidiLoad(File f) {
         if (f != null && f.exists()) {
             this.title.setText(f.getName());
         } else if (this.title.getTag() != null) {
@@ -388,6 +390,7 @@ public abstract class BaseApp extends Base {
         onMidiLoaded(f);
     }
 
+    /** El MIDI ya esta cargado (hilo principal). */
     protected void onMidiLoaded(File f) {
     }
 

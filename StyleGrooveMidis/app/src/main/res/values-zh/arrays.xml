@@ -171,7 +171,7 @@
         <item>直升机</item>
         <item>拍手</item>
         <item>枪声</item>
-        <item>Wah Guitar</item>
+            <item>Wah Guitar</item>
         <item>Single Coil Guitar</item>
     </array>
     <array name="preset_percussions">

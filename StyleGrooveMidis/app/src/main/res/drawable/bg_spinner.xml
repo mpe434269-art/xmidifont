@@ -4,20 +4,20 @@
         <layer-list>
             <item android:drawable="@color/pressed_action"/>
             <item
+                android:drawable="@drawable/ic_corner_tri"
                 android:gravity="bottom|right"
-                android:height="10dp"
                 android:width="10dp"
-                android:drawable="@drawable/ic_corner_tri"/>
+                android:height="10dp"/>
         </layer-list>
     </item>
     <item>
         <layer-list>
             <item android:drawable="@color/transparent"/>
             <item
+                android:drawable="@drawable/ic_corner_tri"
                 android:gravity="bottom|right"
-                android:height="10dp"
                 android:width="10dp"
-                android:drawable="@drawable/ic_corner_tri"/>
+                android:height="10dp"/>
         </layer-list>
     </item>
 </selector>

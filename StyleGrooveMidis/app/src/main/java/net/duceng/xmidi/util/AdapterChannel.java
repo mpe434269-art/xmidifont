@@ -14,7 +14,7 @@ import net.duceng.xmidi.ui.DialogPreset;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 
-/* JADX INFO: loaded from: classes6.dex */
+/* JADX INFO: loaded from: classes5.dex */
 public class AdapterChannel extends BaseAdapter {
     private Context context;
     private String[] drums;

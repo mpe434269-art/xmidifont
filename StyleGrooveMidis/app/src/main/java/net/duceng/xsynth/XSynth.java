@@ -74,7 +74,21 @@ public class XSynth {
     public static byte SUSTAIN_SWITCH;
     public static byte VOLUME_LSB;
     public static byte VOLUME_MSB;
+
+    /** Adaptacion nativa de ritmos (fusiona/mueve canales y rellena volumenes). Apagada por defecto: respeta los canales originales del STY. */
     public static volatile boolean nativeAdapt = false;
+
+    public static byte[] adaptSafe(byte[] bArr) {
+        if (!nativeAdapt) {
+            return bArr;
+        }
+        try {
+            byte[] bArrAdaptStyle = adaptStyle(bArr);
+            return bArrAdaptStyle != null ? bArrAdaptStyle : bArr;
+        } catch (Throwable th) {
+            return bArr;
+        }
+    }
 
     public static native byte[] adaptStyle(byte[] bArr);
 
@@ -229,17 +243,5 @@ public class XSynth {
         OMNI_ON = (byte) 125;
         POLY_OFF = (byte) 126;
         POLY_ON = (byte) 127;
-    }
-
-    public static byte[] adaptSafe(byte[] bArr) {
-        if (!nativeAdapt) {
-            return bArr;
-        }
-        try {
-            byte[] bArrAdaptStyle = adaptStyle(bArr);
-            return bArrAdaptStyle != null ? bArrAdaptStyle : bArr;
-        } catch (Throwable th) {
-            return bArr;
-        }
     }
 }

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- nivel 0 = apagado, 1 = azul, 2 = naranja -->
 <level-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item
         android:drawable="@drawable/led_off"

@@ -2,100 +2,76 @@ package net.duceng.xmidi;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Context;
 import android.content.DialogInterface;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.os.Handler;
 import android.preference.PreferenceManager;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.Iterator;
 import java.util.Map;
-import net.duceng.xmidi.ui.Fx;
 import net.duceng.xsynth.SoundStudio;
 import net.duceng.xsynth.Synth;
-import net.duceng.xsynth.XSynth;
-import net.sourceforge.lame.mp3.Lame;
 import org.json.JSONArray;
-import org.json.JSONObject;
 
-/* JADX INFO: loaded from: classes4.dex */
+/**
+ * Panel "Extras" de la pantalla de ritmos: funciones nuevas inspiradas en los teclados Yamaha.
+ * 1 Tap tempo, 2 Tempo +/-, 3 Tempo del estilo, 4 Bloqueo de tempo, 5 Transposicion,
+ * 6 Volumen general, 7 Reverb general, 8 Chorus general, 9 Mezclador por canal (on/off),
+ * 10 Panico, 11 Cuenta previa, 12 Temporizador de apagado, 13 Teclas de volumen = tempo,
+ * 14 Vibracion en pads, 15 Animacion de pads, 16 Destello en el tiempo 1, 17 Pantalla siempre encendida,
+ * 18 Brillo, 19 Recientes, 20 Favoritos, 21 Info del estilo, 22 Guardar registro (8),
+ * 23 Recuperar registro (8), 24 Restablecer extras, 25 Borrar listas.
+ */
 public class ExtraTools {
-    public static final String K_ANIM = "x_anim";
-    public static final String K_BRIGHT = "x_bright";
-    public static final String K_COUNTIN = "x_countin";
-    private static final String K_FAVS = "x_favs";
-    public static final String K_FLASH = "x_flash";
     public static final String K_HAPTIC = "x_haptic";
-    public static final String K_KEEPON = "x_keepon";
-    private static final String K_RECENTS = "x_recents";
-    public static final String K_TEMPOLOCK = "x_tempolock";
+    public static final String K_ANIM = "x_anim";
+    public static final String K_COUNTIN = "x_countin";
     public static final String K_VOLKEYS = "x_volkeys";
-    private final Activity act;
-    private LinearLayout box;
-    private AlertDialog dialog;
-    private final Host host;
-    private final SharedPreferences pref;
-    private final Synth synth;
-    private final ArrayList<Long> taps = new ArrayList<>();
+    public static final String K_KEEPON = "x_keepon";
+    public static final String K_BRIGHT = "x_bright";
+    public static final String K_FLASH = "x_flash";
+    public static final String K_TEMPOLOCK = "x_tempolock";
+    private static final String K_RECENTS = "x_recents";
+    private static final String K_FAVS = "x_favs";
     private static final Handler H = new Handler();
     private static Runnable sleepTask = null;
+
+    public interface Host {
+        int getBpm();
+        void setBpm(int bpm);
+        void resetTempo();
+        File currentStyle();
+        void loadStyle(File f);
+        void saveNow();
+        void restoreNow();
+        void panic();
+        void muteChanged(int chan);
+        void applyScreen();
+        void transpose(int delta);
+        String styleInfo();
+        void stopAll();
+        void randomSection();
+        void setAutoVariation(int bars);
+        int getAutoVariation();
+        int getStyleVol();
+        void setStyleVol(int v);
+    }
+
     private static final long SESSION_START = System.currentTimeMillis();
     private static Runnable rampTask = null;
 
-    public interface Host {
-        void applyScreen();
-
-        File currentStyle();
-
-        int getAutoVariation();
-
-        int getBpm();
-
-        int getStyleVol();
-
-        void loadStyle(File file);
-
-        void muteChanged(int i);
-
-        void panic();
-
-        void randomSection();
-
-        void resetTempo();
-
-        void restoreNow();
-
-        void saveNow();
-
-        void setAutoVariation(int i);
-
-        void setBpm(int i);
-
-        void setStyleVol(int i);
-
-        void stopAll();
-
-        String styleInfo();
-
-        void transpose(int i);
-    }
-
+    /** Cancela temporizador y rampa de tempo (al cerrar la pantalla). */
     public static void cancelTimers() {
         if (sleepTask != null) {
             H.removeCallbacks(sleepTask);
@@ -107,6 +83,14 @@ public class ExtraTools {
         }
     }
 
+    private final Activity act;
+    private final Synth synth;
+    private final Host host;
+    private final SharedPreferences pref;
+    private final ArrayList<Long> taps = new ArrayList<>();
+    private AlertDialog dialog;
+    private LinearLayout box;
+
     public ExtraTools(Activity act, Synth synth, Host host) {
         this.act = act;
         this.synth = synth;
@@ -114,8 +98,8 @@ public class ExtraTools {
         this.pref = PreferenceManager.getDefaultSharedPreferences(act);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public static ArrayList<String> readList(SharedPreferences p, String key) {
+    // ---------- listas de estilos (recientes / favoritos) ----------
+    private static ArrayList<String> readList(SharedPreferences p, String key) {
         ArrayList<String> out = new ArrayList<>();
         try {
             JSONArray ja = new JSONArray(p.getString(key, "[]"));
@@ -128,10 +112,11 @@ public class ExtraTools {
     }
 
     private static void writeList(SharedPreferences p, String key, ArrayList<String> l) {
-        p.edit().putString(key, new JSONArray((Collection) l).toString()).apply();
+        p.edit().putString(key, new JSONArray(l).toString()).apply();
     }
 
-    public static void pushRecent(Context c, File f) {
+    /** Llamado por Drums cada vez que se carga un estilo. */
+    public static void pushRecent(android.content.Context c, File f) {
         SharedPreferences p = PreferenceManager.getDefaultSharedPreferences(c);
         ArrayList<String> l = readList(p, K_RECENTS);
         l.remove(f.getAbsolutePath());
@@ -142,238 +127,188 @@ public class ExtraTools {
         writeList(p, K_RECENTS, l);
     }
 
+    // ---------- UI ----------
     public void show() {
-        StringBuilder sbAppend;
-        String str;
         float d = this.act.getResources().getDisplayMetrics().density;
         ScrollView sv = new ScrollView(this.act);
-        sv.setBackgroundColor(-15591910);
+        sv.setBackgroundColor(0xff12161a);
         this.box = new LinearLayout(this.act);
-        char c = 1;
-        this.box.setOrientation(1);
-        int pad = (int) (14.0f * d);
+        this.box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (14 * d);
         this.box.setPadding(pad, pad, pad, pad);
         sv.addView(this.box);
-        TextView intro = text("Menú FUNC: aquí están las funciones avanzadas del teclado (tempo, mezcla, ambiente, estilos y registros). Los botones más usados también están en la barra de abajo de la pantalla.");
-        intro.setTextColor(-6645094);
+
+        TextView intro = text("Men\u00fa FUNC: aqu\u00ed est\u00e1n las funciones avanzadas del teclado (tempo, mezcla, ambiente, estilos y registros). Los botones m\u00e1s usados tambi\u00e9n est\u00e1n en la barra de abajo de la pantalla.");
+        intro.setTextColor(0xff9a9a9a);
         this.box.addView(intro);
-        this.box.addView(text("Sesión: " + ((System.currentTimeMillis() - SESSION_START) / 60000) + " min tocando"));
+        this.box.addView(text("Sesi\u00f3n: " + ((System.currentTimeMillis() - SESSION_START) / 60000) + " min tocando"));
         header("Tempo");
         final TextView bpmLabel = text("");
         updateBpm(bpmLabel);
-        char c2 = 0;
-        row(button("Tap tempo", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.1
-            @Override // java.lang.Runnable
+        row(button("Tap tempo", new Runnable() {
             public void run() {
-                ExtraTools.this.tap();
-                ExtraTools.this.updateBpm(bpmLabel);
+                tap();
+                updateBpm(bpmLabel);
             }
         }), button("-5", delta(-5, bpmLabel)), button("-1", delta(-1, bpmLabel)), button("+1", delta(1, bpmLabel)), button("+5", delta(5, bpmLabel)));
         this.box.addView(bpmLabel);
-        row(button("Tempo del estilo", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.2
-            @Override // java.lang.Runnable
+        row(button("Tempo del estilo", new Runnable() {
             public void run() {
-                ExtraTools.this.host.resetTempo();
-                ExtraTools.this.updateBpm(bpmLabel);
+                host.resetTempo();
+                updateBpm(bpmLabel);
             }
         }));
         toggle("Bloquear tempo al cambiar de estilo", K_TEMPOLOCK, false);
-        row(button("Tempos por género", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.3
-            @Override // java.lang.Runnable
+        row(button("Tempos por g\u00e9nero", new Runnable() {
             public void run() {
-                ExtraTools.this.genreTempo(bpmLabel);
+                genreTempo(bpmLabel);
             }
         }), button("Acelerar +20", ramp(20, bpmLabel)), button("Frenar -20", ramp(-20, bpmLabel)));
+
         header("Tonalidad");
-        row(button("Transponer -1", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.4
-            @Override // java.lang.Runnable
+        row(button("Transponer -1", new Runnable() {
             public void run() {
-                ExtraTools.this.host.transpose(-1);
+                host.transpose(-1);
             }
-        }), button("Transponer +1", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.5
-            @Override // java.lang.Runnable
+        }), button("Transponer +1", new Runnable() {
             public void run() {
-                ExtraTools.this.host.transpose(1);
+                host.transpose(1);
             }
         }));
+
         header("Mezcla general");
         int g = this.pref.getInt(Settings.SYNTH_GAIN, 3);
-        slider("Volumen general", 10, g, new SeekBar.OnSeekBarChangeListener() { // from class: net.duceng.xmidi.ExtraTools.6
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
+        slider("Volumen general", 10, g, new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar b, int p, boolean u) {
                 if (u) {
-                    ExtraTools.this.synth.setGain(p / 10.0f);
-                    ExtraTools.this.pref.edit().putInt(Settings.SYNTH_GAIN, p).apply();
+                    synth.setGain(p / 10.0f);
+                    pref.edit().putInt(Settings.SYNTH_GAIN, p).apply();
                 }
             }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onStartTrackingTouch(SeekBar b) {
             }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onStopTrackingTouch(SeekBar b) {
             }
         });
-        slider("Volumen del estilo", 127, this.host.getStyleVol(), new SeekBar.OnSeekBarChangeListener() { // from class: net.duceng.xmidi.ExtraTools.7
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
+        slider("Volumen del estilo", 127, host.getStyleVol(), new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar b, int p, boolean u) {
                 if (u) {
-                    ExtraTools.this.host.setStyleVol(p);
+                    host.setStyleVol(p);
                 }
             }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onStartTrackingTouch(SeekBar b) {
             }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onStopTrackingTouch(SeekBar b) {
             }
         });
-        slider("Reverb general", 127, Math.max(0, this.synth.getReverb(0)), new SeekBar.OnSeekBarChangeListener() { // from class: net.duceng.xmidi.ExtraTools.8
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
+        slider("Reverb general", 127, Math.max(0, synth.getReverb(0)), new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar b, int p, boolean u) {
                 if (u) {
-                    for (int c3 = 0; c3 < 16; c3++) {
-                        ExtraTools.this.synth.setReverb(c3, p);
+                    for (int c = 0; c < 16; c++) {
+                        synth.setReverb(c, p);
                     }
                 }
             }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onStartTrackingTouch(SeekBar b) {
             }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onStopTrackingTouch(SeekBar b) {
             }
         });
-        slider("Chorus general", 127, Math.max(0, this.synth.getChorus(0)), new SeekBar.OnSeekBarChangeListener() { // from class: net.duceng.xmidi.ExtraTools.9
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
+        slider("Chorus general", 127, Math.max(0, synth.getChorus(0)), new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar b, int p, boolean u) {
                 if (u) {
-                    for (int c3 = 0; c3 < 16; c3++) {
-                        ExtraTools.this.synth.setChorus(c3, p);
+                    for (int c = 0; c < 16; c++) {
+                        synth.setChorus(c, p);
                     }
                 }
             }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onStartTrackingTouch(SeekBar b) {
             }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onStopTrackingTouch(SeekBar b) {
             }
         });
+
         header("Ecualizador y compresor");
-        toggleSs("Adaptar automáticamente a cada ritmo", SoundStudio.K_ADAPT, true);
+        toggleSs("Adaptar autom\u00e1ticamente a cada ritmo", SoundStudio.K_ADAPT, true);
         if (SoundStudio.eqAvailable()) {
             toggleSs("Ecualizador activado", SoundStudio.K_EQ_ON, true);
             row(button("Yamaha", ssPreset(0)), button("Plano", ssPreset(1)), button("Graves+", ssPreset(2)), button("Brillante", ssPreset(3)));
             int[] rg = SoundStudio.rangeDb();
-            int b = 0;
-            while (b < SoundStudio.bandCount()) {
+            for (int b = 0; b < SoundStudio.bandCount(); b++) {
                 final int band = b;
                 int hz = SoundStudio.bandHz(b);
-                if (hz >= 1000) {
-                    sbAppend = new StringBuilder().append(hz / Lame.R3MIX);
-                    str = " kHz";
-                } else {
-                    sbAppend = new StringBuilder().append(hz);
-                    str = " Hz";
-                }
-                String lab = sbAppend.append(str).toString();
-                final int lo = rg[c2];
-                slider(lab, rg[c] - rg[c2], SoundStudio.bandDb(this.act, b) - lo, new SeekBar.OnSeekBarChangeListener() { // from class: net.duceng.xmidi.ExtraTools.10
-                    @Override // android.widget.SeekBar.OnSeekBarChangeListener
+                String lab = hz >= 1000 ? (hz / 1000) + " kHz" : hz + " Hz";
+                final int lo = rg[0];
+                slider(lab, rg[1] - rg[0], SoundStudio.bandDb(this.act, b) - lo, new SeekBar.OnSeekBarChangeListener() {
                     public void onProgressChanged(SeekBar sb, int p, boolean u) {
                         if (u) {
-                            SoundStudio.setBandDb(ExtraTools.this.act, band, lo + p);
+                            SoundStudio.setBandDb(act, band, p + lo);
                         }
                     }
-
-                    @Override // android.widget.SeekBar.OnSeekBarChangeListener
                     public void onStartTrackingTouch(SeekBar sb) {
                     }
-
-                    @Override // android.widget.SeekBar.OnSeekBarChangeListener
                     public void onStopTrackingTouch(SeekBar sb) {
                     }
                 });
-                b++;
-                c2 = 0;
-                c = 1;
             }
         } else {
-            this.box.addView(text("El ecualizador general no está disponible en este teléfono."));
+            this.box.addView(text("El ecualizador general no est\u00e1 disponible en este tel\u00e9fono."));
         }
-        slider("Compresor (0 = apagado)", 100, this.pref.getInt(SoundStudio.K_COMP, 45), new SeekBar.OnSeekBarChangeListener() { // from class: net.duceng.xmidi.ExtraTools.11
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
+        slider("Compresor (0 = apagado)", 100, this.pref.getInt(SoundStudio.K_COMP, 45), new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar sb, int p, boolean u) {
                 if (u) {
-                    ExtraTools.this.pref.edit().putInt(SoundStudio.K_COMP, p).apply();
-                    ExtraTools.this.synth.setCompressor(p / 100.0f);
+                    pref.edit().putInt(SoundStudio.K_COMP, p).apply();
+                    synth.setCompressor(p / 100.0f);
                 }
             }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onStartTrackingTouch(SeekBar sb) {
             }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onStopTrackingTouch(SeekBar sb) {
             }
         });
         if (SoundStudio.limiterAvailable()) {
             toggleSs("Limitador / ganancia", SoundStudio.K_LIMIT, true);
-            slider("Ganancia del limitador (dB)", 12, this.pref.getInt(SoundStudio.K_LIMIT_DB, 5), new SeekBar.OnSeekBarChangeListener() { // from class: net.duceng.xmidi.ExtraTools.12
-                @Override // android.widget.SeekBar.OnSeekBarChangeListener
+            slider("Ganancia del limitador (dB)", 12, this.pref.getInt(SoundStudio.K_LIMIT_DB, 5), new SeekBar.OnSeekBarChangeListener() {
                 public void onProgressChanged(SeekBar sb, int p, boolean u) {
                     if (u) {
-                        ExtraTools.this.pref.edit().putInt(SoundStudio.K_LIMIT_DB, p).apply();
-                        SoundStudio.applyLimiter(ExtraTools.this.act);
+                        pref.edit().putInt(SoundStudio.K_LIMIT_DB, p).apply();
+                        SoundStudio.applyLimiter(act);
                     }
                 }
-
-                @Override // android.widget.SeekBar.OnSeekBarChangeListener
                 public void onStartTrackingTouch(SeekBar sb) {
                 }
-
-                @Override // android.widget.SeekBar.OnSeekBarChangeListener
                 public void onStopTrackingTouch(SeekBar sb) {
                 }
             });
         }
+
         header("Canales del estilo (como el CHANNEL ON/OFF Yamaha)");
         channel("Bateria", 8, 9);
         channel("Bajo", 10);
         channel("Acordes", 11, 12);
         channel("Pad", 13);
         channel("Frases", 14, 15);
-        row(button("PANICO (silenciar todo)", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.13
-            @Override // java.lang.Runnable
+        row(button("PANICO (silenciar todo)", new Runnable() {
             public void run() {
-                ExtraTools.this.host.panic();
+                host.panic();
             }
         }));
-        header("Mezcla rápida");
-        row(button("Solo batería", mix(true, false, false)), button("Batería+bajo", mix(true, true, false)));
-        row(button("Sin batería", mix(false, true, true)), button("Todo activo", mix(true, true, true)));
+
+        header("Mezcla r\u00e1pida");
+        row(button("Solo bater\u00eda", mix(true, false, false)), button("Bater\u00eda+bajo", mix(true, true, false)));
+        row(button("Sin bater\u00eda", mix(false, true, true)), button("Todo activo", mix(true, true, true)));
         header("Ambiente (reverb)");
-        row(button("Seco", room(0.1d, 0.9d, 10.0d, 0.05d)), button("Sala", room(0.4d, 0.5d, 40.0d, 0.4d)));
-        row(button("Salón", room(0.75d, 0.35d, 70.0d, 0.7d)), button("Estadio", room(1.05d, 0.15d, 100.0d, 1.0d)));
+        row(button("Seco", room(0.1, 0.9, 10.0, 0.05)), button("Sala", room(0.4, 0.5, 40.0, 0.4)));
+        row(button("Sal\u00f3n", room(0.75, 0.35, 70.0, 0.7)), button("Estadio", room(1.05, 0.15, 100.0, 1.0)));
+
         header("Interpretacion");
-        row(button("Sección aleatoria", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.14
-            @Override // java.lang.Runnable
+        row(button("Secci\u00f3n aleatoria", new Runnable() {
             public void run() {
-                ExtraTools.this.host.randomSection();
+                host.randomSection();
             }
-        }), button("Auto-variación", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.15
-            @Override // java.lang.Runnable
+        }), button("Auto-variaci\u00f3n", new Runnable() {
             public void run() {
-                ExtraTools.this.autoVariation();
+                autoVariation();
             }
         }));
         toggle("Cuenta previa de 4 tiempos al dar play", K_COUNTIN, false);
@@ -381,205 +316,189 @@ public class ExtraTools {
         toggle("Vibracion al tocar los pads", K_HAPTIC, false);
         toggle("Animacion al pulsar los pads", K_ANIM, true);
         toggle("Destello en el tiempo 1", K_FLASH, false);
-        row(button("Temporizador de apagado", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.16
-            @Override // java.lang.Runnable
+        row(button("Temporizador de apagado", new Runnable() {
             public void run() {
-                ExtraTools.this.sleepTimer();
+                sleepTimer();
             }
         }));
+
         header("Pantalla");
         toggle("Mantener pantalla encendida", K_KEEPON, false);
-        slider("Brillo (0 = automatico)", 100, this.pref.getInt(K_BRIGHT, 0), new SeekBar.OnSeekBarChangeListener() { // from class: net.duceng.xmidi.ExtraTools.17
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
-            public void onProgressChanged(SeekBar b2, int p, boolean u) {
+        slider("Brillo (0 = automatico)", 100, this.pref.getInt(K_BRIGHT, 0), new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b, int p, boolean u) {
                 if (u) {
-                    ExtraTools.this.pref.edit().putInt(ExtraTools.K_BRIGHT, p).apply();
-                    ExtraTools.this.host.applyScreen();
+                    pref.edit().putInt(K_BRIGHT, p).apply();
+                    host.applyScreen();
                 }
             }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
-            public void onStartTrackingTouch(SeekBar b2) {
+            public void onStartTrackingTouch(SeekBar b) {
             }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
-            public void onStopTrackingTouch(SeekBar b2) {
+            public void onStopTrackingTouch(SeekBar b) {
             }
         });
+
         header("Biblioteca de estilos");
-        row(button("Recientes", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.18
-            @Override // java.lang.Runnable
+        row(button("Recientes", new Runnable() {
             public void run() {
-                ExtraTools.this.pickStyle("Estilos recientes", ExtraTools.readList(ExtraTools.this.pref, ExtraTools.K_RECENTS));
+                pickStyle("Estilos recientes", readList(pref, K_RECENTS));
             }
-        }), button("Favoritos", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.19
-            @Override // java.lang.Runnable
+        }), button("Favoritos", new Runnable() {
             public void run() {
-                ExtraTools.this.pickStyle("Estilos favoritos", ExtraTools.readList(ExtraTools.this.pref, ExtraTools.K_FAVS));
+                pickStyle("Estilos favoritos", readList(pref, K_FAVS));
             }
-        }), button("★ Favorito", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.20
-            @Override // java.lang.Runnable
+        }), button("★ Favorito", new Runnable() {
             public void run() {
-                ExtraTools.this.toggleFav();
+                toggleFav();
             }
         }));
-        row(button("Info del estilo", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.21
-            @Override // java.lang.Runnable
+        row(button("Info del estilo", new Runnable() {
             public void run() {
-                new AlertDialog.Builder(ExtraTools.this.act).setTitle("Estilo").setMessage(ExtraTools.this.host.styleInfo()).setPositiveButton("OK", (DialogInterface.OnClickListener) null).show();
+                new AlertDialog.Builder(act).setTitle("Estilo").setMessage(host.styleInfo()).setPositiveButton("OK", null).show();
             }
         }));
-        row(button("Buscar estilo", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.22
-            @Override // java.lang.Runnable
+
+        row(button("Buscar estilo", new Runnable() {
             public void run() {
-                ExtraTools.this.searchStyle();
+                searchStyle();
             }
-        }), button("◀ Anterior", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.23
-            @Override // java.lang.Runnable
+        }), button("\u25c0 Anterior", new Runnable() {
             public void run() {
-                ExtraTools.this.stepStyle(-1);
+                stepStyle(-1);
             }
-        }), button("Siguiente ▶", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.24
-            @Override // java.lang.Runnable
+        }), button("Siguiente \u25b6", new Runnable() {
             public void run() {
-                ExtraTools.this.stepStyle(1);
+                stepStyle(1);
             }
-        }), button("Aleatorio", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.25
-            @Override // java.lang.Runnable
+        }), button("Aleatorio", new Runnable() {
             public void run() {
-                ExtraTools.this.stepStyle(0);
+                stepStyle(0);
             }
         }));
+
         header("Registros (memoria de registro)");
         LinearLayout saveRow = new LinearLayout(this.act);
         LinearLayout loadRow = new LinearLayout(this.act);
         for (int i = 1; i <= 8; i++) {
             final int n = i;
-            saveRow.addView(small("G" + i, new Runnable() { // from class: net.duceng.xmidi.ExtraTools.26
-                @Override // java.lang.Runnable
+            saveRow.addView(small("G" + i, new Runnable() {
                 public void run() {
-                    ExtraTools.this.saveReg(n);
+                    saveReg(n);
                 }
             }));
-            loadRow.addView(small((hasReg(i) ? new StringBuilder().append("R").append(i).append("●") : new StringBuilder().append("R").append(i)).toString(), new Runnable() { // from class: net.duceng.xmidi.ExtraTools.27
-                @Override // java.lang.Runnable
+            loadRow.addView(small(hasReg(i) ? "R" + i + "●" : "R" + i, new Runnable() {
                 public void run() {
-                    ExtraTools.this.loadReg(n);
+                    loadReg(n);
                 }
             }));
         }
         this.box.addView(text("Guardar (G) / Recuperar (R)"));
         this.box.addView(saveRow);
         this.box.addView(loadRow);
-        row(button("Copia de registros", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.28
-            @Override // java.lang.Runnable
+
+        row(button("Copia de registros", new Runnable() {
             public void run() {
-                ExtraTools.this.backupRegs();
+                backupRegs();
             }
-        }), button("Restaurar copia", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.29
-            @Override // java.lang.Runnable
+        }), button("Restaurar copia", new Runnable() {
             public void run() {
-                ExtraTools.this.restoreRegs();
+                restoreRegs();
             }
         }));
+
         header("Mantenimiento");
-        row(button("Restablecer extras", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.30
-            @Override // java.lang.Runnable
+        row(button("Restablecer extras", new Runnable() {
             public void run() {
-                ExtraTools.this.pref.edit().remove(ExtraTools.K_HAPTIC).remove(ExtraTools.K_ANIM).remove(ExtraTools.K_COUNTIN).remove(ExtraTools.K_VOLKEYS).remove(ExtraTools.K_KEEPON).remove(ExtraTools.K_BRIGHT).remove(ExtraTools.K_FLASH).remove(ExtraTools.K_TEMPOLOCK).apply();
-                ExtraTools.this.host.applyScreen();
-                ExtraTools.this.toast("Extras restablecidos");
-                ExtraTools.this.dialog.dismiss();
+                pref.edit().remove(K_HAPTIC).remove(K_ANIM).remove(K_COUNTIN).remove(K_VOLKEYS).remove(K_KEEPON)
+                    .remove(K_BRIGHT).remove(K_FLASH).remove(K_TEMPOLOCK).apply();
+                host.applyScreen();
+                toast("Extras restablecidos");
+                dialog.dismiss();
             }
-        }), button("Borrar listas", new Runnable() { // from class: net.duceng.xmidi.ExtraTools.31
-            @Override // java.lang.Runnable
+        }), button("Borrar listas", new Runnable() {
             public void run() {
-                ExtraTools.this.pref.edit().remove(ExtraTools.K_RECENTS).remove(ExtraTools.K_FAVS).apply();
-                ExtraTools.this.toast("Listas borradas");
+                pref.edit().remove(K_RECENTS).remove(K_FAVS).apply();
+                toast("Listas borradas");
             }
         }));
-        this.dialog = new AlertDialog.Builder(this.act).setTitle("★ Extras").setView(sv).setPositiveButton("Cerrar", (DialogInterface.OnClickListener) null).create();
+
+        this.dialog = new AlertDialog.Builder(this.act).setTitle("★ Extras").setView(sv).setPositiveButton("Cerrar", null).create();
         this.dialog.show();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void tap() {
+    // ---------- tempo ----------
+    private void tap() {
         long now = System.currentTimeMillis();
-        if (!this.taps.isEmpty() && now - this.taps.get(this.taps.size() - 1).longValue() > 2000) {
+        if (!this.taps.isEmpty() && now - this.taps.get(this.taps.size() - 1) > 2000) {
             this.taps.clear();
         }
-        this.taps.add(Long.valueOf(now));
+        this.taps.add(now);
         while (this.taps.size() > 5) {
             this.taps.remove(0);
         }
         if (this.taps.size() >= 2) {
-            long span = this.taps.get(this.taps.size() - 1).longValue() - this.taps.get(0).longValue();
-            double avg = span / ((double) (this.taps.size() - 1));
-            this.host.setBpm((int) Math.round(60000.0d / avg));
+            long span = this.taps.get(this.taps.size() - 1) - this.taps.get(0);
+            double avg = span / (double) (this.taps.size() - 1);
+            this.host.setBpm((int) Math.round(60000.0 / avg));
         }
     }
 
     private Runnable delta(final int dlt, final TextView label) {
-        return new Runnable() { // from class: net.duceng.xmidi.ExtraTools.32
-            @Override // java.lang.Runnable
+        return new Runnable() {
             public void run() {
-                ExtraTools.this.host.setBpm(ExtraTools.this.host.getBpm() + dlt);
-                ExtraTools.this.updateBpm(label);
+                host.setBpm(host.getBpm() + dlt);
+                updateBpm(label);
             }
         };
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void updateBpm(TextView l) {
+    private void updateBpm(TextView l) {
         l.setText("Tempo: " + this.host.getBpm() + " BPM");
     }
 
+    // ---------- canales ----------
     private void channel(String label, final int... chans) {
         CheckBox cb = new CheckBox(this.act);
         cb.setText(label);
-        cb.setTextColor(-1);
+        cb.setTextColor(Color.WHITE);
         cb.setChecked(!this.synth.isMute(chans[0]));
-        cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { // from class: net.duceng.xmidi.ExtraTools.33
-            @Override // android.widget.CompoundButton.OnCheckedChangeListener
+        cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(CompoundButton b, boolean on) {
                 for (int c : chans) {
-                    ExtraTools.this.synth.setMute(c, !on);
-                    ExtraTools.this.host.muteChanged(c);
+                    synth.setMute(c, !on);
+                    host.muteChanged(c);
                 }
             }
         });
         this.box.addView(cb);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void sleepTimer() {
-        String[] names = {"Apagado", "15 minutos", "30 minutos", "60 minutos", "90 minutos"};
+    // ---------- temporizador ----------
+    private void sleepTimer() {
+        final String[] names = {"Apagado", "15 minutos", "30 minutos", "60 minutos", "90 minutos"};
         final int[] mins = {0, 15, 30, 60, 90};
-        new AlertDialog.Builder(this.act).setTitle("Detener el ritmo en...").setItems(names, new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.ExtraTools.34
-            @Override // android.content.DialogInterface.OnClickListener
+        new AlertDialog.Builder(this.act).setTitle("Detener el ritmo en...").setItems(names, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
-                if (ExtraTools.sleepTask != null) {
-                    ExtraTools.H.removeCallbacks(ExtraTools.sleepTask);
-                    Runnable unused = ExtraTools.sleepTask = null;
+                if (sleepTask != null) {
+                    H.removeCallbacks(sleepTask);
+                    sleepTask = null;
                 }
                 if (mins[w] > 0) {
-                    Runnable unused2 = ExtraTools.sleepTask = new Runnable() { // from class: net.duceng.xmidi.ExtraTools.34.1
-                        @Override // java.lang.Runnable
+                    sleepTask = new Runnable() {
                         public void run() {
-                            ExtraTools.this.host.stopAll();
+                            host.stopAll();
                         }
                     };
-                    ExtraTools.H.postDelayed(ExtraTools.sleepTask, ((long) mins[w]) * 60000);
-                    ExtraTools.this.toast("El ritmo se detendra en " + mins[w] + " min");
-                    return;
+                    H.postDelayed(sleepTask, mins[w] * 60000L);
+                    toast("El ritmo se detendra en " + mins[w] + " min");
+                } else {
+                    toast("Temporizador desactivado");
                 }
-                ExtraTools.this.toast("Temporizador desactivado");
             }
         }).show();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void pickStyle(String title, ArrayList<String> paths) {
+    // ---------- biblioteca ----------
+    private void pickStyle(String title, ArrayList<String> paths) {
         final ArrayList<File> files = new ArrayList<>();
         ArrayList<String> names = new ArrayList<>();
         for (String p : paths) {
@@ -591,21 +510,19 @@ public class ExtraTools {
         }
         if (files.isEmpty()) {
             toast("No hay estilos en la lista");
-        } else {
-            new AlertDialog.Builder(this.act).setTitle(title).setItems((CharSequence[]) names.toArray(new String[0]), new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.ExtraTools.35
-                @Override // android.content.DialogInterface.OnClickListener
-                public void onClick(DialogInterface d, int w) {
-                    ExtraTools.this.host.loadStyle((File) files.get(w));
-                    if (ExtraTools.this.dialog != null) {
-                        ExtraTools.this.dialog.dismiss();
-                    }
-                }
-            }).show();
+            return;
         }
+        new AlertDialog.Builder(this.act).setTitle(title).setItems(names.toArray(new String[0]), new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int w) {
+                host.loadStyle(files.get(w));
+                if (dialog != null) {
+                    dialog.dismiss();
+                }
+            }
+        }).show();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void toggleFav() {
+    private void toggleFav() {
         File f = this.host.currentStyle();
         if (f == null) {
             toast("No hay estilo cargado");
@@ -621,6 +538,7 @@ public class ExtraTools {
         writeList(this.pref, K_FAVS, l);
     }
 
+    // ---------- registros ----------
     boolean hasReg(int n) {
         return this.pref.contains("xreg" + n + "|bpm");
     }
@@ -631,24 +549,25 @@ public class ExtraTools {
         for (Map.Entry<String, ?> en : this.pref.getAll().entrySet()) {
             String k = en.getKey();
             Object v = en.getValue();
-            if (k.startsWith("drums_")) {
-                String nk = "xreg" + n + "|" + k;
-                if (v instanceof String) {
-                    ed.putString(nk, (String) v);
-                } else if (v instanceof Integer) {
-                    ed.putInt(nk, ((Integer) v).intValue());
-                } else if (v instanceof Boolean) {
-                    ed.putBoolean(nk, ((Boolean) v).booleanValue());
-                } else if (v instanceof Float) {
-                    ed.putFloat(nk, ((Float) v).floatValue());
-                } else if (v instanceof Long) {
-                    ed.putLong(nk, ((Long) v).longValue());
-                }
+            if (!k.startsWith("drums_")) {
+                continue;
+            }
+            String nk = "xreg" + n + "|" + k;
+            if (v instanceof String) {
+                ed.putString(nk, (String) v);
+            } else if (v instanceof Integer) {
+                ed.putInt(nk, ((Integer) v).intValue());
+            } else if (v instanceof Boolean) {
+                ed.putBoolean(nk, ((Boolean) v).booleanValue());
+            } else if (v instanceof Float) {
+                ed.putFloat(nk, ((Float) v).floatValue());
+            } else if (v instanceof Long) {
+                ed.putLong(nk, ((Long) v).longValue());
             }
         }
         ed.putInt("xreg" + n + "|bpm", this.host.getBpm());
         ed.apply();
-        toast("Se guardó el registro " + n);
+        toast("Se guard\u00f3 el registro " + n);
     }
 
     void loadReg(int n) {
@@ -662,22 +581,23 @@ public class ExtraTools {
         for (Map.Entry<String, ?> en : this.pref.getAll().entrySet()) {
             String k = en.getKey();
             Object v = en.getValue();
-            if (k.startsWith(prefix) && !k.equals(prefix + "bpm")) {
-                String nk = k.substring(prefix.length());
-                if (nk.equals("drums_sty_path") && (v instanceof String)) {
-                    style = (String) v;
-                }
-                if (v instanceof String) {
-                    ed.putString(nk, (String) v);
-                } else if (v instanceof Integer) {
-                    ed.putInt(nk, ((Integer) v).intValue());
-                } else if (v instanceof Boolean) {
-                    ed.putBoolean(nk, ((Boolean) v).booleanValue());
-                } else if (v instanceof Float) {
-                    ed.putFloat(nk, ((Float) v).floatValue());
-                } else if (v instanceof Long) {
-                    ed.putLong(nk, ((Long) v).longValue());
-                }
+            if (!k.startsWith(prefix) || k.equals(prefix + "bpm")) {
+                continue;
+            }
+            String nk = k.substring(prefix.length());
+            if (nk.equals("drums_sty_path") && v instanceof String) {
+                style = (String) v;
+            }
+            if (v instanceof String) {
+                ed.putString(nk, (String) v);
+            } else if (v instanceof Integer) {
+                ed.putInt(nk, ((Integer) v).intValue());
+            } else if (v instanceof Boolean) {
+                ed.putBoolean(nk, ((Boolean) v).booleanValue());
+            } else if (v instanceof Float) {
+                ed.putFloat(nk, ((Float) v).floatValue());
+            } else if (v instanceof Long) {
+                ed.putLong(nk, ((Long) v).longValue());
             }
         }
         ed.commit();
@@ -693,102 +613,97 @@ public class ExtraTools {
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void genreTempo(final TextView label) {
-        String[] names = {"Balada lenta 65", "Bolero 80", "Pop 100", "Cumbia 95", "Reggaeton 92", "Rock 120", "Disco 125", "Salsa 180", "Vals 150"};
+    // ---------- tempo avanzado ----------
+    private void genreTempo(final TextView label) {
+        final String[] names = {"Balada lenta 65", "Bolero 80", "Pop 100", "Cumbia 95", "Reggaeton 92", "Rock 120", "Disco 125", "Salsa 180", "Vals 150"};
         final int[] bpms = {65, 80, 100, 95, 92, 120, 125, 180, 150};
-        new AlertDialog.Builder(this.act).setTitle("Tempo por género").setItems(names, new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.ExtraTools.36
-            @Override // android.content.DialogInterface.OnClickListener
+        new AlertDialog.Builder(this.act).setTitle("Tempo por g\u00e9nero").setItems(names, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
-                ExtraTools.this.host.setBpm(bpms[w]);
-                ExtraTools.this.updateBpm(label);
+                host.setBpm(bpms[w]);
+                updateBpm(label);
             }
         }).show();
     }
 
     private Runnable ramp(final int total, final TextView label) {
-        return new Runnable() { // from class: net.duceng.xmidi.ExtraTools.37
-            @Override // java.lang.Runnable
+        return new Runnable() {
             public void run() {
-                if (ExtraTools.rampTask != null) {
-                    ExtraTools.H.removeCallbacks(ExtraTools.rampTask);
+                if (rampTask != null) {
+                    H.removeCallbacks(rampTask);
                 }
-                final int target = Math.max(40, Math.min(240, ExtraTools.this.host.getBpm() + total));
+                final int target = Math.max(40, Math.min(240, host.getBpm() + total));
                 final int step = total > 0 ? 1 : -1;
-                Runnable unused = ExtraTools.rampTask = new Runnable() { // from class: net.duceng.xmidi.ExtraTools.37.1
-                    @Override // java.lang.Runnable
+                rampTask = new Runnable() {
                     public void run() {
-                        int cur = ExtraTools.this.host.getBpm();
+                        int cur = host.getBpm();
                         if (cur == target) {
-                            Runnable unused2 = ExtraTools.rampTask = null;
+                            rampTask = null;
                             return;
                         }
-                        ExtraTools.this.host.setBpm(step + cur);
-                        ExtraTools.this.updateBpm(label);
-                        ExtraTools.H.postDelayed(this, 350L);
+                        host.setBpm(cur + step);
+                        updateBpm(label);
+                        H.postDelayed(this, 350);
                     }
                 };
-                ExtraTools.H.post(ExtraTools.rampTask);
-                ExtraTools.this.toast(total > 0 ? "Acelerando..." : "Frenando...");
+                H.post(rampTask);
+                toast(total > 0 ? "Acelerando..." : "Frenando...");
             }
         };
     }
 
+    // ---------- mezcla / ambiente ----------
     private Runnable mix(final boolean drums, final boolean bass, final boolean harmony) {
-        return new Runnable() { // from class: net.duceng.xmidi.ExtraTools.38
-            @Override // java.lang.Runnable
+        return new Runnable() {
             public void run() {
                 int[] dr = {8, 9};
                 int[] ba = {10};
                 int[] ha = {11, 12, 13, 14, 15};
                 for (int c : dr) {
-                    ExtraTools.this.synth.setMute(c, !drums);
-                    ExtraTools.this.host.muteChanged(c);
+                    synth.setMute(c, !drums);
+                    host.muteChanged(c);
                 }
-                for (int c2 : ba) {
-                    ExtraTools.this.synth.setMute(c2, !bass);
-                    ExtraTools.this.host.muteChanged(c2);
+                for (int c : ba) {
+                    synth.setMute(c, !bass);
+                    host.muteChanged(c);
                 }
-                for (int c3 : ha) {
-                    ExtraTools.this.synth.setMute(c3, !harmony);
-                    ExtraTools.this.host.muteChanged(c3);
+                for (int c : ha) {
+                    synth.setMute(c, !harmony);
+                    host.muteChanged(c);
                 }
-                ExtraTools.this.toast("Mezcla aplicada");
-                if (ExtraTools.this.dialog != null) {
-                    ExtraTools.this.dialog.dismiss();
+                toast("Mezcla aplicada");
+                if (dialog != null) {
+                    dialog.dismiss();
                 }
             }
         };
     }
 
     private Runnable room(final double size, final double damp, final double width, final double level) {
-        return new Runnable() { // from class: net.duceng.xmidi.ExtraTools.39
-            @Override // java.lang.Runnable
+        return new Runnable() {
             public void run() {
                 try {
-                    XSynth.midiPlayerReverbOn(1);
-                    XSynth.midiPlayerReverb(size, damp, width, level);
-                    ExtraTools.this.toast("Ambiente aplicado");
-                } catch (Throwable th) {
-                    ExtraTools.this.toast("No disponible en este motor");
+                    net.duceng.xsynth.XSynth.midiPlayerReverbOn(1);
+                    net.duceng.xsynth.XSynth.midiPlayerReverb(size, damp, width, level);
+                    toast("Ambiente aplicado");
+                } catch (Throwable t) {
+                    toast("No disponible en este motor");
                 }
             }
         };
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void autoVariation() {
+    private void autoVariation() {
         final String[] names = {"Apagada", "Cada 2 compases", "Cada 4 compases", "Cada 8 compases", "Cada 16 compases"};
         final int[] bars = {0, 2, 4, 8, 16};
-        new AlertDialog.Builder(this.act).setTitle("Cambiar de MAIN automáticamente").setItems(names, new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.ExtraTools.40
-            @Override // android.content.DialogInterface.OnClickListener
+        new AlertDialog.Builder(this.act).setTitle("Cambiar de MAIN autom\u00e1ticamente").setItems(names, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
-                ExtraTools.this.host.setAutoVariation(bars[w]);
-                ExtraTools.this.toast(bars[w] == 0 ? "Auto-variación apagada" : "Auto-variación: " + names[w].toLowerCase());
+                host.setAutoVariation(bars[w]);
+                toast(bars[w] == 0 ? "Auto-variaci\u00f3n apagada" : "Auto-variaci\u00f3n: " + names[w].toLowerCase());
             }
         }).show();
     }
 
+    // ---------- biblioteca avanzada ----------
     private static void collect(File dir, ArrayList<File> out, int depth) {
         File[] fs = dir.listFiles();
         if (fs == null || depth > 4) {
@@ -806,8 +721,7 @@ public class ExtraTools {
     private ArrayList<File> allStyles() {
         ArrayList<File> out = new ArrayList<>();
         collect(new File(Synth.PATH_STY), out, 0);
-        Collections.sort(out, new Comparator<File>() { // from class: net.duceng.xmidi.ExtraTools.41
-            @Override // java.util.Comparator
+        java.util.Collections.sort(out, new java.util.Comparator<File>() {
             public int compare(File a, File b) {
                 return a.getName().compareToIgnoreCase(b.getName());
             }
@@ -815,36 +729,33 @@ public class ExtraTools {
         return out;
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void searchStyle() {
+    private void searchStyle() {
         final ArrayList<File> all = allStyles();
         if (all.isEmpty()) {
             toast("No hay estilos en la carpeta");
             return;
         }
-        final EditText et = new EditText(this.act);
+        final android.widget.EditText et = new android.widget.EditText(this.act);
         et.setHint("Parte del nombre...");
-        new AlertDialog.Builder(this.act).setTitle("Buscar estilo").setView(et).setPositiveButton("Buscar", new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.ExtraTools.42
-            @Override // android.content.DialogInterface.OnClickListener
-            public void onClick(DialogInterface d, int w) {
-                String q = et.getText().toString().trim().toLowerCase();
-                ArrayList<String> hits = new ArrayList<>();
-                for (File f : all) {
-                    if (f.getName().toLowerCase().contains(q)) {
-                        hits.add(f.getAbsolutePath());
+        new AlertDialog.Builder(this.act).setTitle("Buscar estilo").setView(et)
+            .setPositiveButton("Buscar", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    String q = et.getText().toString().trim().toLowerCase();
+                    ArrayList<String> hits = new ArrayList<>();
+                    for (File f : all) {
+                        if (f.getName().toLowerCase().contains(q)) {
+                            hits.add(f.getAbsolutePath());
+                        }
+                        if (hits.size() >= 60) {
+                            break;
+                        }
                     }
-                    if (hits.size() >= 60) {
-                        break;
-                    }
+                    pickStyle("Resultados (" + hits.size() + ")", hits);
                 }
-                ExtraTools.this.pickStyle("Resultados (" + hits.size() + ")", hits);
-            }
-        }).setNegativeButton("Cancelar", (DialogInterface.OnClickListener) null).show();
+            }).setNegativeButton("Cancelar", null).show();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void stepStyle(int dir) {
-        int next;
+    private void stepStyle(int dir) {
         ArrayList<File> all = allStyles();
         if (all.isEmpty()) {
             toast("No hay estilos en la carpeta");
@@ -857,8 +768,9 @@ public class ExtraTools {
                 idx = i;
             }
         }
+        int next;
         if (dir == 0) {
-            next = (int) (Math.random() * ((double) all.size()));
+            next = (int) (Math.random() * all.size());
         } else {
             next = ((idx < 0 ? 0 : idx + dir) + all.size()) % all.size();
         }
@@ -866,31 +778,32 @@ public class ExtraTools {
         toast(all.get(next).getName());
     }
 
+    // ---------- copia de registros ----------
     private File backupFile() {
         return new File(Synth.PATH_ROOT, "registros.json");
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void backupRegs() {
+    private void backupRegs() {
         try {
-            JSONObject root = new JSONObject();
+            org.json.JSONObject root = new org.json.JSONObject();
             for (Map.Entry<String, ?> en : this.pref.getAll().entrySet()) {
-                if (en.getKey().startsWith("xreg")) {
-                    Object v = en.getValue();
-                    JSONArray a = new JSONArray();
-                    if (v instanceof Integer) {
-                        a.put("i").put(((Integer) v).intValue());
-                        root.put(en.getKey(), a);
-                    } else if (v instanceof Boolean) {
-                        a.put("b").put(((Boolean) v).booleanValue());
-                        root.put(en.getKey(), a);
-                    } else if (v instanceof String) {
-                        a.put("s").put((String) v);
-                        root.put(en.getKey(), a);
-                    }
+                if (!en.getKey().startsWith("xreg")) {
+                    continue;
                 }
+                Object v = en.getValue();
+                org.json.JSONArray a = new org.json.JSONArray();
+                if (v instanceof Integer) {
+                    a.put("i").put(((Integer) v).intValue());
+                } else if (v instanceof Boolean) {
+                    a.put("b").put(((Boolean) v).booleanValue());
+                } else if (v instanceof String) {
+                    a.put("s").put((String) v);
+                } else {
+                    continue;
+                }
+                root.put(en.getKey(), a);
             }
-            FileOutputStream os = new FileOutputStream(backupFile());
+            java.io.FileOutputStream os = new java.io.FileOutputStream(backupFile());
             os.write(root.toString().getBytes("UTF-8"));
             os.close();
             toast("Copia guardada en registros.json");
@@ -899,28 +812,30 @@ public class ExtraTools {
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void restoreRegs() {
-        int n;
+    private void restoreRegs() {
         try {
             File f = backupFile();
             if (!f.exists()) {
                 toast("No hay copia (registros.json)");
                 return;
             }
-            FileInputStream in = new FileInputStream(f);
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
             byte[] buf = new byte[(int) f.length()];
             int off = 0;
-            while (off < buf.length && (n = in.read(buf, off, buf.length - off)) > 0) {
+            while (off < buf.length) {
+                int n = in.read(buf, off, buf.length - off);
+                if (n <= 0) {
+                    break;
+                }
                 off += n;
             }
             in.close();
-            JSONObject root = new JSONObject(new String(buf, "UTF-8"));
+            org.json.JSONObject root = new org.json.JSONObject(new String(buf, "UTF-8"));
             SharedPreferences.Editor ed = this.pref.edit();
-            Iterator<String> it = root.keys();
+            java.util.Iterator<String> it = root.keys();
             while (it.hasNext()) {
                 String k = it.next();
-                JSONArray a = root.getJSONArray(k);
+                org.json.JSONArray a = root.getJSONArray(k);
                 String t = a.getString(0);
                 if ("i".equals(t)) {
                     ed.putInt(k, a.getInt(1));
@@ -940,16 +855,16 @@ public class ExtraTools {
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void toast(String s) {
-        Toast.makeText(this.act, s, 0).show();
+    // ---------- helpers de vista ----------
+    private void toast(String s) {
+        Toast.makeText(this.act, s, Toast.LENGTH_SHORT).show();
     }
 
     private TextView text(String s) {
         TextView t = new TextView(this.act);
         t.setText(s);
-        t.setTextColor(-3355444);
-        t.setTextSize(14.0f);
+        t.setTextColor(0xffcccccc);
+        t.setTextSize(14);
         t.setPadding(0, 6, 0, 6);
         return t;
     }
@@ -957,9 +872,9 @@ public class ExtraTools {
     private void header(String s) {
         TextView t = new TextView(this.act);
         t.setText(s.toUpperCase());
-        t.setTextColor(Fx.GOLD);
-        t.setTextSize(13.0f);
-        t.setPadding(0, (int) (this.act.getResources().getDisplayMetrics().density * 14.0f), 0, 4);
+        t.setTextColor(0xffc9a55c);
+        t.setTextSize(13);
+        t.setPadding(0, (int) (14 * this.act.getResources().getDisplayMetrics().density), 0, 4);
         this.box.addView(t);
     }
 
@@ -967,8 +882,7 @@ public class ExtraTools {
         Button b = new Button(this.act);
         b.setText(s);
         b.setAllCaps(false);
-        b.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.ExtraTools.43
-            @Override // android.view.View.OnClickListener
+        b.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 r.run();
             }
@@ -976,9 +890,9 @@ public class ExtraTools {
         return b;
     }
 
-    private Button small(String s, Runnable r) {
+    private Button small(String s, final Runnable r) {
         Button b = button(s, r);
-        b.setTextSize(11.0f);
+        b.setTextSize(11);
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setPadding(2, 0, 2, 0);
@@ -988,7 +902,7 @@ public class ExtraTools {
 
     private void row(View... views) {
         LinearLayout l = new LinearLayout(this.act);
-        l.setGravity(16);
+        l.setGravity(Gravity.CENTER_VERTICAL);
         for (View v : views) {
             l.addView(v, new LinearLayout.LayoutParams(0, -2, 1.0f));
         }
@@ -996,13 +910,12 @@ public class ExtraTools {
     }
 
     private Runnable ssPreset(final int which) {
-        return new Runnable() { // from class: net.duceng.xmidi.ExtraTools.44
-            @Override // java.lang.Runnable
+        return new Runnable() {
             public void run() {
-                SoundStudio.preset(ExtraTools.this.act, which);
-                ExtraTools.this.toast("Ecualizador aplicado");
-                if (ExtraTools.this.dialog != null) {
-                    ExtraTools.this.dialog.dismiss();
+                SoundStudio.preset(act, which);
+                toast("Ecualizador aplicado");
+                if (dialog != null) {
+                    dialog.dismiss();
                 }
             }
         };
@@ -1011,15 +924,14 @@ public class ExtraTools {
     private void toggleSs(String label, final String key, boolean def) {
         CheckBox cb = new CheckBox(this.act);
         cb.setText(label);
-        cb.setTextColor(-1);
+        cb.setTextColor(Color.WHITE);
         cb.setChecked(this.pref.getBoolean(key, def));
-        cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { // from class: net.duceng.xmidi.ExtraTools.45
-            @Override // android.widget.CompoundButton.OnCheckedChangeListener
+        cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(CompoundButton b, boolean on) {
-                ExtraTools.this.pref.edit().putBoolean(key, on).apply();
-                SoundStudio.applyEq(ExtraTools.this.act);
-                SoundStudio.applyLimiter(ExtraTools.this.act);
-                SoundStudio.applyTone(ExtraTools.this.act, ExtraTools.this.synth, ExtraTools.this.pref.getBoolean(SoundStudio.K_ADAPT, true));
+                pref.edit().putBoolean(key, on).apply();
+                SoundStudio.applyEq(act);
+                SoundStudio.applyLimiter(act);
+                SoundStudio.applyTone(act, synth, pref.getBoolean(SoundStudio.K_ADAPT, true));
             }
         });
         this.box.addView(cb);
@@ -1028,13 +940,12 @@ public class ExtraTools {
     private void toggle(String label, final String key, boolean def) {
         CheckBox cb = new CheckBox(this.act);
         cb.setText(label);
-        cb.setTextColor(-1);
+        cb.setTextColor(Color.WHITE);
         cb.setChecked(this.pref.getBoolean(key, def));
-        cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { // from class: net.duceng.xmidi.ExtraTools.46
-            @Override // android.widget.CompoundButton.OnCheckedChangeListener
+        cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(CompoundButton b, boolean on) {
-                ExtraTools.this.pref.edit().putBoolean(key, on).apply();
-                ExtraTools.this.host.applyScreen();
+                pref.edit().putBoolean(key, on).apply();
+                host.applyScreen();
             }
         });
         this.box.addView(cb);

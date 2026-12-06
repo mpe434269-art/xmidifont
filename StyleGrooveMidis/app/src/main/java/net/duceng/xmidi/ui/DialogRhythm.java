@@ -12,7 +12,7 @@ import net.duceng.xmidi.util.Rhythm;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 
-/* JADX INFO: loaded from: classes5.dex */
+/* JADX INFO: loaded from: classes4.dex */
 public class DialogRhythm extends XDialog {
     private AdapterRhythm ar;
     private OnSelectListener onSelectListener;

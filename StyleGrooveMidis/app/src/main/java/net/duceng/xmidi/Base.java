@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import net.duceng.xmidi.util.Immersive;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes4.dex */
+/* JADX INFO: loaded from: classes3.dex */
 public abstract class Base extends Activity {
     protected static boolean isExit = false;
     private ImageButton back;
@@ -170,7 +170,7 @@ public abstract class Base extends Activity {
         }
     }
 
-    @Override // android.app.Activity, android.content.ContextWrapper, android.content.Context
+    @Override // android.app.Activity
     public void startActivity(Intent intent) {
         super.startActivity(intent);
         overridePendingTransition(R.anim.x_fade_in, R.anim.x_fade_out);
@@ -184,15 +184,15 @@ public abstract class Base extends Activity {
 
     protected void onActionClick(View v) {
         switch (v.getId()) {
-            case R.id.act_about /* 2131034113 */:
+            case R.id.act_about /* 2130968577 */:
                 Intent intent2 = new Intent(this, (Class<?>) About.class);
                 startActivity(intent2);
                 break;
-            case R.id.act_exit /* 2131034116 */:
+            case R.id.act_exit /* 2130968580 */:
                 isExit = true;
                 finish();
                 break;
-            case R.id.act_settings /* 2131034122 */:
+            case R.id.act_settings /* 2130968586 */:
                 Intent intent = new Intent(this, (Class<?>) Settings.class);
                 startActivity(intent);
                 break;

@@ -1,6 +1,6 @@
 package net.duceng.midi;
 
-/* JADX INFO: loaded from: classes9.dex */
+/* JADX INFO: loaded from: classes7.dex */
 public class StyControl {
     protected static final byte Bass = 3;
     protected static final byte Bypass = 0;
@@ -26,19 +26,22 @@ public class StyControl {
     protected byte retriggerRule;
     protected byte root;
     protected byte source;
+    protected boolean v2;
     protected int split1;
     protected int split2;
     protected StyControl[] subs;
-    protected boolean v2;
 
     public StyControl(byte[] data) {
         this(data, false);
     }
 
+    /**
+     * @param v2 true para la tabla "Ctb2" (SFF2): tiene dos bytes extra (rango de la fuente)
+     *           antes de NTR/NTT, y el bit 7 de NTT es un indicador de bajo.
+     */
     public StyControl(byte[] data, boolean v2) {
         this.noteMute = new byte[2];
         this.chordMute = new byte[5];
-        boolean z = false;
         this.source = data[0];
         this.name = new String(data, 1, 8);
         this.destination = data[9];
@@ -47,16 +50,14 @@ public class StyControl {
         System.arraycopy(data, 13, this.chordMute, 0, this.chordMute.length);
         this.root = data[18];
         this.chord = data[19];
-        if (v2 && data.length >= 40) {
-            z = true;
-        }
-        this.v2 = z;
+        this.v2 = v2 && data.length >= 40;
         if (this.v2) {
+            // Ctb2: tres tramos de teclado (bajo / medio / alto), cada uno con su NTR, NTT, high key, limites y RTR
             this.split1 = data[20] & 255;
             this.split2 = data[21] & 255;
             this.subs = new StyControl[3];
             for (int k = 0; k < 3; k++) {
-                this.subs[k] = new StyControl(this, data, (k * 6) + 22);
+                this.subs[k] = new StyControl(this, data, 22 + (k * 6));
             }
             StyControl mid = this.subs[1];
             this.noteRule = mid.noteRule;
@@ -65,25 +66,24 @@ public class StyControl {
             this.lowLimit = mid.lowLimit;
             this.highLimit = mid.highLimit;
             this.retriggerRule = mid.retriggerRule;
-            return;
-        }
-        if (v2 && data.length >= 28) {
+        } else if (v2 && data.length >= 28) {
             this.noteRule = data[22];
-            this.noteTable = (byte) (data[23] & 127);
+            this.noteTable = (byte) (data[23] & 0x7F);
             this.highkey = data[24];
             this.lowLimit = data[25];
             this.highLimit = data[26];
             this.retriggerRule = data[27];
-            return;
+        } else {
+            this.noteRule = data[20];
+            this.noteTable = data[21];
+            this.highkey = data[22];
+            this.lowLimit = data[23];
+            this.highLimit = data[24];
+            this.retriggerRule = data[25];
         }
-        this.noteRule = data[20];
-        this.noteTable = data[21];
-        this.highkey = data[22];
-        this.lowLimit = data[23];
-        this.highLimit = data[24];
-        this.retriggerRule = data[25];
     }
 
+    /** Copia de los datos comunes con los parametros de un tramo de teclado de la tabla Ctb2. */
     private StyControl(StyControl base, byte[] d, int o) {
         this.noteMute = base.noteMute;
         this.chordMute = base.chordMute;
@@ -94,13 +94,14 @@ public class StyControl {
         this.root = base.root;
         this.chord = base.chord;
         this.noteRule = d[o];
-        this.noteTable = (byte) (d[o + 1] & 127);
+        this.noteTable = (byte) (d[o + 1] & 0x7F);
         this.highkey = d[o + 2];
         this.lowLimit = d[o + 3];
         this.highLimit = d[o + 4];
         this.retriggerRule = d[o + 5];
     }
 
+    /** Parametros que valen para una nota fuente concreta (en Ctb2 dependen del tramo de teclado). */
     public StyControl forNote(int note) {
         if (this.subs == null) {
             return this;

@@ -1,47 +1,121 @@
 package net.sourceforge.lame.mp3;
 
-/* JADX INFO: loaded from: classes8.dex */
 public class MP3Data {
-    public int bitrate;
-    private int frameSize;
-    private int framesDecodedCounter;
-    public boolean header_parsed;
-    public int mode;
-    public int mode_ext;
-    private int numSamples;
-    public int samplerate;
-    public int stereo;
-    private int totalFrames;
+  /**
+   * true if header was parsed and following data was computed
+   */
+  public boolean header_parsed;
+  /**
+   * number of channels
+   */
+  public int stereo;
+  /**
+   * sample rate
+   */
+  public int samplerate;
+  /**
+   * bitrate
+   */
+  public int bitrate;
+  /**
+   * mp3 frame type
+   */
+  public int mode;
+  /**
+   * mp3 frame type
+   */
+  public int mode_ext;
+  /**
+   * Number of samples per mp3 frame.
+   */
+  private int frameSize;
+  /**
+   * Number of samples in mp3 file.
+   */
+  private int numSamples;
+  /**
+   * Total number of frames in mp3 file.
+   */
+  private int totalFrames;
 
-    public int getFrameSize() {
-        return this.frameSize;
-    }
+	/* this data is only computed if mpglib detects a Xing VBR header */
+  /**
+   * Frames decoded counter
+   */
+  private int framesDecodedCounter;
 
-    public void setFrameSize(int frameSize) {
-        this.frameSize = frameSize;
-    }
+  /**
+   * Get number of samples per mp3 frame.
+   *
+   * @return number of samples per mp3 frame
+   */
+  public int getFrameSize() {
+    return frameSize;
+  }
 
-    public int getNumSamples() {
-        return this.numSamples;
-    }
+  /**
+   * Set number of samples per mp3 frame.
+   *
+   * @param frameSize number of samples per mp3 frame
+   */
+  public void setFrameSize(int frameSize) {
+    this.frameSize = frameSize;
+  }
 
-    public void setNumSamples(int numSamples) {
-        this.numSamples = numSamples;
-    }
+  /**
+   * Get number of samples in mp3 file.
+   *
+   * @return number of samples in mp3 file
+   */
+  public int getNumSamples() {
+    return numSamples;
+  }
 
-    public int getTotalFrames() {
-        return this.totalFrames;
-    }
+  /**
+   * Set number of samples in mp3 file.
+   *
+   * @param numSamples number of samples in mp3 file
+   */
+  public void setNumSamples(int numSamples) {
+    this.numSamples = numSamples;
+  }
 
-    public void setTotalFrames(int totalFrames) {
-        this.totalFrames = totalFrames;
-    }
+  /**
+   * Get total number of frames in mp3 file
+   *
+   * @return total number of frames in mp3 file
+   */
+  public int getTotalFrames() {
+    return totalFrames;
+  }
 
-    public int getFramesDecodedCounter() {
-        return this.framesDecodedCounter;
-    }
+	/* this data is not currently computed by the mpglib routines */
 
-    public void setFramesDecodedCounter(int framesDecodedCounter) {
-        this.framesDecodedCounter = framesDecodedCounter;
-    }
+  /**
+   * Set Total number of frames in mp3 file.
+   *
+   * @param totalFrames total number of frames in mp3 file
+   */
+  public void setTotalFrames(int totalFrames) {
+    this.totalFrames = totalFrames;
+  }
+
+  /**
+   * Get frames decoded counter.
+   *
+   * @return frames decoded counter
+   */
+  public int getFramesDecodedCounter() {
+    return framesDecodedCounter;
+  }
+
+  /**
+   * Set frames decoded counter.
+   *
+   * @param framesDecodedCounter frames decoded counter
+   */
+  public void setFramesDecodedCounter(int framesDecodedCounter) {
+    this.framesDecodedCounter = framesDecodedCounter;
+  }
+
 }

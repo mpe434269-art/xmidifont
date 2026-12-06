@@ -9,7 +9,7 @@ import android.widget.ListView;
 import net.duceng.xmidi.util.AdapterAbout;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes4.dex */
+/* JADX INFO: loaded from: classes3.dex */
 public class About extends Base {
     @Override // net.duceng.xmidi.Base, android.app.Activity
     protected void onCreate(Bundle bundle) {

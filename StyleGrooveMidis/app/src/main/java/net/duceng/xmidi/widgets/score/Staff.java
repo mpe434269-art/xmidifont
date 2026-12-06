@@ -5,9 +5,10 @@ import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.Rect;
 import java.util.ArrayList;
+import net.duceng.midi.MetaTempo;
 import net.duceng.xmidi.widgets.MusicScore;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class Staff {
     private ClefSymbol clefsym;
     private int endtime;
@@ -46,7 +47,7 @@ public class Staff {
         this.tracknum = tracknum;
         this.totaltracks = totaltracks;
         this.showMeasures = false;
-        this.measureLength = 120;
+        this.measureLength = MetaTempo.DEFAULT_BPM;
         this.clefsym = new ClefSymbol(clef, 0, false);
         this.keys = key.GetSymbols(clef);
         this.symbols = new ArrayList<>();
@@ -300,51 +301,46 @@ public class Staff {
 
     public int shadeNotes(Canvas canvas, Paint paint, int shade, int currentPulseTime, int prevPulseTime, int x_shade) {
         int end;
-        int i2;
         MusicSymbol curr;
         int width;
-        int i = currentPulseTime;
-        if ((this.starttime > prevPulseTime || this.endtime < prevPulseTime) && (this.starttime > i || this.endtime < i)) {
+        int i = prevPulseTime;
+        if ((this.starttime > i || this.endtime < i) && (this.starttime > currentPulseTime || this.endtime < currentPulseTime)) {
             return x_shade;
         }
         int xpos = this.keysigWidth;
-        int i3 = 0;
         int x_shade2 = x_shade;
         int xpos2 = xpos;
         ChordSymbol prevChord = null;
         int prev_xpos = 0;
-        while (i3 < this.symbols.size()) {
-            MusicSymbol curr2 = this.symbols.get(i3);
+        int i2 = 0;
+        while (i2 < this.symbols.size()) {
+            MusicSymbol curr2 = this.symbols.get(i2);
             if (curr2 instanceof BarSymbol) {
                 width = curr2.getWidth();
-                i3 = i3;
-                xpos = xpos;
             } else {
                 int start = curr2.getStartTime();
-                if (i3 + 2 < this.symbols.size() && (this.symbols.get(i3 + 1) instanceof BarSymbol)) {
-                    end = this.symbols.get(i3 + 2).getStartTime();
+                if (i2 + 2 < this.symbols.size() && (this.symbols.get(i2 + 1) instanceof BarSymbol)) {
+                    end = this.symbols.get(i2 + 2).getStartTime();
                 } else {
-                    int end2 = i3 + 1;
+                    int end2 = i2 + 1;
                     if (end2 < this.symbols.size()) {
-                        end = this.symbols.get(i3 + 1).getStartTime();
+                        end = this.symbols.get(i2 + 1).getStartTime();
                     } else {
                         int end3 = this.endtime;
                         end = end3;
                     }
                 }
-                if (start > prevPulseTime && start > i) {
+                if (start > i && start > currentPulseTime) {
                     if (x_shade2 == 0) {
                         return xpos2;
                     }
                     return x_shade2;
                 }
-                if (start <= i && i < end && start <= prevPulseTime && prevPulseTime < end) {
+                if (start <= currentPulseTime && currentPulseTime < end && start <= i && i < end) {
                     return xpos2;
                 }
                 boolean redrawLines = false;
-                if (start > prevPulseTime || prevPulseTime >= end) {
-                    i2 = 0;
-                } else {
+                if (start <= i && i < end) {
                     canvas.translate(xpos2 - 2, -2.0f);
                     paint.setStyle(Paint.Style.FILL);
                     paint.setColor(-1);
@@ -352,22 +348,20 @@ public class Staff {
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setColor(-16777216);
                     canvas.translate(-(xpos2 - 2), 2.0f);
-                    i2 = 0;
                     canvas.translate(xpos2, 0.0f);
                     curr2 = curr2;
                     curr2.draw(canvas, paint, this.ytop);
                     canvas.translate(-xpos2, 0.0f);
                     redrawLines = true;
                 }
-                if (start > i || i >= end) {
+                if (start > currentPulseTime || currentPulseTime >= end) {
                     curr = curr2;
                 } else {
                     x_shade2 = xpos2;
-                    canvas.translate(xpos2, i2);
+                    canvas.translate(xpos2, 0.0f);
                     paint.setStyle(Paint.Style.FILL);
                     paint.setColor(shade);
                     curr = curr2;
-                    i2 = 0;
                     canvas.drawRect(0.0f, 0.0f, curr2.getWidth(), getHeight(), paint);
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setColor(-65536);
@@ -380,17 +374,17 @@ public class Staff {
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setColor(-16777216);
                     paint.setStrokeWidth(1.0f);
-                    canvas.translate(xpos2 - 2, i2);
+                    canvas.translate(xpos2 - 2, 0.0f);
                     int y2 = y;
                     for (int line = 1; line <= 5; line++) {
                         canvas.drawLine(0.0f, y2, curr.getWidth() + 4, y2, paint);
                         y2 += 8;
                     }
-                    canvas.translate(-(xpos2 - 2), i2);
+                    canvas.translate(-(xpos2 - 2), 0.0f);
                     if (prevChord != null) {
-                        canvas.translate(prev_xpos, i2);
+                        canvas.translate(prev_xpos, 0.0f);
                         prevChord.draw(canvas, paint, this.ytop);
-                        canvas.translate(-prev_xpos, i2);
+                        canvas.translate(-prev_xpos, 0.0f);
                     }
                     if (this.showMeasures) {
                         drawMeasureNumbers(canvas, paint);
@@ -409,9 +403,8 @@ public class Staff {
                 width = curr.getWidth();
             }
             xpos2 += width;
-            i3++;
-            i = currentPulseTime;
-            xpos = xpos;
+            i2++;
+            i = prevPulseTime;
         }
         return x_shade2;
     }

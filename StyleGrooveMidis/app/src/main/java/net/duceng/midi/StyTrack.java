@@ -1,11 +1,10 @@
 package net.duceng.midi;
 
-import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.TreeSet;
 
-/* JADX INFO: loaded from: classes9.dex */
+/* JADX INFO: loaded from: classes7.dex */
 public class StyTrack {
     public static final String ID = "MTrk";
     protected TreeSet<MidiEvent> events = new TreeSet<>();
@@ -23,18 +22,19 @@ public class StyTrack {
         this.size = MidiUtil.bytesToInt(buffer, 0, 4);
         int totalTicks = 0;
         while (in.available() > 0) {
+            int delta;
             try {
-                int delta = MidiUtil.readVInt(in);
-                totalTicks += delta;
-                MidiEvent E = MidiEvent.parse(totalTicks, delta, in);
-                if (E == null) {
-                    System.out.println("Event skipped!");
-                } else if (!(E instanceof EventMeta) || ((EventMeta) E).getType() != 47) {
-                    this.events.add(E);
-                } else {
-                    return;
-                }
-            } catch (EOFException e) {
+                delta = MidiUtil.readVInt(in);
+            } catch (java.io.EOFException eof) {
+                return;
+            }
+            totalTicks += delta;
+            MidiEvent E = MidiEvent.parse(totalTicks, delta, in);
+            if (E == null) {
+                System.out.println("Event skipped!");
+            } else if (!(E instanceof EventMeta) || ((EventMeta) E).getType() != 47) {
+                this.events.add(E);
+            } else {
                 return;
             }
         }

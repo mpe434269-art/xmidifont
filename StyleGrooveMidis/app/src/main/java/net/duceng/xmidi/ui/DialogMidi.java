@@ -10,7 +10,7 @@ import net.duceng.midi.MetaTimeSignature;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 
-/* JADX INFO: loaded from: classes5.dex */
+/* JADX INFO: loaded from: classes4.dex */
 public class DialogMidi extends XDialog {
     private SeekBar bpm_seek;
     private TextView bpm_value;

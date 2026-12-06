@@ -6,7 +6,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 
-/* JADX INFO: loaded from: classes9.dex */
+/* JADX INFO: loaded from: classes7.dex */
 public class MidiFile {
     public static final int DEFAULT_RESOLUTION = 480;
     public static final String HEAD = "MThd";
@@ -19,7 +19,7 @@ public class MidiFile {
     private int type;
 
     public MidiFile() {
-        this(480);
+        this(DEFAULT_RESOLUTION);
     }
 
     public MidiFile(int r) {
@@ -30,7 +30,7 @@ public class MidiFile {
         this.tempo = null;
         this.keySignature = null;
         this.timeSignature = null;
-        this.resolution = r < 0 ? 480 : r;
+        this.resolution = r < 0 ? DEFAULT_RESOLUTION : r;
         this.tracks = t == null ? new ArrayList<>() : t;
         this.count = this.tracks.size();
         this.type = this.count <= 1 ? 0 : 1;
@@ -40,31 +40,31 @@ public class MidiFile {
         this.tempo = null;
         this.keySignature = null;
         this.timeSignature = null;
-        BufferedInputStream in = new BufferedInputStream(is, 65536);
+        BufferedInputStream in = new BufferedInputStream(is, 1 << 16);
         byte[] buffer = new byte[14];
         int hn = MidiUtil.readFully(in, buffer);
         this.tracks = new ArrayList<>();
-        int i = 480;
         if (hn < 14 || buffer[0] != 77 || buffer[1] != 84 || buffer[2] != 104 || buffer[3] != 100) {
             this.type = 0;
             this.count = 0;
-            this.resolution = 480;
+            this.resolution = DEFAULT_RESOLUTION;
             return;
         }
         int hlen = MidiUtil.bytesToInt(buffer, 4, 4);
-        for (int skip = hlen - 6; skip > 0 && in.read() >= 0; skip--) {
+        for (int skip = hlen - 6; skip > 0; skip--) {
+            if (in.read() < 0) {
+                break;
+            }
         }
         this.type = MidiUtil.bytesToInt(buffer, 8, 2);
         int declared = MidiUtil.bytesToInt(buffer, 10, 2);
         int res = MidiUtil.bytesToInt(buffer, 12, 2);
-        if (res > 0 && (32768 & res) == 0) {
-            i = res;
-        }
-        this.resolution = i;
-        for (int i2 = 0; i2 < declared; i2++) {
+        this.resolution = (res <= 0 || (res & 0x8000) != 0) ? DEFAULT_RESOLUTION : res;
+        for (int i = 0; i < declared; i++) {
             try {
                 this.tracks.add(new MidiTrack(in));
             } catch (Exception e) {
+                break;
             }
         }
         this.count = this.tracks.size();

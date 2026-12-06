@@ -7,13 +7,14 @@ import android.widget.ImageButton;
 import android.widget.TextView;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import net.duceng.midi.MetaTempo;
 import net.duceng.xmidi.widgets.BImage;
 import net.duceng.xmidi.widgets.MetronomeHand;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes4.dex */
+/* JADX INFO: loaded from: classes3.dex */
 public class Metronome extends BaseApp {
-    private static int[] SPEED = {0, 60, 66, 76, 108, 120, 168};
+    private static int[] SPEED = {0, 60, 66, 76, 108, MetaTempo.DEFAULT_BPM, 168};
     private BImage bk;
     private MetronomeHand hand;
     private ExecutorService mExecutor;
@@ -25,7 +26,7 @@ public class Metronome extends BaseApp {
     private int tempo = 4;
     private boolean running = false;
 
-    static int access$408(Metronome x0) {
+    static /* synthetic */ int access$408(Metronome x0) {
         int i = x0.tempo;
         x0.tempo = i + 1;
         return i;

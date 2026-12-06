@@ -2,7 +2,7 @@ package net.duceng.xmidi.widgets.score;
 
 import java.util.Comparator;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class WhiteNote implements Comparator<WhiteNote> {
     public static final int A = 0;
     public static final int B = 1;

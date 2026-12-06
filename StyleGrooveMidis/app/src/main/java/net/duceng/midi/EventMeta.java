@@ -3,7 +3,7 @@ package net.duceng.midi;
 import java.io.IOException;
 import java.io.OutputStream;
 
-/* JADX INFO: loaded from: classes9.dex */
+/* JADX INFO: loaded from: classes7.dex */
 public class EventMeta extends MidiEvent {
     public static final short COPYRIGHT_NOTICE = 2;
     public static final short CUE_POINT = 7;

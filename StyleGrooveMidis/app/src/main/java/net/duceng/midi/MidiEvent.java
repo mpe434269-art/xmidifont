@@ -1,32 +1,29 @@
 package net.duceng.midi;
 
-import java.io.ByteArrayInputStream;
+import android.util.Log;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.concurrent.atomic.AtomicLong;
 
-/* JADX INFO: loaded from: classes9.dex */
+/* JADX INFO: loaded from: classes7.dex */
 public abstract class MidiEvent implements Comparable<MidiEvent> {
-    protected int delta;
-    protected final long seq = SEQ.incrementAndGet();
-    protected int tick;
     private static int lastId = -1;
-    private static final AtomicLong SEQ = new AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicLong SEQ = new java.util.concurrent.atomic.AtomicLong();
+    protected int delta;
+    protected int tick;
+    protected final long seq = SEQ.incrementAndGet();
 
     public MidiEvent(int t, int d) {
         this.tick = t;
         this.delta = d;
     }
 
+    /** Orden total y consistente: por tick y, en empate, por orden de creacion/lectura (no se pierden ni se desordenan eventos). */
     protected static int order(MidiEvent a, MidiEvent b) {
         if (a.tick != b.tick) {
             return a.tick < b.tick ? -1 : 1;
         }
-        if (a.seq < b.seq) {
-            return -1;
-        }
-        return a.seq == b.seq ? 0 : 1;
+        return a.seq < b.seq ? -1 : (a.seq == b.seq ? 0 : 1);
     }
 
     public int getTick() {
@@ -60,25 +57,19 @@ public abstract class MidiEvent implements Comparable<MidiEvent> {
         return e;
     }
 
+    /** Lector tolerante: running status local, sin bucles infinitos en fin de datos. */
     public static final MidiEvent parse(int tick, int delta, InputStream in, int[] run) throws IOException {
-        int id;
-        int first;
-        int size2;
-        int size;
-        int d2;
-        int id2 = in.read();
-        if (id2 < 0) {
+        int id = in.read();
+        if (id < 0) {
             return null;
         }
-        if (id2 >= 128) {
-            id = id2;
-            first = -1;
-        } else {
+        int first = -1;
+        if (id < 128) {
             if (run[0] < 128 || run[0] > 239) {
                 return null;
             }
+            first = id;
             id = run[0];
-            first = id2;
         }
         if (id >= 128 && id <= 239) {
             byte type = (byte) (id >> 4);
@@ -87,24 +78,26 @@ public abstract class MidiEvent implements Comparable<MidiEvent> {
             if (d1 < 0) {
                 return null;
             }
+            int d2 = 0;
             if (type != 12 && type != 13) {
-                int d3 = in.read();
-                if (d3 < 0) {
+                d2 = in.read();
+                if (d2 < 0) {
                     return null;
                 }
-                d2 = d3;
-            } else {
-                d2 = 0;
             }
             run[0] = id;
             return new EventChannel(tick, delta, type, channel, (byte) d1, (byte) d2);
         }
         if (id == 255) {
             int type2 = in.read();
-            if (type2 < 0 || (size = MidiUtil.readVInt(in)) < 0 || size > 16777216) {
+            if (type2 < 0) {
                 return null;
             }
-            if ((in instanceof ByteArrayInputStream) && size > in.available()) {
+            int size = MidiUtil.readVInt(in);
+            if (size < 0 || size > 1 << 24) {
+                return null;
+            }
+            if (in instanceof java.io.ByteArrayInputStream && size > in.available()) {
                 size = in.available();
             }
             byte[] buff = new byte[size];
@@ -115,17 +108,24 @@ public abstract class MidiEvent implements Comparable<MidiEvent> {
             if (type2 == 89) {
                 return new MetaKeySignature(tick, delta, buff);
             }
-            return type2 == 88 ? new MetaTimeSignature(tick, delta, buff) : new EventMeta(tick, delta, (short) type2, buff);
+            if (type2 == 88) {
+                return new MetaTimeSignature(tick, delta, buff);
+            }
+            return new EventMeta(tick, delta, (short) type2, buff);
         }
-        if ((id != 240 && id != 247) || (size2 = MidiUtil.readVInt(in)) < 0 || size2 > 16777216) {
-            return null;
+        if (id == 240 || id == 247) {
+            int size2 = MidiUtil.readVInt(in);
+            if (size2 < 0 || size2 > 1 << 24) {
+                return null;
+            }
+            if (in instanceof java.io.ByteArrayInputStream && size2 > in.available()) {
+                size2 = in.available();
+            }
+            byte[] buff2 = new byte[size2];
+            MidiUtil.readFully(in, buff2);
+            return new EventSystemExecusive(tick, delta, (short) id, buff2);
         }
-        if ((in instanceof ByteArrayInputStream) && size2 > in.available()) {
-            size2 = in.available();
-        }
-        byte[] buff2 = new byte[size2];
-        MidiUtil.readFully(in, buff2);
-        return new EventSystemExecusive(tick, delta, (short) id, buff2);
+        return null;
     }
 
     public String toString() {

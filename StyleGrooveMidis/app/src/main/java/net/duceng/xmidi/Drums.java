@@ -5,24 +5,19 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.PorterDuff;
-import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Process;
 import android.os.SystemClock;
 import android.preference.PreferenceManager;
-import android.view.KeyEvent;
+import android.graphics.drawable.Drawable;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
-import android.view.animation.LinearInterpolator;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -31,9 +26,7 @@ import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ThreadFactory;
 import net.duceng.midi.EventChannel;
-import net.duceng.midi.MetaTempo;
 import net.duceng.midi.MidiEvent;
 import net.duceng.midi.StyFile;
 import net.duceng.xmidi.ui.DialogChannel;
@@ -41,8 +34,8 @@ import net.duceng.xmidi.ui.DialogChord;
 import net.duceng.xmidi.ui.DialogPercussion;
 import net.duceng.xmidi.ui.DialogPreset;
 import net.duceng.xmidi.ui.DialogSty;
-import net.duceng.xmidi.ui.DialogTonality;
 import net.duceng.xmidi.ui.Fx;
+import net.duceng.xmidi.ui.DialogTonality;
 import net.duceng.xmidi.util.Chords;
 import net.duceng.xmidi.util.Importer;
 import net.duceng.xmidi.util.MyArray;
@@ -54,98 +47,99 @@ import net.duceng.xmidi.widgets.TempoKnob;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.SoundStudio;
 import net.duceng.xsynth.Synth;
-import net.sourceforge.lame.mp3.Lame;
+import java.util.concurrent.ThreadFactory;
 
-/* JADX INFO: loaded from: classes4.dex */
+/**
+ * Pantalla de ritmos (estilos .STY) con el panel de un teclado Yamaha SX600:
+ * INTRO / MAIN / BREAK / ENDING con LEDs (naranja = sección actual, azul = disponible,
+ * parpadeo al compás durante Fill In / Intro / Ending / Break), AUTO FILL IN, FADE IN/OUT,
+ * VOICE RIGHT 1 y 2, SUSTAIN y HARMONY / ARPEGGIO.
+ */
 public class Drums extends BaseApp {
-    private static final String BREAK = "BREAK";
-    private static final int COLOR_BLUE = -14043402;
-    private static final int COLOR_GOLD = -3562148;
-    private static final int COLOR_ORANGE = -24038;
-    private static final String PREF_ARMED = "drums_armed";
-    private static final String PREF_AUTO_FILL = "drums_auto_fill";
     private static final String PREF_CHORDS = "drums_chords18";
-    private static final String PREF_CHORD_SEL = "drums_chord_selected";
-    private static final String PREF_HARM_ON = "drums_harmony_on";
-    private static final String PREF_HARM_TYPE = "drums_harmony_type";
     private static final String PREF_STY = "drums_sty_path";
-    private static final String PREF_STYLE_VOL = "drums_style_vol";
     private static final String PREF_TONALITY = "drums_tonality";
     private static final String PREF_VOICE1 = "drums_voice1_on";
     private static final String PREF_VOICE2 = "drums_voice2_on";
+    private static final String PREF_HARM_TYPE = "drums_harmony_type";
+    private static final String PREF_AUTO_FILL = "drums_auto_fill";
+    private static final String PREF_STYLE_VOL = "drums_style_vol";
+    private static final String PREF_HARM_ON = "drums_harmony_on";
+    private static final String PREF_ARMED = "drums_armed";
+    private static final String PREF_CHORD_SEL = "drums_chord_selected";
     private static final String PREF_VOICE_STATE = "drums_voice_state_";
-    private static final int STOP_BASS_CHAN = 2;
-    private static final int STOP_STR_CHAN = 3;
-    private ImageButton bAuto;
-    private Button bKeyboard;
-    private ImageButton bLock;
-    private Button bPreset;
-    private Button bSustain;
-    private Button btnAcmp;
-    private Button btnFile;
-    private ImageButton btnPlay;
-    private Button btnTonality;
-    private DialogChannel channDialog;
-    private Chords.Chord chord;
-    private Button chordLongBtn;
-    private DialogChord dialogChordRef;
-    private DialogPercussion dialogPercRef;
-    private DialogSty dialogStyRef;
-    private DialogTonality dialogTonalityRef;
-    private View divh;
-    private View divv;
-    private ImageView drumIcon;
-    private Button drumLongBtn;
-    private StyleEngine engine;
-    private Handler handler;
-    private DialogPreset keyboardPreset;
-    private LinearLayout layoutKeys;
-    private LinearLayout layoutManual;
-    private LinearLayout layoutTop;
-    private TextView lcdArt;
-    private TextView lcdGenre;
-    private TextView lcdTitle;
-    private KeyPad padAutoFill;
-    private KeyPad padFade;
-    private KeyPad padHarmony;
-    private KeyPad padStart;
-    private KeyPad padSustain;
-    private KeyPad padSync;
-    private String[] percussions;
-    private PianoBoard piano;
-    private View progressBar;
-    private LinearLayout quickBar;
-    private ProgressBar quickTempoBar;
-    private TextView quickTempoText;
-    private ExtraTools regTools;
-    private DialogPreset rhythmPreset;
-    private RightHand rightHand;
-    private SeekBar seekStyleVol;
-    private SeekBar seekTempo;
-    private StyFile styFile;
-    private TextView styleVolValue;
-    private Drawable sustainBg;
-    private TempoKnob tempoKnob;
-    private TextView tempoValue;
+
+    private static final int COLOR_ORANGE = 0xFFFFA21A;
+    private static final int COLOR_BLUE = 0xFF29B6F6;
+    private static final int COLOR_GOLD = 0xFFC9A55C;
+
+    private static final String BREAK = "BREAK";
     private static final String[] INTRO = {"Intro A", "Intro B", "Intro C"};
     private static final String[] MAIN = {"Main A", "Main B", "Main C", "Main D"};
     private static final String[] ENDING = {"Ending A", "Ending B", "Ending C"};
     private static final String[] ROMAN = {"I", "II", "III"};
     private static final String[] LETTER = {"A", "B", "C", "D"};
+
     private static byte NOTE_BASE = (byte) 27;
     private static byte NOTE_CHAN = (byte) 9;
     private static String STY_DEFAULT = "Sample4.sty";
-    private static final int[][] STOP_FAMILIES = {new int[]{0, 4, 7}, new int[]{0, 3, 7}, new int[]{0, 4, 7, 10}, new int[]{0, 3, 7, 10}};
     private int[] notes15 = {9, 10, 11, 14, 16, 18, 20, 21, 23, 15, 17, 19, 22, 24, 26};
+
+    // ---- vistas
+    private ImageButton bAuto;
+    private Button bKeyboard;
+    private ImageButton bLock;
+    private Button bPreset;
+    private Button bSustain;
+    private Button btnFile;
+    private ImageButton btnPlay;
+    private Button btnTonality;
+    private ImageView drumIcon;
+    private DialogChannel channDialog;
+    private DialogChord dialogChordRef;
+    private DialogPercussion dialogPercRef;
+    private DialogSty dialogStyRef;
+    private DialogTonality dialogTonalityRef;
+    private DialogPreset keyboardPreset;
+    private DialogPreset rhythmPreset;
     private final DialogPreset[] voiceDialogs = new DialogPreset[2];
     private final TextView[] voiceNames = new TextView[2];
     private final TextView[] voiceVols = new TextView[2];
     private final ImageView[] voiceToggles = new ImageView[2];
+    private SeekBar seekTempo;
+    private SeekBar seekStyleVol;
+    private TextView tempoValue;
+    private TextView styleVolValue;
+    private View divh;
+    private View divv;
+    private LinearLayout layoutKeys;
+    private LinearLayout layoutManual;
+    private LinearLayout layoutTop;
+    private PianoBoard piano;
+    private Button drumLongBtn;
+    private Button chordLongBtn;
     private final LinearLayout[] layoutBtns = new LinearLayout[5];
     private final Button[] btnChords = new Button[18];
     private final Button[] btnDrums = new Button[15];
-    private final HashMap<String, KeyPad> padByName = new HashMap<>();
+    private final HashMap<String, KeyPad> padByName = new HashMap<String, KeyPad>();
+    private KeyPad padAutoFill;
+    private KeyPad padSync;
+    private KeyPad padStart;
+    private KeyPad padFade;
+    private KeyPad padSustain;
+    private KeyPad padHarmony;
+    private Drawable sustainBg;
+
+    // ---- motor / datos
+    private StyleEngine engine;
+    private StyFile styFile;
+    private Chords.Chord chord;
     private final Chords gChords = new Chords();
+    private RightHand rightHand;
+    private Handler handler;
+    private String[] percussions;
+
+    // ---- estado
     private volatile boolean destroyed = false;
     private volatile boolean playing = false;
     private boolean auto = true;
@@ -156,25 +150,31 @@ public class Drums extends BaseApp {
     private boolean autoFill = true;
     private boolean updatingUi = false;
     private int tonalityIndex = 0;
-    private ArrayList<EventChannel> baseApplied = new ArrayList<>();
-    private String armed = "Main A";
-    private String curSec = null;
-    private String nextSec = null;
+    private ArrayList<EventChannel> baseApplied = new ArrayList<EventChannel>();
+
+    // ---- LEDs / parpadeo al compás
+    private String armed = "Main A";   // sección elegida mientras el ritmo está parado
+    private String curSec = null;      // sección que suena
+    private String nextSec = null;     // sección que viene (parpadea)
     private String lastMainUi = null;
     private boolean breakFlag = false;
     private boolean blinkOn = false;
+    /** Seccion pre-armada antes del play: "Intro X", "Ending X", BREAK o "FILL" (remate del MAIN elegido). */
     private String preStart = null;
-    private final Runnable preBlink = new Runnable() { // from class: net.duceng.xmidi.Drums.1
-        @Override // java.lang.Runnable
+    private final Runnable preBlink = new Runnable() {
+        @Override
         public void run() {
-            if (!Drums.this.destroyed && Drums.this.preStart != null && !Drums.this.playing) {
-                Drums.this.blinkOn = !Drums.this.blinkOn;
-                Drums.this.refreshLeds();
-                int mpqn = Drums.this.synth.getMidiFile().getTempo().getMpqn();
-                Drums.this.handler.postDelayed(this, Math.max(120, (mpqn > 0 ? mpqn : MetaTempo.DEFAULT_MPQN) / 2000));
+            if (Drums.this.destroyed || Drums.this.preStart == null || Drums.this.playing) {
+                return;
             }
+            Drums.this.blinkOn = !Drums.this.blinkOn;
+            Drums.this.refreshLeds();
+            int mpqn = Drums.this.synth.getMidiFile().getTempo().getMpqn();
+            Drums.this.handler.postDelayed(this, Math.max(120, (mpqn > 0 ? mpqn : 500000) / 2000));
         }
     };
+
+    // ---- fade
     private float userGain = 1.0f;
     private float fadeGain = 1.0f;
     private boolean fadeArmed = false;
@@ -182,39 +182,43 @@ public class Drums extends BaseApp {
     private boolean fadeIn = true;
     private long fadeStart = 0L;
     private int fadeDur = 3000;
-    private final Runnable blinkOff = new Runnable() { // from class: net.duceng.xmidi.Drums.2
-        @Override // java.lang.Runnable
+
+    private final Runnable blinkOff = new Runnable() {
+        @Override
         public void run() {
             Drums.this.blinkOn = false;
             Drums.this.refreshLeds();
         }
     };
-    private final Runnable fadeTick = new Runnable() { // from class: net.duceng.xmidi.Drums.3
-        @Override // java.lang.Runnable
+
+    private final Runnable fadeTick = new Runnable() {
+        @Override
         public void run() {
-            if (!Drums.this.destroyed && Drums.this.fading) {
-                long el = SystemClock.uptimeMillis() - Drums.this.fadeStart;
-                float t = Math.min(1.0f, el / Drums.this.fadeDur);
-                Drums.this.fadeGain = Drums.this.fadeIn ? t : (1.0f - t) * (1.0f - (0.5f * t));
-                Drums.this.applyStyleGain();
-                Drums.this.padFade.setLed((el / 200) % 2 == 0 ? 1 : 0);
-                if (t >= 1.0f) {
-                    Drums.this.finishFade();
-                } else {
-                    Drums.this.handler.postDelayed(this, 40L);
-                }
+            if (Drums.this.destroyed || !Drums.this.fading) {
+                return;
+            }
+            long el = SystemClock.uptimeMillis() - Drums.this.fadeStart;
+            float t = Math.min(1.0f, el / (float) Drums.this.fadeDur);
+            Drums.this.fadeGain = Drums.this.fadeIn ? t : (1.0f - t) * (1.0f - t * 0.5f);
+            Drums.this.applyStyleGain();
+            Drums.this.padFade.setLed(((el / 200) % 2 == 0) ? KeyPad.LED_BLUE : KeyPad.LED_OFF);
+            if (t >= 1.0f) {
+                Drums.this.finishFade();
+            } else {
+                Drums.this.handler.postDelayed(this, 40L);
             }
         }
     };
-    private final PianoBoard.PianoBoardListener keyListener = new PianoBoard.PianoBoardListener() { // from class: net.duceng.xmidi.Drums.4
-        @Override // net.duceng.xmidi.widgets.PianoBoard.PianoBoardListener
+
+    private final PianoBoard.PianoBoardListener keyListener = new PianoBoard.PianoBoardListener() {
+        @Override
         public void onKeysChanged(int note, int val) {
             if (Drums.this.destroyed) {
                 return;
             }
-            Drums.this.lastKeyTime = SystemClock.uptimeMillis();
+            Drums.this.lastKeyTime = android.os.SystemClock.uptimeMillis();
             if (val > 0) {
-                Drums.access$1508(Drums.this);
+                Drums.this.keysDown++;
                 Drums.this.rightHand.noteOn(note, val);
             } else {
                 Drums.this.keysDown = Math.max(0, Drums.this.keysDown - 1);
@@ -222,38 +226,39 @@ public class Drums extends BaseApp {
             }
         }
     };
-    private volatile long lastKeyTime = 0L;
+    private volatile long lastKeyTime = 0;
     private volatile int keysDown = 0;
-    private final View.OnTouchListener chordTouchListener = new View.OnTouchListener() { // from class: net.duceng.xmidi.Drums.5
-        @Override // android.view.View.OnTouchListener
+
+    private final View.OnTouchListener chordTouchListener = new View.OnTouchListener() {
+        @Override
         public boolean onTouch(View v, MotionEvent event) {
             int act = event.getAction() & 255;
             if (act == 0) {
                 Drums.this.chordSelect((Button) v);
                 Drums.this.stopChordDown((Button) v);
-                return false;
-            }
-            if (act == 1 || act == 3) {
+            } else if (act == 1 || act == 3) {
                 Drums.this.stopChordRelease();
-                return false;
             }
             return false;
         }
     };
-    private final View.OnLongClickListener chordLongClickListener = new View.OnLongClickListener() { // from class: net.duceng.xmidi.Drums.6
-        @Override // android.view.View.OnLongClickListener
+
+    private final View.OnLongClickListener chordLongClickListener = new View.OnLongClickListener() {
+        @Override
         public boolean onLongClick(View v) {
-            if (Drums.this.keysDown > 0 || SystemClock.uptimeMillis() - Drums.this.lastKeyTime < 1200) {
+            // mientras se toca el teclado con otro dedo, mantener un acorde NO debe abrir el editor de acordes
+            if (Drums.this.keysDown > 0 || android.os.SystemClock.uptimeMillis() - Drums.this.lastKeyTime < 1200) {
                 return true;
             }
             if (Drums.this.acmpOn && !Drums.this.playing) {
+                // ACMP encendido y ritmo parado: mantener pulsado solo sostiene el acorde; no abre el cambio de acorde
                 return true;
             }
             Drums.this.chordLongBtn = (Button) v;
             if (Drums.this.dialogChordRef == null) {
                 Drums.this.dialogChordRef = new DialogChord(Drums.this, Drums.this.gChords);
-                Drums.this.dialogChordRef.setOnSelectListener(new DialogChord.OnSelectListener() { // from class: net.duceng.xmidi.Drums.6.1
-                    @Override // net.duceng.xmidi.ui.DialogChord.OnSelectListener
+                Drums.this.dialogChordRef.setOnSelectListener(new DialogChord.OnSelectListener() {
+                    @Override
                     public boolean onSelect(int idx) {
                         if (idx >= 48) {
                             Drums.this.dialogChordRef.dismiss();
@@ -279,8 +284,9 @@ public class Drums extends BaseApp {
             return true;
         }
     };
-    private final View.OnTouchListener drumTouchListener = new View.OnTouchListener() { // from class: net.duceng.xmidi.Drums.7
-        @Override // android.view.View.OnTouchListener
+
+    private final View.OnTouchListener drumTouchListener = new View.OnTouchListener() {
+        @Override
         public boolean onTouch(View v, MotionEvent event) {
             int action = event.getAction() & 255;
             if (action == 0) {
@@ -293,14 +299,15 @@ public class Drums extends BaseApp {
             return false;
         }
     };
-    private final View.OnLongClickListener drumLongClickListener = new View.OnLongClickListener() { // from class: net.duceng.xmidi.Drums.8
-        @Override // android.view.View.OnLongClickListener
+
+    private final View.OnLongClickListener drumLongClickListener = new View.OnLongClickListener() {
+        @Override
         public boolean onLongClick(View v) {
             Drums.this.drumLongBtn = (Button) v;
             if (Drums.this.dialogPercRef == null) {
                 Drums.this.dialogPercRef = new DialogPercussion(Drums.this, Drums.this.percussions);
-                Drums.this.dialogPercRef.setOnSelectListener(new DialogPercussion.OnSelectListener() { // from class: net.duceng.xmidi.Drums.8.1
-                    @Override // net.duceng.xmidi.ui.DialogPercussion.OnSelectListener
+                Drums.this.dialogPercRef.setOnSelectListener(new DialogPercussion.OnSelectListener() {
+                    @Override
                     public boolean onSelect(int idx) {
                         Drums.this.drumLongBtn.setText(Drums.this.percussions[idx]);
                         Drums.this.drumLongBtn.setTag(Integer.valueOf(Drums.NOTE_BASE + idx));
@@ -313,25 +320,10 @@ public class Drums extends BaseApp {
             return true;
         }
     };
-    private final TextView[] voiceIcons = new TextView[2];
-    private boolean stopVoicesReady = false;
-    private int stopBassNote = -1;
-    private int[] stopStrNotes = null;
-    private int autoVarBars = 0;
-    private int autoVarCount = 0;
-    private int countState = 0;
-    private final Runnable[] countTasks = new Runnable[6];
-    private volatile float switchGain = 1.0f;
-    private boolean syncStart = false;
-    private boolean acmpOn = true;
-    private final ArrayList<Long> quickTaps = new ArrayList<>();
 
-    static /* synthetic */ int access$1508(Drums x0) {
-        int i = x0.keysDown;
-        x0.keysDown = i + 1;
-        return i;
-    }
-
+    // =====================================================================
+    //  Ciclo de vida
+    // =====================================================================
     @Override // net.duceng.xmidi.BaseApp, net.duceng.xmidi.Base, android.app.Activity
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -340,13 +332,13 @@ public class Drums extends BaseApp {
         this.rightHand = new RightHand(this.synth);
         this.title.setText(R.string.drums);
         this.bPreset = this.title;
-        this.title.setOnLongClickListener(new View.OnLongClickListener() { // from class: net.duceng.xmidi.Drums.9
-            @Override // android.view.View.OnLongClickListener
+        this.title.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
             public boolean onLongClick(View v) {
                 if (Drums.this.rhythmPreset == null) {
                     Drums.this.rhythmPreset = new DialogPreset(Drums.this, Drums.this.synth);
-                    Drums.this.rhythmPreset.setOnDismissListener(new DialogInterface.OnDismissListener() { // from class: net.duceng.xmidi.Drums.9.1
-                        @Override // android.content.DialogInterface.OnDismissListener
+                    Drums.this.rhythmPreset.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                        @Override
                         public void onDismiss(DialogInterface dialog) {
                             Drums.this.bPreset.setText(Drums.this.getPresetName(Drums.this.synth.getRecordChan()));
                         }
@@ -400,19 +392,22 @@ public class Drums extends BaseApp {
         this.layoutBtns[3] = (LinearLayout) findViewById(R.id.drums_layout_btns3);
         this.layoutBtns[4] = (LinearLayout) findViewById(R.id.drums_layout_btns4);
         this.drumIcon = (ImageView) findViewById(R.id.drums_icon);
-        this.drumIcon.setColorFilter(-3562148, PorterDuff.Mode.SRC_IN);
+        this.drumIcon.setColorFilter(COLOR_GOLD, PorterDuff.Mode.SRC_IN);
         this.percussions = getResources().getStringArray(R.array.preset_percussions);
+
         SharedPreferences pref = PreferenceManager.getDefaultSharedPreferences(this);
         this.autoFill = pref.getBoolean(PREF_AUTO_FILL, true);
         this.rightHand.setVoiceEnabled(1, pref.getBoolean(PREF_VOICE1, true));
         this.rightHand.setVoiceEnabled(2, pref.getBoolean(PREF_VOICE2, false));
         this.rightHand.setType(pref.getInt(PREF_HARM_TYPE, 0));
+
         setupStyleHeader();
         setupChordButtons();
         setupDrumPads();
         setupSectionPads();
         setupVoicePanels();
         setupSliders();
+
         String savedSty = pref.getString(PREF_STY, null);
         if (savedSty != null && new File(savedSty).isFile()) {
             loadStyFile(new File(savedSty));
@@ -422,11 +417,11 @@ public class Drums extends BaseApp {
         }
         restoreChords();
         restoreSession(pref);
-        for (int i2 = 0; i2 < this.notes15.length; i2++) {
-            this.btnDrums[i2].setText(this.percussions[this.notes15[i2]]);
-            this.btnDrums[i2].setTag(Integer.valueOf(this.notes15[i2] + NOTE_BASE));
+        for (int i = 0; i < this.notes15.length; i++) {
+            this.btnDrums[i].setText(this.percussions[this.notes15[i]]);
+            this.btnDrums[i].setTag(Integer.valueOf(this.notes15[i] + NOTE_BASE));
         }
-        this.synth.setBeatListener(new Synth.BeatListener() { // from class: net.duceng.xmidi.Drums.10
+        this.synth.setBeatListener(new Synth.BeatListener() {
             @Override // net.duceng.xsynth.Synth.BeatListener
             public void onBeating(long ticks) {
                 StyleEngine en = Drums.this.engine;
@@ -437,8 +432,8 @@ public class Drums extends BaseApp {
                     en.sync();
                 } else if (Drums.this.synth.isPlaying()) {
                     Drums.this.startedBySynth = true;
-                    Drums.this.handler.post(new Runnable() { // from class: net.duceng.xmidi.Drums.10.1
-                        @Override // java.lang.Runnable
+                    Drums.this.handler.post(new Runnable() {
+                        @Override
                         public void run() {
                             Drums.this.play();
                         }
@@ -504,13 +499,13 @@ public class Drums extends BaseApp {
         super.onStart();
     }
 
-    @Override // net.duceng.xmidi.BaseApp, android.app.Activity
+    @Override // android.app.Activity
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != 4101 || resultCode != -1 || data == null || data.getData() == null) {
             return;
         }
-        Importer.importAsync(this, data.getData(), new File(Synth.PATH_STY), new String[]{"sty"}, "sty", new Importer.Callback() { // from class: net.duceng.xmidi.Drums.11
+        Importer.importAsync(this, data.getData(), new File(Synth.PATH_STY), new String[]{"sty"}, "sty", new Importer.Callback() {
             @Override // net.duceng.xmidi.util.Importer.Callback
             public void onResult(File dest, boolean originalRemoved, String error) {
                 if (error != null || dest == null) {
@@ -523,6 +518,14 @@ public class Drums extends BaseApp {
         });
     }
 
+    // =====================================================================
+    //  Construcción de la interfaz
+    // =====================================================================
+    private TextView lcdTitle;
+    private TextView lcdGenre;
+    private TextView lcdArt;
+    private final TextView[] voiceIcons = new TextView[2];
+
     private void setupStyleHeader() {
         this.btnFile = (Button) findViewById(R.id.drums_styfile);
         this.lcdTitle = (TextView) findViewById(R.id.drums_lcd_title);
@@ -530,17 +533,62 @@ public class Drums extends BaseApp {
         this.lcdArt = (TextView) findViewById(R.id.drums_lcd_art);
         View lcd = findViewById(R.id.drums_lcd);
         if (lcd != null) {
-            lcd.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.12
-                @Override // android.view.View.OnClickListener
+            lcd.setOnClickListener(new View.OnClickListener() {
+                @Override
                 public void onClick(View v) {
                     Drums.this.btnFile.performClick();
                 }
             });
         }
-        this.btnFile.setOnClickListener(new AnonymousClass13());
+        this.btnFile.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (Drums.this.dialogStyRef == null) {
+                    Drums.this.dialogStyRef = new DialogSty(Drums.this);
+                    Drums.this.dialogStyRef.setOnSelectListener(new DialogSty.OnSelectListener() {
+                        @Override
+                        public void onSelect(final File f) {
+                            Drums.this.dialogStyRef.dismiss();
+                            Drums.this.handler.post(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (Drums.this.destroyed) {
+                                        return;
+                                    }
+                                    try {
+                                        Drums.this.switchStyleLive(f, true);
+                                    } catch (Throwable t) {
+                                        Toast.makeText(Drums.this, "No se pudo cargar el ritmo: " + t, 1).show();
+                                    }
+                                }
+                            });
+                        }
+                    });
+                    Drums.this.dialogStyRef.setVolumeControl(new DialogSty.VolumeControl() {
+                        @Override
+                        public int get() {
+                            return Drums.this.seekStyleVol.getProgress();
+                        }
+
+                        @Override
+                        public int max() {
+                            return Drums.this.seekStyleVol.getMax();
+                        }
+
+                        @Override
+                        public void set(int v) {
+                            Drums.this.seekStyleVol.setProgress(v);
+                        }
+                    });
+                }
+                String sp = PreferenceManager.getDefaultSharedPreferences(Drums.this).getString(PREF_STY, null);
+                Drums.this.dialogStyRef.setCurrentFile(sp == null ? null : new File(sp));
+                Drums.this.dialogStyRef.show();
+            }
+        });
         this.btnPlay = (ImageButton) findViewById(R.id.drums_play);
-        this.btnPlay.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.14
-            @Override // android.view.View.OnClickListener
+        this.btnPlay.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 if (!Drums.this.playing) {
                     Drums.this.play();
@@ -550,13 +598,13 @@ public class Drums extends BaseApp {
             }
         });
         this.btnTonality = (Button) findViewById(R.id.drums_tonality);
-        this.btnTonality.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.15
-            @Override // android.view.View.OnClickListener
+        this.btnTonality.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 if (Drums.this.dialogTonalityRef == null) {
                     Drums.this.dialogTonalityRef = new DialogTonality(Drums.this, Drums.this.gChords);
-                    Drums.this.dialogTonalityRef.setOnSelectListener(new DialogTonality.OnSelectListener() { // from class: net.duceng.xmidi.Drums.15.1
-                        @Override // net.duceng.xmidi.ui.DialogTonality.OnSelectListener
+                    Drums.this.dialogTonalityRef.setOnSelectListener(new DialogTonality.OnSelectListener() {
+                        @Override
                         public boolean onSelect(int id) {
                             Chords.Chord[] chords = Drums.this.gChords.getGChords18(id);
                             for (int i = 0; i < chords.length; i++) {
@@ -565,9 +613,9 @@ public class Drums extends BaseApp {
                             Drums.this.btnTonality.setText(chords[0].name);
                             Drums.this.tonalityIndex = id;
                             Drums.this.saveChords();
-                            for (int i2 = 0; i2 < Drums.this.btnChords.length; i2++) {
-                                if (Drums.this.btnChords[i2].isSelected()) {
-                                    Drums.this.chord = (Chords.Chord) Drums.this.btnChords[i2].getTag();
+                            for (int i = 0; i < Drums.this.btnChords.length; i++) {
+                                if (Drums.this.btnChords[i].isSelected()) {
+                                    Drums.this.chord = (Chords.Chord) Drums.this.btnChords[i].getTag();
                                     if (Drums.this.engine != null) {
                                         Drums.this.engine.setChord(Drums.this.chord);
                                     }
@@ -584,67 +632,17 @@ public class Drums extends BaseApp {
         });
     }
 
-    /* JADX INFO: renamed from: net.duceng.xmidi.Drums$13, reason: invalid class name */
-    class AnonymousClass13 implements View.OnClickListener {
-        AnonymousClass13() {
-        }
-
-        @Override // android.view.View.OnClickListener
-        public void onClick(View v) {
-            if (Drums.this.dialogStyRef == null) {
-                Drums.this.dialogStyRef = new DialogSty(Drums.this);
-                Drums.this.dialogStyRef.setOnSelectListener(new DialogSty.OnSelectListener() { // from class: net.duceng.xmidi.Drums.13.1
-                    @Override // net.duceng.xmidi.ui.DialogSty.OnSelectListener
-                    public void onSelect(final File f) {
-                        Drums.this.dialogStyRef.dismiss();
-                        Drums.this.handler.post(new Runnable() { // from class: net.duceng.xmidi.Drums.13.1.1
-                            @Override // java.lang.Runnable
-                            public void run() {
-                                if (!Drums.this.destroyed) {
-                                    try {
-                                        Drums.this.switchStyleLive(f, true);
-                                    } catch (Throwable t) {
-                                        Toast.makeText(Drums.this, "No se pudo cargar el ritmo: " + t, 1).show();
-                                    }
-                                }
-                            }
-                        });
-                    }
-                });
-                Drums.this.dialogStyRef.setVolumeControl(new DialogSty.VolumeControl() { // from class: net.duceng.xmidi.Drums.13.2
-                    @Override // net.duceng.xmidi.ui.DialogSty.VolumeControl
-                    public int get() {
-                        return Drums.this.seekStyleVol.getProgress();
-                    }
-
-                    @Override // net.duceng.xmidi.ui.DialogSty.VolumeControl
-                    public int max() {
-                        return Drums.this.seekStyleVol.getMax();
-                    }
-
-                    @Override // net.duceng.xmidi.ui.DialogSty.VolumeControl
-                    public void set(int v2) {
-                        Drums.this.seekStyleVol.setProgress(v2);
-                    }
-                });
-            }
-            String sp = PreferenceManager.getDefaultSharedPreferences(Drums.this).getString(Drums.PREF_STY, null);
-            Drums.this.dialogStyRef.setCurrentFile(sp != null ? new File(sp) : null);
-            Drums.this.dialogStyRef.show();
-        }
-    }
-
     private void setupChordButtons() {
         int[] rows = {R.id.drums_layout_chord0, R.id.drums_layout_chord1, R.id.drums_layout_chord2};
         int idx = 0;
-        for (int i : rows) {
-            LinearLayout row = (LinearLayout) findViewById(i);
+        for (int r = 0; r < rows.length; r++) {
+            LinearLayout row = (LinearLayout) findViewById(rows[r]);
             for (int k = 0; k < row.getChildCount() && idx < this.btnChords.length; k++) {
                 this.btnChords[idx] = (Button) row.getChildAt(k);
                 this.btnChords[idx].setOnTouchListener(this.chordTouchListener);
                 this.btnChords[idx].setOnLongClickListener(this.chordLongClickListener);
                 this.btnChords[idx].setTextSize(2, 24.0f);
-                this.btnChords[idx].setTypeface(Typeface.DEFAULT_BOLD);
+                this.btnChords[idx].setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                 this.btnChords[idx].setPadding(0, 0, 0, 0);
                 idx++;
             }
@@ -668,7 +666,7 @@ public class Drums extends BaseApp {
         KeyPad k = new KeyPad(this);
         k.setLabel(label);
         k.setLabelSize(labelSp);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1.0f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f);
         int m = dpTopx(2);
         lp.setMargins(m, m, m, m);
         parent.addView(k, lp);
@@ -677,8 +675,8 @@ public class Drums extends BaseApp {
 
     private void bindSection(KeyPad k, final String name) {
         this.padByName.put(name, k);
-        k.setOnTouchListener(new View.OnTouchListener() { // from class: net.duceng.xmidi.Drums.16
-            @Override // android.view.View.OnTouchListener
+        k.setOnTouchListener(new View.OnTouchListener() {
+            @Override
             public boolean onTouch(View v, MotionEvent event) {
                 if ((event.getAction() & 255) == 0) {
                     if (Drums.this.extraFlag(ExtraTools.K_HAPTIC, false)) {
@@ -688,9 +686,9 @@ public class Drums extends BaseApp {
                         v.animate().cancel();
                         v.setScaleX(0.92f);
                         v.setScaleY(0.92f);
-                        v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(180L).start();
+                        v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(180).start();
                     }
-                    if (Drums.BREAK.equals(name)) {
+                    if (BREAK.equals(name)) {
                         Drums.this.onBreakPad();
                     } else {
                         Drums.this.onSectionPad(name);
@@ -703,61 +701,63 @@ public class Drums extends BaseApp {
 
     private void setupSectionPads() {
         for (int i = 0; i < INTRO.length; i++) {
-            bindSection(addPad(R.id.drums_pads_intro, ROMAN[i], 14.0f), INTRO[i]);
+            bindSection(addPad(R.id.drums_pads_intro, ROMAN[i], 14), INTRO[i]);
         }
-        for (int i2 = 0; i2 < MAIN.length; i2++) {
-            bindSection(addPad(R.id.drums_pads_main, LETTER[i2], 15.0f), MAIN[i2]);
+        for (int i = 0; i < MAIN.length; i++) {
+            bindSection(addPad(R.id.drums_pads_main, LETTER[i], 15), MAIN[i]);
         }
-        bindSection(addPad(R.id.drums_pads_break, "| |", 14.0f), BREAK);
-        for (int i3 = 0; i3 < ENDING.length; i3++) {
-            bindSection(addPad(R.id.drums_pads_ending, ROMAN[i3], 14.0f), ENDING[i3]);
+        bindSection(addPad(R.id.drums_pads_break, "| |", 14), BREAK);
+        for (int i = 0; i < ENDING.length; i++) {
+            bindSection(addPad(R.id.drums_pads_ending, ROMAN[i], 14), ENDING[i]);
         }
-        this.padSync = addPad(R.id.drums_pads_sync, "SYNC\nSTART", 11.0f);
-        this.padSync.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.17
-            @Override // android.view.View.OnClickListener
+
+        this.padSync = addPad(R.id.drums_pads_sync, "SYNC\nSTART", 11);
+        this.padSync.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Drums.this.syncStart = !Drums.this.syncStart;
                 Drums.this.updateToggleLeds();
                 Drums.this.pulse(v, 0.92f);
             }
         });
-        this.padStart = addPad(R.id.drums_pads_startstop, "▶❙❙", 18.0f);
-        this.padStart.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.18
-            @Override // android.view.View.OnClickListener
+        this.padStart = addPad(R.id.drums_pads_startstop, "\u25b6\u2759\u2759", 18);
+        this.padStart.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Drums.this.btnPlay.performClick();
                 Drums.this.pulse(v, 0.92f);
             }
         });
-        this.padAutoFill = addPad(R.id.drums_pads_autofill, "", 10.0f);
-        this.padAutoFill.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.19
-            @Override // android.view.View.OnClickListener
+        this.padAutoFill = addPad(R.id.drums_pads_autofill, "", 10);
+        this.padAutoFill.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Drums.this.autoFill = !Drums.this.autoFill;
-                PreferenceManager.getDefaultSharedPreferences(Drums.this).edit().putBoolean(Drums.PREF_AUTO_FILL, Drums.this.autoFill).apply();
+                PreferenceManager.getDefaultSharedPreferences(Drums.this).edit().putBoolean(PREF_AUTO_FILL, Drums.this.autoFill).apply();
                 if (Drums.this.engine != null) {
                     Drums.this.engine.setAutoFill(Drums.this.autoFill);
                 }
                 Drums.this.updateToggleLeds();
             }
         });
-        this.padFade = addPad(R.id.drums_pads_fade, "", 10.0f);
-        this.padFade.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.20
-            @Override // android.view.View.OnClickListener
+        this.padFade = addPad(R.id.drums_pads_fade, "", 10);
+        this.padFade.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Drums.this.onFadePad();
             }
         });
-        this.padSustain = addPad(R.id.drums_pads_effect, "SUSTAIN", 8.0f);
-        this.padSustain.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.21
-            @Override // android.view.View.OnClickListener
+
+        this.padSustain = addPad(R.id.drums_pads_effect, "SUSTAIN", 8);
+        this.padSustain.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Drums.this.applySustain(!Drums.this.sustainOn);
             }
         });
-        this.padHarmony = addPad(R.id.drums_pads_effect, "HARMONY\nARPEGGIO", 7.0f);
-        this.padHarmony.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.22
-            @Override // android.view.View.OnClickListener
+        this.padHarmony = addPad(R.id.drums_pads_effect, "HARMONY\nARPEGGIO", 7);
+        this.padHarmony.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 boolean on = !Drums.this.rightHand.isEnabled();
                 Drums.this.rightHand.setEnabled(on);
@@ -768,8 +768,8 @@ public class Drums extends BaseApp {
                 }
             }
         });
-        this.padHarmony.setOnLongClickListener(new View.OnLongClickListener() { // from class: net.duceng.xmidi.Drums.23
-            @Override // android.view.View.OnLongClickListener
+        this.padHarmony.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
             public boolean onLongClick(View v) {
                 Drums.this.chooseHarmony();
                 return true;
@@ -789,18 +789,18 @@ public class Drums extends BaseApp {
         this.voiceIcons[voice - 1] = (TextView) panel.findViewById(R.id.voice_icon);
         this.voiceVols[voice - 1] = (TextView) panel.findViewById(R.id.voice_vol);
         this.voiceToggles[voice - 1] = (ImageView) panel.findViewById(R.id.voice_toggle);
-        panel.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.24
-            @Override // android.view.View.OnClickListener
+        panel.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Drums.this.openVoiceDialog(voice);
             }
         });
-        this.voiceToggles[voice - 1].setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.25
-            @Override // android.view.View.OnClickListener
+        this.voiceToggles[voice - 1].setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 boolean on = !Drums.this.rightHand.isVoiceEnabled(voice);
                 Drums.this.rightHand.setVoiceEnabled(voice, on);
-                PreferenceManager.getDefaultSharedPreferences(Drums.this).edit().putBoolean(voice == 1 ? Drums.PREF_VOICE1 : Drums.PREF_VOICE2, on).apply();
+                PreferenceManager.getDefaultSharedPreferences(Drums.this).edit().putBoolean(voice == 1 ? PREF_VOICE1 : PREF_VOICE2, on).apply();
                 Drums.this.updateVoiceUi();
             }
         });
@@ -811,8 +811,8 @@ public class Drums extends BaseApp {
         this.tempoValue = (TextView) findViewById(R.id.drums_tempo_value);
         this.seekStyleVol = (SeekBar) findViewById(R.id.drums_stylevol);
         this.styleVolValue = (TextView) findViewById(R.id.drums_stylevol_value);
-        this.seekTempo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { // from class: net.duceng.xmidi.Drums.26
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
+        this.seekTempo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
             public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
                 int bpm = progress + 40;
                 Drums.this.tempoValue.setText(String.valueOf(bpm));
@@ -821,34 +821,37 @@ public class Drums extends BaseApp {
                 }
             }
 
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
+            @Override
             public void onStartTrackingTouch(SeekBar bar) {
             }
 
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
+            @Override
             public void onStopTrackingTouch(SeekBar bar) {
             }
         });
         this.seekStyleVol.setProgress(100);
         this.styleVolValue.setText("100");
-        this.seekStyleVol.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { // from class: net.duceng.xmidi.Drums.27
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
+        this.seekStyleVol.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
             public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
                 Drums.this.styleVolValue.setText(String.valueOf(progress));
                 Drums.this.userGain = progress / 100.0f;
                 Drums.this.applyStyleGain();
             }
 
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
+            @Override
             public void onStartTrackingTouch(SeekBar bar) {
             }
 
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
+            @Override
             public void onStopTrackingTouch(SeekBar bar) {
             }
         });
     }
 
+    // =====================================================================
+    //  Teclado / voces
+    // =====================================================================
     private void setupKeyboard() {
         this.piano.setPianoBoardListener(this.keyListener);
         this.piano.setVisibleWhiteKeys(14);
@@ -857,33 +860,19 @@ public class Drums extends BaseApp {
         applyKeysVisibility();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void applySustain(boolean on) {
+    private void applySustain(boolean on) {
         this.sustainOn = on;
         int v = on ? 127 : 0;
-        this.synth.setSustain(0, v);
-        this.synth.setSustain(1, v);
+        this.synth.setSustain(RightHand.VOICE1_CHAN, v);
+        this.synth.setSustain(RightHand.VOICE2_CHAN, v);
         if (!on) {
-            this.synth.keysOff(0);
-            this.synth.keysOff(1);
+            this.synth.keysOff(RightHand.VOICE1_CHAN);
+            this.synth.keysOff(RightHand.VOICE2_CHAN);
         }
         updateKeyboardUi();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    /* JADX WARN: Type inference fix 'apply assigned field type' failed
-    java.lang.UnsupportedOperationException: ArgType.getObject(), call class: class oo0oOoOOooOoo0O.o0o0oOO0O00O00o$OOoooOoOo0OO
-    	at oo0oOoOOooOoo0O.o0o0oOO0O00O00o.OOO0OooOo0O000(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:17)
-    	at oOoOO0oO0o00O.O0OO00O0oooo0o.o00O0Oo0o0O(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:3)
-    	at OooOooo00ooO.O0ooOOOO00OOOOO.o00oo0o0o000oOo(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:14)
-    	at jadx.core.dex.visitors.typeinference.FixTypesVisitor.OOOO00oOO0O0o(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:102)
-    	at jadx.core.dex.visitors.typeinference.FixTypesVisitor.ooO0Oo0O0OOo0(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:74)
-    	at jadx.core.dex.visitors.typeinference.FixTypesVisitor.OOoo0o0ooo0O(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:21)
-    	at jadx.core.dex.visitors.typeinference.FixTypesVisitor.OOoooOoOo0OO(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:1)
-    	at oooOOo0o0o0.O0ooOOOO00OOOOO.apply(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:44)
-    	at jadx.core.dex.visitors.typeinference.FixTypesVisitor.o00O0Oo0o0O(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:32)
-     */
-    public void updateKeyboardUi() {
+    private void updateKeyboardUi() {
         if (this.bKeyboard != null) {
             this.bKeyboard.setText(getPresetName(0));
         }
@@ -896,13 +885,13 @@ public class Drums extends BaseApp {
             }
         }
         if (this.padSustain != null) {
-            this.padSustain.setLed(this.sustainOn ? 1 : 0);
-            if (this.padSync != null) {
-                this.padSync.setLed(this.syncStart ? 2 : 1);
-            }
-            if (this.padStart != null) {
-                this.padStart.setLed(this.playing ? 2 : 1);
-            }
+            this.padSustain.setLed(this.sustainOn ? KeyPad.LED_BLUE : KeyPad.LED_OFF);
+        if (this.padSync != null) {
+            this.padSync.setLed(this.syncStart ? KeyPad.LED_ORANGE : KeyPad.LED_BLUE);
+        }
+        if (this.padStart != null) {
+            this.padStart.setLed(this.playing ? KeyPad.LED_ORANGE : KeyPad.LED_BLUE);
+        }
         }
     }
 
@@ -915,42 +904,38 @@ public class Drums extends BaseApp {
         return this.instruments[i2];
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    /* JADX WARN: Multi-variable type inference failed */
-    public void updateVoiceUi() {
-        int i = 1;
-        while (i <= 2) {
-            int i2 = i == 1 ? 0 : 1;
-            if (this.voiceNames[i - 1] != null) {
-                this.voiceNames[i - 1].setText(voicePresetName(i2));
-                if (this.voiceIcons[i - 1] != null) {
-                    boolean isDrumVoice = this.synth.getBank(i2) == Synth.DRUMS_BANK;
-                    int preset = this.synth.getPreset(i2);
-                    int[] iArrVoiceColors = isDrumVoice ? new int[]{-34182, -6285288} : Fx.voiceColors(preset);
-                    String strVoiceEmoji = isDrumVoice ? Fx.DRUM_EMOJI : Fx.voiceEmoji(preset);
-                    if (!strVoiceEmoji.contentEquals(this.voiceIcons[i - 1].getText())) {
-                        Fx.setBadgeColors(this, this.voiceIcons[i - 1], iArrVoiceColors[0], iArrVoiceColors[1]);
-                        this.voiceIcons[i - 1].setText(strVoiceEmoji);
-                        pulse(this.voiceIcons[i - 1], 1.25f);
-                    }
-                }
-                int baseVolume = this.synth.getBaseVolume(i2) - 100;
-                this.voiceVols[i - 1].setText("VOL: " + (baseVolume > 0 ? "+" : "") + baseVolume);
-                this.voiceToggles[i - 1].setImageLevel(this.rightHand.isVoiceEnabled(i) ? 1 : 0);
+    private void updateVoiceUi() {
+        for (int v = 1; v <= 2; v++) {
+            int chan = v == 1 ? RightHand.VOICE1_CHAN : RightHand.VOICE2_CHAN;
+            if (this.voiceNames[v - 1] == null) {
+                continue;
             }
-            i++;
+            this.voiceNames[v - 1].setText(voicePresetName(chan));
+            if (this.voiceIcons[v - 1] != null) {
+                boolean dr = this.synth.getBank(chan) == Synth.DRUMS_BANK;
+                int pr = this.synth.getPreset(chan);
+                int[] vc = dr ? new int[]{0xffff7a7a, 0xffa01818} : Fx.voiceColors(pr);
+                String em = dr ? Fx.DRUM_EMOJI : Fx.voiceEmoji(pr);
+                if (!em.contentEquals(this.voiceIcons[v - 1].getText())) {
+                    Fx.setBadgeColors(this, this.voiceIcons[v - 1], vc[0], vc[1]);
+                    this.voiceIcons[v - 1].setText(em);
+                    pulse(this.voiceIcons[v - 1], 1.25f);
+                }
+            }
+            int d = this.synth.getBaseVolume(chan) - 100;
+            this.voiceVols[v - 1].setText("VOL: " + (d > 0 ? "+" : "") + d);
+            this.voiceToggles[v - 1].setImageLevel(this.rightHand.isVoiceEnabled(v) ? 1 : 0);
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void openVoiceDialog(int voice) {
-        int chan = voice == 1 ? 0 : 1;
+    private void openVoiceDialog(final int voice) {
+        int chan = voice == 1 ? RightHand.VOICE1_CHAN : RightHand.VOICE2_CHAN;
         DialogPreset d = this.voiceDialogs[voice - 1];
         if (d == null) {
             d = new DialogPreset(this, this.synth);
             d.setAbsoluteVolume(true);
-            d.setOnDismissListener(new DialogInterface.OnDismissListener() { // from class: net.duceng.xmidi.Drums.28
-                @Override // android.content.DialogInterface.OnDismissListener
+            d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                @Override
                 public void onDismiss(DialogInterface dialog) {
                     Drums.this.saveSession();
                     Drums.this.updateVoiceUi();
@@ -963,28 +948,30 @@ public class Drums extends BaseApp {
         d.show();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void chooseHarmony() {
-        new AlertDialog.Builder(this).setTitle("HARMONY / ARPEGGIO").setItems(RightHand.TYPE_NAMES, new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.Drums.30
-            @Override // android.content.DialogInterface.OnClickListener
-            public void onClick(DialogInterface dialog, int which) {
-                Drums.this.rightHand.setType(which);
-                Drums.this.rightHand.setEnabled(true);
-                Drums.this.applyHarmonyChord();
-                PreferenceManager.getDefaultSharedPreferences(Drums.this).edit().putInt(Drums.PREF_HARM_TYPE, which).apply();
-                Drums.this.updateToggleLeds();
-            }
-        }).setNegativeButton("OFF", new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.Drums.29
-            @Override // android.content.DialogInterface.OnClickListener
-            public void onClick(DialogInterface dialog, int which) {
-                Drums.this.rightHand.setEnabled(false);
-                Drums.this.updateToggleLeds();
-            }
-        }).show();
+    private void chooseHarmony() {
+        new AlertDialog.Builder(this)
+                .setTitle("HARMONY / ARPEGGIO")
+                .setItems(RightHand.TYPE_NAMES, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Drums.this.rightHand.setType(which);
+                        Drums.this.rightHand.setEnabled(true);
+                        Drums.this.applyHarmonyChord();
+                        PreferenceManager.getDefaultSharedPreferences(Drums.this).edit().putInt(PREF_HARM_TYPE, which).apply();
+                        Drums.this.updateToggleLeds();
+                    }
+                })
+                .setNegativeButton("OFF", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Drums.this.rightHand.setEnabled(false);
+                        Drums.this.updateToggleLeds();
+                    }
+                })
+                .show();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void applyHarmonyChord() {
+    private void applyHarmonyChord() {
         Chords.Chord c = this.chord;
         if (c == null) {
             c = this.gChords.getChord(Math.max(0, Math.min(11, this.tonalityIndex)));
@@ -1026,38 +1013,30 @@ public class Drums extends BaseApp {
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void saveSession() {
-        File sf;
+    // =====================================================================
+    //  Sesion: voces, ritmo, acordes y ajustes se conservan al salir
+    // =====================================================================
+    private void saveSession() {
         if (this.destroyed || this.rightHand == null || this.synth == null) {
             return;
         }
         SharedPreferences.Editor ed = PreferenceManager.getDefaultSharedPreferences(this).edit();
-        int v = 1;
-        while (true) {
-            String name = "";
-            if (v > 2) {
-                break;
-            }
-            int chan = v == 1 ? 0 : 1;
+        for (int v = 1; v <= 2; v++) {
+            int chan = v == 1 ? RightHand.VOICE1_CHAN : RightHand.VOICE2_CHAN;
             String k = PREF_VOICE_STATE + v + "_";
+            File sf = null;
             try {
                 sf = this.synth.getSFonts().get(this.synth.getSFont(chan));
-            } catch (RuntimeException e) {
+            } catch (RuntimeException ignored) {
                 sf = null;
             }
-            String str = k + "sf";
-            if (sf != null) {
-                name = sf.getName();
-            }
-            ed.putString(str, name);
+            ed.putString(k + "sf", sf != null ? sf.getName() : "");
             ed.putInt(k + "bank", this.synth.getBank(chan));
             ed.putInt(k + "preset", this.synth.getPreset(chan));
             ed.putInt(k + "vol", this.synth.getBaseVolume(chan));
             ed.putInt(k + "rev", this.synth.getReverb(chan));
             ed.putInt(k + "cho", this.synth.getChorus(chan));
             ed.putBoolean(k + "saved", true);
-            v++;
         }
         ed.putBoolean(PREF_VOICE1, this.rightHand.isVoiceEnabled(1));
         ed.putBoolean(PREF_VOICE2, this.rightHand.isVoiceEnabled(2));
@@ -1082,71 +1061,77 @@ public class Drums extends BaseApp {
         saveChords();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void restoreSession(SharedPreferences pref) {
-        int v = 1;
-        while (v <= 2) {
-            int chan = v == 1 ? 0 : 1;
+    private void restoreSession(SharedPreferences pref) {
+        // voces
+        for (int v = 1; v <= 2; v++) {
+            int chan = v == 1 ? RightHand.VOICE1_CHAN : RightHand.VOICE2_CHAN;
             String k = PREF_VOICE_STATE + v + "_";
-            if (pref.getBoolean(k + "saved", false)) {
-                int sfId = -1;
-                try {
-                    String sfName = pref.getString(k + "sf", "");
-                    MyArray<File> fonts = this.synth.getSFonts();
-                    for (int i = 0; i < fonts.size(); i++) {
-                        if (fonts.valueAt(i) != null && fonts.valueAt(i).getName().equals(sfName)) {
-                            sfId = fonts.keyAt(i);
-                            break;
-                        }
-                    }
-                    int bank = pref.getInt(k + "bank", 0);
-                    int preset = pref.getInt(k + "preset", 0);
-                    if (sfId >= 0) {
-                        this.synth.setProgram(chan, sfId, bank, preset);
-                    } else {
-                        this.synth.setBank(chan, bank);
-                        this.synth.setPreset(chan, preset);
-                    }
-                    this.synth.setKeyVolume(chan, pref.getInt(k + "vol", 100));
-                    this.synth.setReverb(chan, pref.getInt(k + "rev", 40));
-                    this.synth.setChorus(chan, pref.getInt(k + "cho", 0));
-                } catch (RuntimeException e) {
-                    e.printStackTrace();
-                }
+            if (!pref.getBoolean(k + "saved", false)) {
+                continue;
             }
-            v++;
+            try {
+                int sfId = -1;
+                String sfName = pref.getString(k + "sf", "");
+                MyArray<File> fonts = this.synth.getSFonts();
+                for (int i = 0; i < fonts.size(); i++) {
+                    if (fonts.valueAt(i) != null && fonts.valueAt(i).getName().equals(sfName)) {
+                        sfId = fonts.keyAt(i);
+                        break;
+                    }
+                }
+                int bank = pref.getInt(k + "bank", 0);
+                int preset = pref.getInt(k + "preset", 0);
+                if (sfId >= 0) {
+                    this.synth.setProgram(chan, sfId, bank, preset);
+                } else {
+                    this.synth.setBank(chan, bank);
+                    this.synth.setPreset(chan, preset);
+                }
+                this.synth.setKeyVolume(chan, pref.getInt(k + "vol", 100));
+                this.synth.setReverb(chan, pref.getInt(k + "rev", 40));
+                this.synth.setChorus(chan, pref.getInt(k + "cho", 0));
+            } catch (RuntimeException e) {
+                e.printStackTrace();
+            }
         }
+        // mano derecha
         this.rightHand.setEnabled(pref.getBoolean(PREF_HARM_ON, false));
+        // volumen del estilo
         int vol = Math.max(0, Math.min(200, pref.getInt(PREF_STYLE_VOL, 100)));
         this.seekStyleVol.setProgress(vol);
+        // seccion elegida
         String savedArmed = pref.getString(PREF_ARMED, null);
-        if (savedArmed != null && this.styFile != null && this.styFile.containsSection(savedArmed) && !savedArmed.startsWith("Ending")) {
+        if (savedArmed != null && this.styFile != null && this.styFile.containsSection(savedArmed)
+                && !savedArmed.startsWith("Ending")) {
             this.armed = savedArmed;
             this.lastMainUi = savedArmed.startsWith("Main") ? savedArmed : this.lastMainUi;
         }
+        // acorde seleccionado
         int sel = pref.getInt(PREF_CHORD_SEL, -1);
         if (sel >= 0 && sel < this.btnChords.length && !this.btnChords[sel].isSelected()) {
             chordSelect(this.btnChords[sel]);
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void setChordBtn(Button b, Chords.Chord c) {
+    // =====================================================================
+    //  Acordes
+    // =====================================================================
+    private void setChordBtn(Button b, Chords.Chord c) {
         b.setText(c.name);
         b.setTag(c);
         b.setTextSize(2, c.name.length() > 5 ? 15.0f : 24.0f);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void pickExtendedChord(final Button target) {
-        String[] roots = Chords.TONALITIES;
-        new AlertDialog.Builder(this).setTitle("Tonica").setItems(roots, new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.Drums.31
-            @Override // android.content.DialogInterface.OnClickListener
-            public void onClick(DialogInterface d, final int root) {
-                new AlertDialog.Builder(Drums.this).setTitle("Tipo de acorde").setItems(Chords.CNAMES, new DialogInterface.OnClickListener() { // from class: net.duceng.xmidi.Drums.31.1
-                    @Override // android.content.DialogInterface.OnClickListener
+    private void pickExtendedChord(final Button target) {
+        final String[] roots = Chords.TONALITIES;
+        new AlertDialog.Builder(this).setTitle("Tonica").setItems(roots, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int root) {
+                final int r = root;
+                new AlertDialog.Builder(Drums.this).setTitle("Tipo de acorde").setItems(Chords.CNAMES, new DialogInterface.OnClickListener() {
+                    @Override
                     public void onClick(DialogInterface d2, int type) {
-                        Chords.Chord c = Drums.this.gChords.getChordTyped(root, type);
+                        Chords.Chord c = Drums.this.gChords.getChordTyped(r, type);
                         Drums.this.setChordBtn(target, c);
                         Drums.this.saveChords();
                         if (target.isSelected()) {
@@ -1162,8 +1147,7 @@ public class Drums extends BaseApp {
         }).show();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void saveChords() {
+    private void saveChords() {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < this.btnChords.length; i++) {
             Chords.Chord c = (Chords.Chord) this.btnChords[i].getTag();
@@ -1178,8 +1162,7 @@ public class Drums extends BaseApp {
         PreferenceManager.getDefaultSharedPreferences(this).edit().putString(PREF_CHORDS, sb.toString()).putInt(PREF_TONALITY, this.tonalityIndex).apply();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void restoreChords() {
+    private void restoreChords() {
         SharedPreferences pref = PreferenceManager.getDefaultSharedPreferences(this);
         this.tonalityIndex = Math.max(0, Math.min(11, pref.getInt(PREF_TONALITY, 0)));
         Chords.Chord[] chords = this.gChords.getGChords18(this.tonalityIndex);
@@ -1191,7 +1174,7 @@ public class Drums extends BaseApp {
                     Chords.Chord[] restored = new Chords.Chord[parts.length];
                     for (int i = 0; i < parts.length; i++) {
                         int id = Integer.parseInt(parts[i].trim());
-                        if (id < 0 || ((id < 100 && id > 47) || (id >= 100 && (id % 100 > 11 || (id / 100) - 1 > 33)))) {
+                        if (id < 0 || (id < 100 && id > 47) || (id >= 100 && (id % 100 > 11 || id / 100 - 1 > 33))) {
                             throw new NumberFormatException("acorde fuera de rango");
                         }
                         restored[i] = this.gChords.decode(id);
@@ -1212,8 +1195,8 @@ public class Drums extends BaseApp {
     public void chordSelect(Button b) {
         pulse(b, 0.9f);
         if (this.syncStart && !this.playing) {
-            this.handler.post(new Runnable() { // from class: net.duceng.xmidi.Drums.32
-                @Override // java.lang.Runnable
+            this.handler.post(new Runnable() {
+                @Override
                 public void run() {
                     if (Drums.this.syncStart && !Drums.this.playing && Drums.this.chord != null) {
                         Drums.this.play();
@@ -1237,8 +1220,10 @@ public class Drums extends BaseApp {
         applyHarmonyChord();
     }
 
+    // =====================================================================
+    //  Estilo (.STY)
+    // =====================================================================
     public void loadStyFile(File f) {
-        String str = "Main A";
         try {
             FileInputStream in = new FileInputStream(f);
             try {
@@ -1257,18 +1242,18 @@ public class Drums extends BaseApp {
                 if (this.lcdGenre != null) {
                     File par = f.getParentFile();
                     String g = par != null ? par.getName() : "";
-                    this.lcdGenre.setText((g.length() == 0 || g.equalsIgnoreCase("sty")) ? "Style" : g);
+                    this.lcdGenre.setText(g.length() == 0 || g.equalsIgnoreCase("sty") ? "Style" : g);
                 }
                 this.btnFile.setAlpha(0.0f);
-                this.btnFile.animate().alpha(1.0f).setDuration(380L).start();
+                this.btnFile.animate().alpha(1.0f).setDuration(380).start();
                 if (this.lcdArt != null) {
                     int ser = Fx.seriesOf(f);
                     this.lcdArt.setText("");
                     this.lcdArt.setBackgroundResource(Fx.seriesRes(ser));
-                    this.lcdArt.setRotationY(90.0f);
-                    this.lcdArt.animate().rotationY(0.0f).setDuration(420L).start();
+                    this.lcdArt.setRotationY(90f);
+                    this.lcdArt.animate().rotationY(0f).setDuration(420).start();
                     if (this.lcdGenre != null) {
-                        this.lcdGenre.setText(((Object) this.lcdGenre.getText()) + "  •  " + Fx.seriesLabel(ser));
+                        this.lcdGenre.setText(this.lcdGenre.getText() + "  \u2022  " + Fx.seriesLabel(ser));
                     }
                 }
                 ExtraTools.pushRecent(this, f);
@@ -1284,10 +1269,7 @@ public class Drums extends BaseApp {
                         break;
                     }
                 }
-                if (!sf.containsSection("Main A")) {
-                    str = firstMain;
-                }
-                this.armed = str;
+                this.armed = sf.containsSection("Main A") ? "Main A" : firstMain;
                 this.preStart = null;
                 this.handler.removeCallbacks(this.preBlink);
                 this.curSec = null;
@@ -1312,8 +1294,8 @@ public class Drums extends BaseApp {
         this.synth.clearOverrides(8, 15);
         this.synth.resetChannels(8, 15);
         this.synth.enableRhythmSub(true);
-        this.baseApplied = new ArrayList<>();
-        ArrayList<EventChannel> init = new ArrayList<>();
+        this.baseApplied = new ArrayList<EventChannel>();
+        ArrayList<EventChannel> init = new ArrayList<EventChannel>();
         for (MidiEvent e : this.styFile.getHead()) {
             if ((e instanceof EventChannel) && ((EventChannel) e).getChannel() >= 8) {
                 init.add((EventChannel) e);
@@ -1332,14 +1314,14 @@ public class Drums extends BaseApp {
             }
         }
         for (EventChannel e4 : init) {
-            e4.getChannel();
+            int ch2 = e4.getChannel();
             if (e4.getType() == 12) {
                 this.synth.execEvent(e4);
                 this.baseApplied.add(e4);
             }
         }
         for (EventChannel e5 : init) {
-            e5.getChannel();
+            int ch3 = e5.getChannel();
             if (e5.getType() == 11 && e5.getValue1() != 0 && e5.getValue1() != 32) {
                 this.synth.execEvent(e5);
                 this.baseApplied.add(e5);
@@ -1351,7 +1333,7 @@ public class Drums extends BaseApp {
         if (this.engine != null) {
             this.engine.stop();
         }
-        this.engine = new StyleEngine(this.styFile, new StyleEngine.Sink() { // from class: net.duceng.xmidi.Drums.33
+        this.engine = new StyleEngine(this.styFile, new StyleEngine.Sink() {
             @Override // net.duceng.xmidi.util.StyleEngine.Sink
             public void send(EventChannel e) {
                 if (Drums.this.destroyed) {
@@ -1370,15 +1352,15 @@ public class Drums extends BaseApp {
                 }
                 Drums.this.synth.silenceChannels(8, 15);
             }
-        }, new StyleEngine.Host() { // from class: net.duceng.xmidi.Drums.34
+        }, new StyleEngine.Host() {
             @Override // net.duceng.xmidi.util.StyleEngine.Host
             public int mpqn() {
                 return Drums.this.synth.getMidiFile().getTempo().getMpqn();
             }
-        }, new ThreadFactory() { // from class: net.duceng.xmidi.Drums.35
+        }, new ThreadFactory() {
             @Override // java.util.concurrent.ThreadFactory
             public Thread newThread(final Runnable r) {
-                return new Thread(new Runnable() { // from class: net.duceng.xmidi.Drums.35.1
+                return new Thread(new Runnable() {
                     @Override // java.lang.Runnable
                     public void run() {
                         try {
@@ -1390,23 +1372,24 @@ public class Drums extends BaseApp {
                 }, "XMidi-StyleEngine");
             }
         });
-        this.engine.setListener(new StyleEngine.Listener() { // from class: net.duceng.xmidi.Drums.36
+        this.engine.setListener(new StyleEngine.Listener() {
             @Override // net.duceng.xmidi.util.StyleEngine.Listener
             public void onBeat(final int beat) {
-                if (!Drums.this.destroyed) {
-                    Drums.this.handler.post(new Runnable() { // from class: net.duceng.xmidi.Drums.36.1
-                        @Override // java.lang.Runnable
-                        public void run() {
-                            Drums.this.onBeatUi(beat);
-                        }
-                    });
+                if (Drums.this.destroyed) {
+                    return;
                 }
+                Drums.this.handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        Drums.this.onBeatUi(beat);
+                    }
+                });
             }
 
             @Override // net.duceng.xmidi.util.StyleEngine.Listener
             public void onNext(final String dest) {
-                Drums.this.handler.post(new Runnable() { // from class: net.duceng.xmidi.Drums.36.2
-                    @Override // java.lang.Runnable
+                Drums.this.handler.post(new Runnable() {
+                    @Override
                     public void run() {
                         Drums.this.nextSec = dest;
                         Drums.this.refreshLeds();
@@ -1416,8 +1399,8 @@ public class Drums extends BaseApp {
 
             @Override // net.duceng.xmidi.util.StyleEngine.Listener
             public void onSection(final String name) {
-                Drums.this.handler.post(new Runnable() { // from class: net.duceng.xmidi.Drums.36.3
-                    @Override // java.lang.Runnable
+                Drums.this.handler.post(new Runnable() {
+                    @Override
                     public void run() {
                         Drums.this.onSectionUi(name);
                     }
@@ -1427,8 +1410,8 @@ public class Drums extends BaseApp {
             @Override // net.duceng.xmidi.util.StyleEngine.Listener
             public void onStopped() {
                 Drums.this.playing = false;
-                Drums.this.handler.post(new Runnable() { // from class: net.duceng.xmidi.Drums.36.4
-                    @Override // java.lang.Runnable
+                Drums.this.handler.post(new Runnable() {
+                    @Override
                     public void run() {
                         if (Drums.this.metroOn && !Drums.this.destroyed) {
                             Drums.this.synth.setBeating(true);
@@ -1447,6 +1430,9 @@ public class Drums extends BaseApp {
         this.engine.setChord(this.chord);
     }
 
+    // =====================================================================
+    //  LEDs sincronizados con el compás
+    // =====================================================================
     private static boolean isMainName(String n) {
         return n != null && n.startsWith("Main");
     }
@@ -1461,17 +1447,19 @@ public class Drums extends BaseApp {
         return this.styFile.containsSection(name);
     }
 
+    /** Main que seguirá a una intro cuando el usuario no eligió otro. */
     private String mainAfterIntro(String intro) {
         String m = "Main " + intro.charAt(intro.length() - 1);
-        if (this.styFile == null || !this.styFile.containsSection(m)) {
-            return (this.styFile == null || !this.styFile.containsSection("Main A")) ? this.lastMainUi : "Main A";
+        if (this.styFile != null && this.styFile.containsSection(m)) {
+            return m;
         }
-        return m;
+        if (this.styFile != null && this.styFile.containsSection("Main A")) {
+            return "Main A";
+        }
+        return this.lastMainUi;
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void refreshLeds() {
-        int led;
+    private void refreshLeds() {
         if (this.padByName.isEmpty()) {
             return;
         }
@@ -1510,47 +1498,35 @@ public class Drums extends BaseApp {
             if (pad.isEnabled() != available) {
                 pad.setEnabled(available);
             }
-            if (available) {
-                if (name.equals(blink)) {
-                    led = this.blinkOn ? 2 : 0;
-                } else if (name.equals(steady)) {
-                    led = 2;
-                } else {
-                    led = 1;
-                }
-                pad.setLed(led);
+            if (!available) {
+                continue;
             }
+            int led;
+            if (name.equals(blink)) {
+                led = this.blinkOn ? KeyPad.LED_ORANGE : KeyPad.LED_OFF;
+            } else if (name.equals(steady)) {
+                led = KeyPad.LED_ORANGE;
+            } else {
+                led = KeyPad.LED_BLUE;
+            }
+            pad.setLed(led);
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    /* JADX WARN: Type inference fix 'apply assigned field type' failed
-    java.lang.UnsupportedOperationException: ArgType.getObject(), call class: class oo0oOoOOooOoo0O.o0o0oOO0O00O00o$OOoooOoOo0OO
-    	at oo0oOoOOooOoo0O.o0o0oOO0O00O00o.OOO0OooOo0O000(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:17)
-    	at oOoOO0oO0o00O.O0OO00O0oooo0o.o00O0Oo0o0O(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:3)
-    	at OooOooo00ooO.O0ooOOOO00OOOOO.o00oo0o0o000oOo(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:14)
-    	at jadx.core.dex.visitors.typeinference.FixTypesVisitor.OOOO00oOO0O0o(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:102)
-    	at jadx.core.dex.visitors.typeinference.FixTypesVisitor.ooO0Oo0O0OOo0(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:74)
-    	at jadx.core.dex.visitors.typeinference.FixTypesVisitor.OOoo0o0ooo0O(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:21)
-    	at jadx.core.dex.visitors.typeinference.FixTypesVisitor.OOoooOoOo0OO(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:1)
-    	at oooOOo0o0o0.O0ooOOOO00OOOOO.apply(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:44)
-    	at jadx.core.dex.visitors.typeinference.FixTypesVisitor.o00O0Oo0o0O(r8-map-id-9aed2946d330da88b6b719ae3c4c7938c3e006bbb29217424fedff3736fc62df:32)
-     */
-    public void updateToggleLeds() {
+    private void updateToggleLeds() {
         if (this.padAutoFill == null) {
             return;
         }
-        this.padAutoFill.setLed(this.autoFill ? 1 : 0);
+        this.padAutoFill.setLed(this.autoFill ? KeyPad.LED_BLUE : KeyPad.LED_OFF);
         if (!this.fading) {
-            this.padFade.setLed(this.fadeArmed ? 1 : 0);
+            this.padFade.setLed(this.fadeArmed ? KeyPad.LED_BLUE : KeyPad.LED_OFF);
         }
-        this.padSustain.setLed(this.sustainOn ? 1 : 0);
-        this.padHarmony.setLed(this.rightHand.isEnabled() ? 1 : 0);
+        this.padSustain.setLed(this.sustainOn ? KeyPad.LED_BLUE : KeyPad.LED_OFF);
+        this.padHarmony.setLed(this.rightHand.isEnabled() ? KeyPad.LED_BLUE : KeyPad.LED_OFF);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void onBeatUi(int beat) {
-        View root;
+    /** Cada pulso: LED naranja encendido (medio pulso) y la batería alterna naranja / azul. */
+    private void onBeatUi(int beat) {
         if (this.destroyed || !this.playing) {
             return;
         }
@@ -1572,12 +1548,15 @@ public class Drums extends BaseApp {
                 }
             }
         }
-        if (beat == 0 && extraFlag(ExtraTools.K_FLASH, false) && (root = findViewById(R.id.drums_layout)) != null) {
-            root.setAlpha(0.8f);
-            root.animate().alpha(1.0f).setDuration(220L).start();
+        if (beat == 0 && extraFlag(ExtraTools.K_FLASH, false)) {
+            final View root = findViewById(R.id.drums_layout);
+            if (root != null) {
+                root.setAlpha(0.8f);
+                root.animate().alpha(1.0f).setDuration(220).start();
+            }
         }
-        this.drumIcon.setColorFilter(beat % 2 == 0 ? COLOR_ORANGE : COLOR_BLUE, PorterDuff.Mode.SRC_IN);
-        int glow = beat % 2 == 0 ? Fx.GOLD_LIGHT : Fx.MINT;
+        this.drumIcon.setColorFilter((beat % 2 == 0) ? COLOR_ORANGE : COLOR_BLUE, PorterDuff.Mode.SRC_IN);
+        int glow = (beat % 2 == 0) ? 0xffffe29a : 0xff5eead4;
         pulse(this.lcdArt, 1.1f);
         this.btnFile.setTextColor(glow);
         this.btnFile.setShadowLayer(14.0f, 0.0f, 0.0f, glow);
@@ -1585,7 +1564,7 @@ public class Drums extends BaseApp {
             this.lcdTitle.setTextColor(glow);
         }
         if (this.padStart != null) {
-            this.padStart.setLed(2);
+            this.padStart.setLed(KeyPad.LED_ORANGE);
         }
         refreshLeds();
         int half = 200;
@@ -1596,8 +1575,7 @@ public class Drums extends BaseApp {
         this.handler.postDelayed(this.blinkOff, half);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void onSectionUi(String name) {
+    private void onSectionUi(String name) {
         this.curSec = name;
         if (isMainName(name)) {
             this.lastMainUi = name;
@@ -1607,8 +1585,7 @@ public class Drums extends BaseApp {
         refreshLeds();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void resetPlaybackUi() {
+    private void resetPlaybackUi() {
         if (this.progressBar != null) {
             this.progressBar.animate().cancel();
             this.progressBar.setScaleX(0.0f);
@@ -1618,20 +1595,22 @@ public class Drums extends BaseApp {
         this.breakFlag = false;
         this.blinkOn = false;
         this.handler.removeCallbacks(this.blinkOff);
-        this.drumIcon.setColorFilter(-3562148, PorterDuff.Mode.SRC_IN);
-        this.btnFile.setTextColor(-1);
+        this.drumIcon.setColorFilter(COLOR_GOLD, PorterDuff.Mode.SRC_IN);
+        this.btnFile.setTextColor(0xffffffff);
         this.btnFile.setShadowLayer(0.0f, 0.0f, 0.0f, 0);
         if (this.lcdTitle != null) {
-            this.lcdTitle.setTextColor(-1);
+            this.lcdTitle.setTextColor(0xffffffff);
         }
         if (this.padStart != null) {
-            this.padStart.setLed(1);
+            this.padStart.setLed(KeyPad.LED_BLUE);
         }
         refreshLeds();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void onSectionPad(String name) {
+    // =====================================================================
+    //  Botones de sección (INTRO / MAIN / BREAK / ENDING)
+    // =====================================================================
+    private void onSectionPad(String name) {
         if (this.destroyed || this.styFile == null || !this.styFile.containsSection(name)) {
             return;
         }
@@ -1640,14 +1619,14 @@ public class Drums extends BaseApp {
             this.engine.requestSection(name);
             return;
         }
+        // Parado: pre-armar la seccion con la que empezara el ritmo (parpadea; pulsar otra vez = cancelar)
         String main = armedMain();
         if (name.startsWith("Main")) {
             if (name.equals(main)) {
                 if (this.engine != null && this.engine.fillSectionFor(main) == null) {
                     return;
-                } else {
-                    this.preStart = "FILL".equals(this.preStart) ? null : "FILL";
                 }
+                this.preStart = "FILL".equals(this.preStart) ? null : "FILL";
             } else {
                 this.armed = name;
                 this.lastMainUi = name;
@@ -1664,6 +1643,7 @@ public class Drums extends BaseApp {
         startPreBlink();
     }
 
+    /** MAIN elegido (el que sonara tras la intro / remate). */
     private String armedMain() {
         if (this.armed != null && this.armed.startsWith("Main")) {
             return this.armed;
@@ -1671,7 +1651,7 @@ public class Drums extends BaseApp {
         if (this.lastMainUi != null) {
             return this.lastMainUi;
         }
-        return (this.styFile == null || !this.styFile.containsSection("Main A")) ? this.armed : "Main A";
+        return this.styFile != null && this.styFile.containsSection("Main A") ? "Main A" : this.armed;
     }
 
     private void startPreBlink() {
@@ -1685,19 +1665,13 @@ public class Drums extends BaseApp {
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void onBreakPad() {
+    private void onBreakPad() {
         if (this.destroyed || this.engine == null || !this.engine.hasBreak()) {
             return;
         }
         if (!this.engine.isRunning()) {
             this.sectionTouched = true;
-            String str = this.preStart;
-            String str2 = BREAK;
-            if (BREAK.equals(str)) {
-                str2 = null;
-            }
-            this.preStart = str2;
+            this.preStart = BREAK.equals(this.preStart) ? null : BREAK;
             startPreBlink();
             return;
         }
@@ -1709,13 +1683,14 @@ public class Drums extends BaseApp {
         this.engine.requestBreak();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void applyStyleGain() {
+    // =====================================================================
+    //  FADE IN / OUT
+    // =====================================================================
+    private void applyStyleGain() {
         this.synth.setStyleGain(this.userGain * this.fadeGain * this.switchGain);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void onFadePad() {
+    private void onFadePad() {
         if (this.fading) {
             return;
         }
@@ -1728,38 +1703,24 @@ public class Drums extends BaseApp {
     }
 
     private void startFade(boolean in) {
-        int i;
         this.fadeIn = in;
         this.fading = true;
         this.fadeStart = SystemClock.uptimeMillis();
-        int iMax = 7000;
-        if (this.engine != null) {
-            int iBarMillis = this.engine.barMillis();
-            if (in) {
-                i = iBarMillis * 2;
-                iMax = 1500;
-            } else {
-                i = iBarMillis * 4;
-            }
-            iMax = Math.max(iMax, i);
-        } else if (in) {
-            iMax = 3000;
-        }
-        this.fadeDur = iMax;
+        this.fadeDur = this.engine != null ? (in ? Math.max(1500, this.engine.barMillis() * 2) : Math.max(7000, this.engine.barMillis() * 4)) : (in ? 3000 : 7000);
         this.fadeGain = in ? 0.0f : 1.0f;
         applyStyleGain();
         this.handler.removeCallbacks(this.fadeTick);
         this.handler.post(this.fadeTick);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void finishFade() {
+    private void finishFade() {
         this.fading = false;
         this.fadeArmed = false;
         if (!this.fadeIn) {
             stop();
-            this.handler.postDelayed(new Runnable() { // from class: net.duceng.xmidi.Drums.37
-                @Override // java.lang.Runnable
+            // devolvemos el volumen cuando ya no suena nada
+            this.handler.postDelayed(new Runnable() {
+                @Override
                 public void run() {
                     Drums.this.fadeGain = 1.0f;
                     Drums.this.applyStyleGain();
@@ -1772,16 +1733,18 @@ public class Drums extends BaseApp {
         updateToggleLeds();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void syncTempoUi() {
+    // =====================================================================
+    //  Tempo / metrónomo
+    // =====================================================================
+    private void syncTempoUi() {
         if (this.seekTempo == null) {
             return;
         }
         int mpqn = this.synth.getMidiFile().getTempo().getMpqn();
         if (mpqn <= 0) {
-            mpqn = MetaTempo.DEFAULT_MPQN;
+            mpqn = 500000;
         }
-        int bpm = Math.max(40, Math.min(240, Math.round(6.0E7f / mpqn)));
+        int bpm = Math.max(40, Math.min(240, Math.round(60000000.0f / mpqn)));
         this.updatingUi = true;
         this.seekTempo.setProgress(bpm - 40);
         this.tempoValue.setText(String.valueOf(bpm));
@@ -1803,10 +1766,13 @@ public class Drums extends BaseApp {
         }
     }
 
+    // =====================================================================
+    //  Acciones de la barra superior
+    // =====================================================================
     @Override // net.duceng.xmidi.BaseApp, net.duceng.xmidi.Base
     protected void onActionClick(View view) {
         switch (view.getId()) {
-            case R.id.act_beat /* 2131034114 */:
+            case R.id.act_beat /* metrónomo */:
                 if (this.engine != null && this.engine.isRunning()) {
                     this.metroOn = !this.metroOn;
                     applyMetronome();
@@ -1814,7 +1780,7 @@ public class Drums extends BaseApp {
                     return;
                 }
                 break;
-            case R.id.act_play /* 2131034120 */:
+            case R.id.act_play /* play del archivo MIDI */:
                 if (this.synth.isPlaying()) {
                     this.btnFile.setEnabled(true);
                     this.btnTonality.setEnabled(true);
@@ -1830,20 +1796,17 @@ public class Drums extends BaseApp {
                     refreshLeds();
                 }
                 break;
-            case R.id.drums_auto /* 2131034139 */:
+            case R.id.drums_auto /* M / A */:
                 this.auto = !this.auto;
                 applyKeysVisibility();
                 this.bAuto.getDrawable().setLevel(this.auto ? 1 : 0);
                 return;
-            case R.id.drums_extra /* 2131034175 */:
-                openExtras();
-                return;
-            case R.id.drums_keyboard /* 2131034178 */:
+            case R.id.drums_keyboard:
                 if (this.keyboardPreset == null) {
                     this.keyboardPreset = new DialogPreset(this, this.synth);
                     this.keyboardPreset.setAbsoluteVolume(true);
-                    this.keyboardPreset.setOnDismissListener(new DialogInterface.OnDismissListener() { // from class: net.duceng.xmidi.Drums.38
-                        @Override // android.content.DialogInterface.OnDismissListener
+                    this.keyboardPreset.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                        @Override
                         public void onDismiss(DialogInterface dialog) {
                             Drums.this.updateKeyboardUi();
                             Drums.this.updateVoiceUi();
@@ -1853,17 +1816,20 @@ public class Drums extends BaseApp {
                 this.keyboardPreset.setChannel(0);
                 this.keyboardPreset.show();
                 return;
-            case R.id.drums_lock /* 2131034195 */:
+            case R.id.drums_lock:
                 this.piano.setLocked(!this.piano.isLocked());
                 this.bLock.getDrawable().setLevel(this.piano.isLocked() ? 1 : 0);
                 return;
-            case R.id.drums_sustain /* 2131034213 */:
+            case R.id.drums_sustain:
                 applySustain(!this.sustainOn);
                 return;
-            case R.id.title /* 2131034302 */:
+            case R.id.drums_extra:
+                openExtras();
+                return;
+            case R.id.title:
                 if (this.channDialog == null) {
                     this.channDialog = new DialogChannel(this, this.synth);
-                    this.channDialog.setOnSelectListener(new DialogChannel.OnSelectListener() { // from class: net.duceng.xmidi.Drums.39
+                    this.channDialog.setOnSelectListener(new DialogChannel.OnSelectListener() {
                         @Override // net.duceng.xmidi.ui.DialogChannel.OnSelectListener
                         public void onSelect(int chan, int preset, String instrument) {
                             Drums.this.synth.setRecordChan((byte) chan);
@@ -1885,27 +1851,41 @@ public class Drums extends BaseApp {
         }
     }
 
+    // =====================================================================
+    //  Reproducción del estilo
+    // =====================================================================
+    // =====================================================================
+    //  Extras (panel ★)
+    // =====================================================================
+    // ----- Acorde "stop chord": Bajo + Cuerdas con ACMP encendido y el ritmo parado -----
+    private static final int STOP_BASS_CHAN = 2;
+    private static final int STOP_STR_CHAN = 3;
+    private static final int[][] STOP_FAMILIES = {{0, 4, 7}, {0, 3, 7}, {0, 4, 7, 10}, {0, 3, 7, 10}};
+    private boolean stopVoicesReady = false;
+    private int stopBassNote = -1;
+    private int[] stopStrNotes = null;
+
     private void prepareStopVoices() {
         if (this.stopVoicesReady) {
             return;
         }
         try {
-            this.synth.setBank(2, 0);
-            this.synth.setPreset(2, 33);
-            this.synth.setKeyVolume(2, 115);
-            this.synth.setBank(3, 0);
-            this.synth.setPreset(3, 48);
-            this.synth.setKeyVolume(3, 95);
-            this.synth.setReverb(3, 100);
-            this.synth.setReverb(2, 45);
-            this.synth.setChorus(3, 40);
+            this.synth.setBank(STOP_BASS_CHAN, 0);
+            this.synth.setPreset(STOP_BASS_CHAN, 33);
+            this.synth.setKeyVolume(STOP_BASS_CHAN, 115);
+            this.synth.setBank(STOP_STR_CHAN, 0);
+            this.synth.setPreset(STOP_STR_CHAN, 48);
+            this.synth.setKeyVolume(STOP_STR_CHAN, 95);
+            this.synth.setReverb(STOP_STR_CHAN, 100);
+            this.synth.setReverb(STOP_BASS_CHAN, 45);
+            this.synth.setChorus(STOP_STR_CHAN, 40);
             this.stopVoicesReady = true;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException ignored) {
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void stopChordDown(Button b) {
+    /** Suena el acorde pulsado: nota grave en el Bajo y el acorde completo en Cuerdas. */
+    private void stopChordDown(Button b) {
         stopChordRelease();
         if (!this.acmpOn || this.playing || this.syncStart || this.destroyed) {
             return;
@@ -1922,39 +1902,40 @@ public class Drums extends BaseApp {
                 iv[q] = c.chords[q];
             }
         }
-        int q2 = c.root;
+        int root = c.root;
         prepareStopVoices();
-        this.stopBassNote = q2 + 36;
-        int base = (((q2 - 4) + 12) % 12) + 52;
+        this.stopBassNote = 36 + root;
+        int base = 52 + ((root - 4 + 12) % 12);
         this.stopStrNotes = new int[iv.length + 1];
         for (int i = 0; i < iv.length; i++) {
-            this.stopStrNotes[i] = iv[i] + base;
+            this.stopStrNotes[i] = base + iv[i];
         }
         this.stopStrNotes[iv.length] = base + 12;
-        this.synth.keyOn(2, this.stopBassNote, 105);
+        this.synth.keyOn(STOP_BASS_CHAN, this.stopBassNote, 105);
         for (int n : this.stopStrNotes) {
-            this.synth.keyOn(3, n, 85);
+            this.synth.keyOn(STOP_STR_CHAN, n, 85);
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void stopChordRelease() {
+    private void stopChordRelease() {
         if (this.stopBassNote >= 0) {
-            this.synth.keyOff(2, this.stopBassNote);
+            this.synth.keyOff(STOP_BASS_CHAN, this.stopBassNote);
             this.stopBassNote = -1;
         }
         if (this.stopStrNotes != null) {
             for (int n : this.stopStrNotes) {
-                this.synth.keyOff(3, n);
+                this.synth.keyOff(STOP_STR_CHAN, n);
             }
             this.stopStrNotes = null;
         }
     }
 
+    private int autoVarBars = 0;
+    private int autoVarCount = 0;
+
     private String nextMainName(boolean random) {
-        String pick;
         ArrayList<String> mains = new ArrayList<>();
-        for (char c = 'A'; c <= 'D'; c = (char) (c + 1)) {
+        for (char c = 'A'; c <= 'D'; c++) {
             if (this.styFile != null && this.styFile.containsSection("Main " + c)) {
                 mains.add("Main " + c);
             }
@@ -1965,35 +1946,36 @@ public class Drums extends BaseApp {
         String cur = this.lastMainUi != null ? this.lastMainUi : this.armed;
         int idx = mains.indexOf(cur);
         if (random) {
+            String pick;
             do {
-                pick = mains.get((int) (Math.random() * ((double) mains.size())));
+                pick = mains.get((int) (Math.random() * mains.size()));
             } while (pick.equals(cur));
             return pick;
         }
         return mains.get((idx + 1) % mains.size());
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void randomMain() {
+    private void randomMain() {
         String n = nextMainName(true);
         if (n != null) {
             onSectionPad(n);
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void pulse(View v, float from) {
+    private void pulse(View v, float from) {
         if (v == null || !extraFlag(ExtraTools.K_ANIM, true)) {
             return;
         }
         v.animate().cancel();
         v.setScaleX(from);
         v.setScaleY(from);
-        v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(260L).start();
+        v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(260).start();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public boolean extraFlag(String key, boolean def) {
+    private int countState = 0; // 0 normal, 1 contando, 2 listo para arrancar
+    private final Runnable[] countTasks = new Runnable[6];
+
+    private boolean extraFlag(String key, boolean def) {
         return PreferenceManager.getDefaultSharedPreferences(this).getBoolean(key, def);
     }
 
@@ -2007,14 +1989,16 @@ public class Drums extends BaseApp {
         this.countState = 0;
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void rampSwitchGain(float from, float to, int steps, int ms, final Runnable done) {
-        int i = 1;
-        while (i <= steps) {
-            final float g = ((to - from) * (((float) i) / steps)) + from;
+    /** Cambia de estilo; si el ritmo esta sonando lo reinicia con el nuevo estilo en el mismo MAIN. */
+    private volatile float switchGain = 1.0f;
+
+    /** Rampa de volumen del estilo (cambio de ritmo sin cortes secos): de 'from' a 'to' en pasos. */
+    private void rampSwitchGain(final float from, final float to, final int steps, final int ms, final Runnable done) {
+        for (int i = 1; i <= steps; i++) {
+            final float g = from + (to - from) * (i / (float) steps);
             final boolean last = i == steps;
-            this.handler.postDelayed(new Runnable() { // from class: net.duceng.xmidi.Drums.40
-                @Override // java.lang.Runnable
+            this.handler.postDelayed(new Runnable() {
+                @Override
                 public void run() {
                     if (Drums.this.destroyed) {
                         return;
@@ -2025,23 +2009,17 @@ public class Drums extends BaseApp {
                         done.run();
                     }
                 }
-            }, ((long) i) * ((long) ms));
-            i++;
+            }, (long) i * ms);
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void switchStyleLive(final File f, final boolean clearChord) {
-        final String main;
-        boolean was = this.playing && this.engine != null && this.engine.isRunning();
-        if (this.lastMainUi != null) {
-            main = this.lastMainUi;
-        } else {
-            main = (this.armed == null || !this.armed.startsWith("Main")) ? "Main A" : this.armed;
-        }
+    private void switchStyleLive(final File f, final boolean clearChord) {
+        final boolean was = this.playing && this.engine != null && this.engine.isRunning();
+        final String main = this.lastMainUi != null ? this.lastMainUi : (this.armed != null && this.armed.startsWith("Main") ? this.armed : "Main A");
         if (was) {
-            rampSwitchGain(1.0f, 0.0f, 5, 26, new Runnable() { // from class: net.duceng.xmidi.Drums.41
-                @Override // java.lang.Runnable
+            // primero se baja el volumen (~130 ms) para que los instrumentos no se corten en seco; luego se cambia el estilo
+            rampSwitchGain(1.0f, 0.0f, 5, 26, new Runnable() {
+                @Override
                 public void run() {
                     Drums.this.doSwitchStyle(f, clearChord, true, main);
                 }
@@ -2051,9 +2029,7 @@ public class Drums extends BaseApp {
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void doSwitchStyle(File f, boolean clearChord, boolean was, String main) {
-        String str;
+    private void doSwitchStyle(File f, boolean clearChord, boolean was, String main) {
         if (was) {
             stop();
         }
@@ -2069,79 +2045,68 @@ public class Drums extends BaseApp {
             applyHarmonyChord();
         }
         if (was && this.styFile != null) {
-            if (this.styFile.containsSection(main)) {
-                str = main;
-            } else {
-                str = "Main A";
-                if (!this.styFile.containsSection("Main A")) {
-                    str = this.armed;
-                }
-            }
-            this.armed = str;
+            this.armed = this.styFile.containsSection(main) ? main : (this.styFile.containsSection("Main A") ? "Main A" : this.armed);
             this.preStart = null;
-            this.handler.postDelayed(new Runnable() { // from class: net.duceng.xmidi.Drums.42
-                @Override // java.lang.Runnable
+            this.handler.postDelayed(new Runnable() {
+                @Override
                 public void run() {
                     if (!Drums.this.destroyed && !Drums.this.playing) {
                         Drums.this.play();
                     }
-                    Drums.this.rampSwitchGain(0.0f, 1.0f, 8, 35, null);
+                    Drums.this.rampSwitchGain(0.0f, 1.0f, 8, 35, null); // el estilo nuevo entra suave
                 }
-            }, 200L);
-            return;
+            }, 200);
+        } else {
+            this.switchGain = 1.0f;
+            applyStyleGain();
         }
-        this.switchGain = 1.0f;
-        applyStyleGain();
     }
 
     private void startCountIn() {
         this.countState = 1;
         int mpqn = this.synth.getMidiFile().getTempo().getMpqn();
-        int ms = Math.max(150, (mpqn > 0 ? mpqn : MetaTempo.DEFAULT_MPQN) / Lame.R3MIX);
-        int i = 0;
-        while (i < 4) {
-            Synth synth = this.synth;
-            final int note = i == 0 ? synth.getBeatNote1() : synth.getBeatNote2();
-            this.countTasks[i] = new Runnable() { // from class: net.duceng.xmidi.Drums.43
-                @Override // java.lang.Runnable
+        final int ms = Math.max(150, (mpqn > 0 ? mpqn : 500000) / 1000);
+        for (int i = 0; i < 4; i++) {
+            final int note = (i == 0) ? this.synth.getBeatNote1() : this.synth.getBeatNote2();
+            this.countTasks[i] = new Runnable() {
+                @Override
                 public void run() {
-                    Drums.this.synth.keyOn(9, note, Math.max(60, (int) Drums.this.synth.getBeatVelocity()));
-                    Drums.this.handler.postDelayed(new Runnable() { // from class: net.duceng.xmidi.Drums.43.1
-                        @Override // java.lang.Runnable
+                    Drums.this.synth.keyOn(9, note, Math.max(60, Drums.this.synth.getBeatVelocity()));
+                    Drums.this.handler.postDelayed(new Runnable() {
+                        @Override
                         public void run() {
                             Drums.this.synth.keyOff(9, note);
                         }
-                    }, 80L);
+                    }, 80);
                 }
             };
-            this.handler.postDelayed(this.countTasks[i], ((long) i) * ((long) ms));
-            i++;
+            this.handler.postDelayed(this.countTasks[i], (long) i * ms);
         }
-        this.countTasks[4] = new Runnable() { // from class: net.duceng.xmidi.Drums.44
-            @Override // java.lang.Runnable
+        this.countTasks[4] = new Runnable() {
+            @Override
             public void run() {
-                if (!Drums.this.destroyed && Drums.this.countState == 1) {
-                    Drums.this.countState = 2;
-                    Drums.this.play();
+                if (Drums.this.destroyed || Drums.this.countState != 1) {
+                    return;
                 }
+                Drums.this.countState = 2;
+                Drums.this.play();
             }
         };
-        this.handler.postDelayed(this.countTasks[4], ((long) ms) * 4);
+        this.handler.postDelayed(this.countTasks[4], 4L * ms);
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void applyTonality(int id) {
-        int id2 = ((id % 12) + 12) % 12;
-        Chords.Chord[] chords = this.gChords.getGChords18(id2);
+    private void applyTonality(int id) {
+        id = ((id % 12) + 12) % 12;
+        Chords.Chord[] chords = this.gChords.getGChords18(id);
         for (int i = 0; i < chords.length && i < this.btnChords.length; i++) {
             setChordBtn(this.btnChords[i], chords[i]);
         }
         this.btnTonality.setText(chords[0].name);
-        this.tonalityIndex = id2;
+        this.tonalityIndex = id;
         saveChords();
-        for (int i2 = 0; i2 < this.btnChords.length; i2++) {
-            if (this.btnChords[i2].isSelected()) {
-                this.chord = (Chords.Chord) this.btnChords[i2].getTag();
+        for (int i = 0; i < this.btnChords.length; i++) {
+            if (this.btnChords[i].isSelected()) {
+                this.chord = (Chords.Chord) this.btnChords[i].getTag();
                 if (this.engine != null) {
                     this.engine.setChord(this.chord);
                 }
@@ -2150,41 +2115,50 @@ public class Drums extends BaseApp {
         applyHarmonyChord();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void applyScreenPrefs() {
+    private void applyScreenPrefs() {
         try {
             if (extraFlag(ExtraTools.K_KEEPON, false)) {
-                getWindow().addFlags(Synth.WAH_PROGRAM);
+                getWindow().addFlags(128);
             } else {
-                getWindow().clearFlags(Synth.WAH_PROGRAM);
+                getWindow().clearFlags(128);
             }
             int br = PreferenceManager.getDefaultSharedPreferences(this).getInt(ExtraTools.K_BRIGHT, 0);
-            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.screenBrightness = br <= 0 ? -1.0f : Math.max(0.05f, br / 100.0f);
             getWindow().setAttributes(lp);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException ignored) {
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void setBpmExtra(int bpm) {
-        this.synth.getMidiFile().getTempo().setMpqn(60000000 / Math.max(40, Math.min(240, bpm)));
+    private void setBpmExtra(int bpm) {
+        bpm = Math.max(40, Math.min(240, bpm));
+        this.synth.getMidiFile().getTempo().setMpqn(60000000 / bpm);
         syncTempoUi();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public int currentBpm() {
+    // =====================================================================
+    //  Barra rapida estilo Yamaha
+    // =====================================================================
+    private LinearLayout quickBar;
+    private View progressBar;
+    private boolean syncStart = false;
+    private boolean acmpOn = true;
+    private Button btnAcmp;
+    private ExtraTools regTools;
+    private final ArrayList<Long> quickTaps = new ArrayList<>();
+
+    private int currentBpm() {
         int m = this.synth.getMidiFile().getTempo().getMpqn();
-        return Math.round(6.0E7f / (m > 0 ? m : MetaTempo.DEFAULT_MPQN));
+        return Math.round(60000000.0f / (m > 0 ? m : 500000));
     }
 
     private Button quickButton(String text, int iconRes, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(text);
         b.setAllCaps(false);
-        b.setTextSize(10.0f);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setTextColor(-1055032);
+        b.setTextSize(10);
+        b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        b.setTextColor(0xffefe6c8);
         b.setBackgroundResource(R.drawable.bg_qbtn);
         b.setMinWidth(0);
         b.setMinimumWidth(0);
@@ -2193,7 +2167,7 @@ public class Drums extends BaseApp {
         b.setPadding(2, dpTopx(8), 2, 2);
         b.setSingleLine(false);
         b.setMaxLines(2);
-        b.setGravity(17);
+        b.setGravity(android.view.Gravity.CENTER);
         if (iconRes != 0) {
             b.setCompoundDrawablesWithIntrinsicBounds(0, iconRes, 0, 0);
             b.setCompoundDrawablePadding(0);
@@ -2204,6 +2178,10 @@ public class Drums extends BaseApp {
         b.setOnClickListener(l);
         return b;
     }
+
+    private TempoKnob tempoKnob;
+    private TextView quickTempoText;
+    private android.widget.ProgressBar quickTempoBar;
 
     private void updateTempoQuick(int bpm) {
         if (this.tempoKnob != null) {
@@ -2226,68 +2204,69 @@ public class Drums extends BaseApp {
         this.progressBar.setPivotX(0.0f);
         this.progressBar.setScaleX(0.0f);
         this.regTools = new ExtraTools(this, this.synth, makeHost());
-        this.quickBar.addView(quickButton("TAP", R.drawable.ic_q_tap, new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.45
-            @Override // android.view.View.OnClickListener
+        // TAP
+        this.quickBar.addView(quickButton("TAP", R.drawable.ic_q_tap, new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 long now = System.currentTimeMillis();
-                if (!Drums.this.quickTaps.isEmpty() && now - ((Long) Drums.this.quickTaps.get(Drums.this.quickTaps.size() - 1)).longValue() > 2000) {
+                if (!Drums.this.quickTaps.isEmpty() && now - Drums.this.quickTaps.get(Drums.this.quickTaps.size() - 1) > 2000) {
                     Drums.this.quickTaps.clear();
                 }
-                Drums.this.quickTaps.add(Long.valueOf(now));
+                Drums.this.quickTaps.add(now);
                 while (Drums.this.quickTaps.size() > 5) {
                     Drums.this.quickTaps.remove(0);
                 }
                 if (Drums.this.quickTaps.size() >= 2) {
-                    long span = ((Long) Drums.this.quickTaps.get(Drums.this.quickTaps.size() - 1)).longValue() - ((Long) Drums.this.quickTaps.get(0)).longValue();
-                    double avg = span / ((double) (Drums.this.quickTaps.size() - 1));
-                    Drums.this.setBpmExtra((int) Math.round(60000.0d / avg));
+                    long span = Drums.this.quickTaps.get(Drums.this.quickTaps.size() - 1) - Drums.this.quickTaps.get(0);
+                    double avg = span / (double) (Drums.this.quickTaps.size() - 1);
+                    Drums.this.setBpmExtra((int) Math.round(60000.0 / avg));
                 }
                 Drums.this.pulse(v, 0.9f);
             }
         }));
-        LinearLayout linearLayout = new LinearLayout(this);
-        int i = 0;
-        linearLayout.setOrientation(0);
-        linearLayout.setGravity(16);
-        linearLayout.setBackgroundResource(R.drawable.bg_qpanel);
-        linearLayout.setPadding(dpTopx(6), dpTopx(3), dpTopx(8), dpTopx(3));
+        // TEMPO (perilla + - + barra)
+        LinearLayout tempo = new LinearLayout(this);
+        tempo.setOrientation(LinearLayout.HORIZONTAL);
+        tempo.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        tempo.setBackgroundResource(R.drawable.bg_qpanel);
+        tempo.setPadding(dpTopx(6), dpTopx(3), dpTopx(8), dpTopx(3));
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -1, 2.3f);
         tlp.setMargins(3, 4, 3, 4);
-        linearLayout.setLayoutParams(tlp);
+        tempo.setLayoutParams(tlp);
         this.tempoKnob = new TempoKnob(this);
-        this.tempoKnob.setListener(new TempoKnob.Listener() { // from class: net.duceng.xmidi.Drums.46
-            @Override // net.duceng.xmidi.widgets.TempoKnob.Listener
+        this.tempoKnob.setListener(new TempoKnob.Listener() {
+            @Override
             public void onDelta(int d) {
                 Drums.this.setBpmExtra(Drums.this.currentBpm() + d);
             }
         });
-        linearLayout.addView(this.tempoKnob, new LinearLayout.LayoutParams(dpTopx(42), dpTopx(42)));
-        LinearLayout linearLayout2 = new LinearLayout(this);
-        linearLayout2.setOrientation(1);
-        linearLayout2.setGravity(17);
-        linearLayout2.setPadding(dpTopx(8), 0, 0, 0);
+        tempo.addView(this.tempoKnob, new LinearLayout.LayoutParams(dpTopx(42), dpTopx(42)));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(android.view.Gravity.CENTER);
+        col.setPadding(dpTopx(8), 0, 0, 0);
         this.quickTempoText = new TextView(this);
-        this.quickTempoText.setTextColor(-1055032);
-        this.quickTempoText.setTextSize(12.0f);
-        this.quickTempoText.setTypeface(Typeface.DEFAULT_BOLD);
+        this.quickTempoText.setTextColor(0xffefe6c8);
+        this.quickTempoText.setTextSize(12);
+        this.quickTempoText.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         this.quickTempoText.setText("TEMPO");
-        linearLayout2.addView(this.quickTempoText);
+        col.addView(this.quickTempoText);
         LinearLayout pm = new LinearLayout(this);
-        pm.setGravity(16);
+        pm.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView minus = new TextView(this);
-        minus.setText("−");
-        minus.setTextSize(22.0f);
-        minus.setTextColor(-1);
-        minus.setGravity(17);
+        minus.setText("\u2212");
+        minus.setTextSize(22);
+        minus.setTextColor(0xffffffff);
+        minus.setGravity(android.view.Gravity.CENTER);
         minus.setPadding(dpTopx(8), 0, dpTopx(8), 0);
-        minus.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.47
-            @Override // android.view.View.OnClickListener
+        minus.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Drums.this.setBpmExtra(Drums.this.currentBpm() - 1);
             }
         });
-        minus.setOnLongClickListener(new View.OnLongClickListener() { // from class: net.duceng.xmidi.Drums.48
-            @Override // android.view.View.OnLongClickListener
+        minus.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
             public boolean onLongClick(View v) {
                 Drums.this.setBpmExtra(Drums.this.currentBpm() - 5);
                 return true;
@@ -2295,45 +2274,47 @@ public class Drums extends BaseApp {
         });
         TextView plus = new TextView(this);
         plus.setText("+");
-        plus.setTextSize(22.0f);
-        plus.setTextColor(-1);
-        plus.setGravity(17);
+        plus.setTextSize(22);
+        plus.setTextColor(0xffffffff);
+        plus.setGravity(android.view.Gravity.CENTER);
         plus.setPadding(dpTopx(8), 0, dpTopx(8), 0);
-        plus.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.49
-            @Override // android.view.View.OnClickListener
+        plus.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Drums.this.setBpmExtra(Drums.this.currentBpm() + 1);
             }
         });
-        plus.setOnLongClickListener(new View.OnLongClickListener() { // from class: net.duceng.xmidi.Drums.50
-            @Override // android.view.View.OnLongClickListener
+        plus.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
             public boolean onLongClick(View v) {
                 Drums.this.setBpmExtra(Drums.this.currentBpm() + 5);
                 return true;
             }
         });
-        this.quickTempoBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        this.quickTempoBar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         this.quickTempoBar.setMax(200);
         pm.addView(minus);
         pm.addView(this.quickTempoBar, new LinearLayout.LayoutParams(dpTopx(70), dpTopx(6)));
         pm.addView(plus);
-        linearLayout2.addView(pm);
-        linearLayout.addView(linearLayout2, new LinearLayout.LayoutParams(0, -1, 1.0f));
-        this.quickBar.addView(linearLayout);
-        this.quickBar.addView(quickButton("TRANSPOSE −", R.drawable.ic_q_left, new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.51
-            @Override // android.view.View.OnClickListener
+        col.addView(pm);
+        tempo.addView(col, new LinearLayout.LayoutParams(0, -1, 1.0f));
+        this.quickBar.addView(tempo);
+        // TRANSPOSE
+        this.quickBar.addView(quickButton("TRANSPOSE \u2212", R.drawable.ic_q_left, new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Drums.this.applyTonality(Drums.this.tonalityIndex - 1);
             }
         }));
-        this.quickBar.addView(quickButton("TRANSPOSE +", R.drawable.ic_q_right, new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.52
-            @Override // android.view.View.OnClickListener
+        this.quickBar.addView(quickButton("TRANSPOSE +", R.drawable.ic_q_right, new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Drums.this.applyTonality(Drums.this.tonalityIndex + 1);
             }
         }));
-        this.btnAcmp = quickButton("ACMP", R.drawable.ic_q_piano, new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.53
-            @Override // android.view.View.OnClickListener
+        // ACMP
+        this.btnAcmp = quickButton("ACMP", R.drawable.ic_q_piano, new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Drums.this.acmpOn = !Drums.this.acmpOn;
                 v.setSelected(Drums.this.acmpOn);
@@ -2345,13 +2326,13 @@ public class Drums extends BaseApp {
         });
         this.btnAcmp.setSelected(true);
         this.quickBar.addView(this.btnAcmp);
-        int i2 = 1;
-        while (i2 <= 4) {
-            final int n = i2;
-            final Button b = quickButton("REG " + i2, i, null);
+        // REG 1-4
+        for (int i = 1; i <= 4; i++) {
+            final int n = i;
+            final Button b = quickButton("REG " + i, 0, null);
             final boolean[] saved = new boolean[1];
-            final Runnable saveTask = new Runnable() { // from class: net.duceng.xmidi.Drums.54
-                @Override // java.lang.Runnable
+            final Runnable saveTask = new Runnable() {
+                @Override
                 public void run() {
                     saved[0] = true;
                     Drums.this.regTools.saveReg(n);
@@ -2359,34 +2340,32 @@ public class Drums extends BaseApp {
                     Drums.this.pulse(b, 0.85f);
                 }
             };
-            b.setOnTouchListener(new View.OnTouchListener() { // from class: net.duceng.xmidi.Drums.55
-                @Override // android.view.View.OnTouchListener
+            b.setOnTouchListener(new View.OnTouchListener() {
+                @Override
                 public boolean onTouch(View v, MotionEvent ev) {
                     int act = ev.getAction() & 255;
                     if (act == 0) {
                         saved[0] = false;
                         v.setPressed(true);
-                        Drums.this.handler.postDelayed(saveTask, 3000L);
+                        Drums.this.handler.postDelayed(saveTask, 3000);
                         return true;
                     }
-                    if (act != 1 && act != 3) {
+                    if (act == 1 || act == 3) {
+                        v.setPressed(false);
+                        Drums.this.handler.removeCallbacks(saveTask);
+                        if (act == 1 && !saved[0]) {
+                            Drums.this.regTools.loadReg(n);
+                            Drums.this.pulse(v, 0.9f);
+                        }
                         return true;
-                    }
-                    v.setPressed(false);
-                    Drums.this.handler.removeCallbacks(saveTask);
-                    if (act == 1 && !saved[0]) {
-                        Drums.this.regTools.loadReg(n);
-                        Drums.this.pulse(v, 0.9f);
                     }
                     return true;
                 }
             });
             this.quickBar.addView(b);
-            i2++;
-            i = 0;
         }
-        this.quickBar.addView(quickButton("FUNC", R.drawable.ic_q_gear, new View.OnClickListener() { // from class: net.duceng.xmidi.Drums.56
-            @Override // android.view.View.OnClickListener
+        this.quickBar.addView(quickButton("FUNC", R.drawable.ic_q_gear, new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Drums.this.openExtras();
             }
@@ -2400,11 +2379,11 @@ public class Drums extends BaseApp {
         }
         this.progressBar.animate().cancel();
         this.progressBar.setScaleX(0.0f);
-        this.progressBar.animate().scaleX(1.0f).setDuration(barMs).setInterpolator(new LinearInterpolator()).start();
+        this.progressBar.animate().scaleX(1.0f).setDuration(barMs).setInterpolator(new android.view.animation.LinearInterpolator()).start();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void applyRegistrationExtras() {
+    /** Aplica en vivo lo que un registro guarda y restoreSession no cubre (sustain, harmony, fills, fade...). */
+    private void applyRegistrationExtras() {
         SharedPreferences pref = PreferenceManager.getDefaultSharedPreferences(this);
         this.rightHand.setVoiceEnabled(1, pref.getBoolean(PREF_VOICE1, true));
         this.rightHand.setVoiceEnabled(2, pref.getBoolean(PREF_VOICE2, false));
@@ -2423,25 +2402,24 @@ public class Drums extends BaseApp {
         refreshLeds();
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    public void openExtras() {
+    private void openExtras() {
         new ExtraTools(this, this.synth, makeHost()).show();
     }
 
     private ExtraTools.Host makeHost() {
-        return new ExtraTools.Host() { // from class: net.duceng.xmidi.Drums.57
-            @Override // net.duceng.xmidi.ExtraTools.Host
+        return new ExtraTools.Host() {
+            @Override
             public int getBpm() {
                 int m = Drums.this.synth.getMidiFile().getTempo().getMpqn();
-                return Math.round(6.0E7f / (m > 0 ? m : MetaTempo.DEFAULT_MPQN));
+                return Math.round(60000000.0f / (m > 0 ? m : 500000));
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void setBpm(int bpm) {
                 Drums.this.setBpmExtra(bpm);
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void resetTempo() {
                 if (Drums.this.styFile != null) {
                     Drums.this.synth.getMidiFile().getTempo().setMpqn(Drums.this.styFile.getTempo().getMpqn());
@@ -2449,53 +2427,50 @@ public class Drums extends BaseApp {
                 }
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public File currentStyle() {
-                String p = PreferenceManager.getDefaultSharedPreferences(Drums.this).getString(Drums.PREF_STY, null);
-                if (p == null) {
-                    return null;
-                }
-                return new File(p);
+                String p = PreferenceManager.getDefaultSharedPreferences(Drums.this).getString(PREF_STY, null);
+                return p == null ? null : new File(p);
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void loadStyle(File f) {
                 Drums.this.switchStyleLive(f, false);
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void saveNow() {
                 Drums.this.saveSession();
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void restoreNow() {
                 Drums.this.restoreChords();
                 Drums.this.restoreSession(PreferenceManager.getDefaultSharedPreferences(Drums.this));
                 Drums.this.applyRegistrationExtras();
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void panic() {
                 Drums.this.synth.allNotesoff();
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void muteChanged(int chan) {
                 Drums.this.synth.silenceChannels(chan, chan);
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void applyScreen() {
                 Drums.this.applyScreenPrefs();
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void transpose(int delta) {
                 Drums.this.applyTonality(Drums.this.tonalityIndex + delta);
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public String styleInfo() {
                 if (Drums.this.styFile == null) {
                     return "No hay estilo cargado.";
@@ -2509,54 +2484,57 @@ public class Drums extends BaseApp {
                 return sb.toString();
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void stopAll() {
                 if (!Drums.this.destroyed) {
                     Drums.this.stop();
                 }
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void randomSection() {
                 Drums.this.randomMain();
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void setAutoVariation(int bars) {
                 Drums.this.autoVarBars = bars;
                 Drums.this.autoVarCount = 0;
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public int getAutoVariation() {
                 return Drums.this.autoVarBars;
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public int getStyleVol() {
                 return Drums.this.seekStyleVol.getProgress();
             }
 
-            @Override // net.duceng.xmidi.ExtraTools.Host
+            @Override
             public void setStyleVol(int v) {
                 Drums.this.seekStyleVol.setProgress(Math.max(0, Math.min(127, v)));
             }
         };
     }
 
-    @Override // android.app.Activity, android.view.KeyEvent.Callback
-    public boolean onKeyDown(int keyCode, KeyEvent event) {
+    @Override
+    public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
         if (extraFlag(ExtraTools.K_VOLKEYS, false) && (keyCode == 24 || keyCode == 25)) {
             int m = this.synth.getMidiFile().getTempo().getMpqn();
-            int bpm = Math.round(6.0E7f / (m > 0 ? m : MetaTempo.DEFAULT_MPQN));
-            setBpmExtra((keyCode == 24 ? 1 : -1) + bpm);
+            int bpm = Math.round(60000000.0f / (m > 0 ? m : 500000));
+            setBpmExtra(bpm + (keyCode == 24 ? 1 : -1));
             return true;
         }
         return super.onKeyDown(keyCode, event);
     }
 
     public void play() {
-        if (this.styFile == null || this.engine == null || this.engine.isRunning() || this.countState == 1) {
+        if (this.styFile == null || this.engine == null || this.engine.isRunning()) {
+            return;
+        }
+        if (this.countState == 1) {
             return;
         }
         if (this.countState == 0 && extraFlag(ExtraTools.K_COUNTIN, false)) {
@@ -2634,8 +2612,8 @@ public class Drums extends BaseApp {
             applyStyleGain();
             updateToggleLeds();
         }
-        this.handler.post(new Runnable() { // from class: net.duceng.xmidi.Drums.58
-            @Override // java.lang.Runnable
+        this.handler.post(new Runnable() {
+            @Override
             public void run() {
                 Drums.this.btnFile.setEnabled(true);
                 Drums.this.btnTonality.setEnabled(true);

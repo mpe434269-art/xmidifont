@@ -228,10 +228,10 @@ public class MusicScore extends SurfaceView implements SurfaceHolder.Callback {
                             for (int i = notes.size() - 1; i >= 0; i--) {
                                 Note n = notes.get(i);
                                 if (n.getChannel() == ec.getChannel() && n.getKey() == ec.getValue1()) {
-                                    if (n.getDuration() != 0) {
+                                    if (n.getDuration() == 0) {
+                                        n.setDuration(ec.getTick() - n.getStartTick());
                                         break;
                                     }
-                                    n.setDuration(ec.getTick() - n.getStartTick());
                                     break;
                                 }
                             }

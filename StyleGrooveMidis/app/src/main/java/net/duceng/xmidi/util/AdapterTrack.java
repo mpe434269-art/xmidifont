@@ -17,7 +17,7 @@ import net.duceng.xmidi.ui.DialogPreset;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 
-/* JADX INFO: loaded from: classes6.dex */
+/* JADX INFO: loaded from: classes5.dex */
 public class AdapterTrack extends BaseAdapter {
     private Button chB;
     private DialogChannel chDialog;

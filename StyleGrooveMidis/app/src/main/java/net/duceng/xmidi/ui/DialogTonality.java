@@ -11,7 +11,7 @@ import android.widget.ListAdapter;
 import net.duceng.xmidi.util.Chords;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes5.dex */
+/* JADX INFO: loaded from: classes4.dex */
 public class DialogTonality extends XDialog {
     private Chords gc;
     private OnSelectListener onSelectListener;

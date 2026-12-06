@@ -20,7 +20,7 @@ import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 import net.duceng.xsynth.XSynth;
 
-/* JADX INFO: loaded from: classes5.dex */
+/* JADX INFO: loaded from: classes4.dex */
 public class DialogPreset extends XDialog {
     private static int DFix = 8;
     private boolean absoluteVolume;
@@ -92,21 +92,12 @@ public class DialogPreset extends XDialog {
         this.ifdrums.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogPreset.2
             @Override // android.view.View.OnClickListener
             public void onClick(View v2) {
-                StringBuilder sbAppend;
-                String strDrumLabel;
                 DialogPreset.this.synth.setBank(DialogPreset.this.chan, DialogPreset.this.ifdrums.isChecked() ? Synth.DRUMS_BANK : 0);
                 int p = ((Integer) DialogPreset.this.program.getTag()).intValue();
                 DialogPreset.this.program.setTag(Integer.valueOf(DialogPreset.this.synth.getPreset(DialogPreset.this.chan)));
                 DialogPreset.this.synth.setPreset(DialogPreset.this.chan, p);
                 Button button = DialogPreset.this.program;
-                if (!DialogPreset.this.ifdrums.isChecked()) {
-                    sbAppend = new StringBuilder().append(Fx.voiceEmoji(p)).append("  ");
-                    strDrumLabel = DialogPreset.this.instruments[p];
-                } else {
-                    sbAppend = new StringBuilder().append("🥁  ");
-                    strDrumLabel = DialogPreset.this.synth.drumLabel(p, DialogPreset.this.drums);
-                }
-                String str = sbAppend.append(strDrumLabel).toString();
+                String str = !DialogPreset.this.ifdrums.isChecked() ? (Fx.voiceEmoji(p) + "  " + DialogPreset.this.instruments[p]) : (Fx.DRUM_EMOJI + "  " + DialogPreset.this.synth.drumLabel(p, DialogPreset.this.drums));
                 button.setText(str);
             }
         });
@@ -256,7 +247,7 @@ public class DialogPreset extends XDialog {
                             @Override // android.widget.AdapterView.OnItemClickListener
                             public void onItemClick(AdapterView<?> arg0, View v3, int pos, long id) {
                                 DialogPreset.this.synth.setDrumKit(DialogPreset.this.chan, DialogPreset.this.synth.drumKitPreset(pos, DialogPreset.DFix));
-                                DialogPreset.this.program.setText("🥁  " + kitNames[pos]);
+                                DialogPreset.this.program.setText(Fx.DRUM_EMOJI + "  " + kitNames[pos]);
                                 ph[0].dismiss();
                             }
                         });
@@ -324,21 +315,11 @@ public class DialogPreset extends XDialog {
 
     @Override // net.duceng.xmidi.ui.XDialog, android.app.Dialog
     protected void onStart() {
-        StringBuilder sbAppend;
-        String strDrumLabel;
         setTitle(String.valueOf(getContext().getString(R.string.settings_channel)) + ": " + this.chan);
         this.ifmute.setChecked(this.synth.isMute(this.chan));
         this.ifdrums.setChecked(this.synth.getBank(this.chan) == Synth.DRUMS_BANK);
         this.program.setTag(0);
-        Button button = this.program;
-        if (this.ifdrums.isChecked()) {
-            sbAppend = new StringBuilder().append("🥁  ");
-            strDrumLabel = this.synth.drumLabel(this.synth.getPreset(this.chan), this.drums);
-        } else {
-            sbAppend = new StringBuilder().append(Fx.voiceEmoji(this.synth.getPreset(this.chan))).append("  ");
-            strDrumLabel = this.instruments[this.synth.getPreset(this.chan)];
-        }
-        button.setText(sbAppend.append(strDrumLabel).toString());
+        this.program.setText(this.ifdrums.isChecked() ? (Fx.DRUM_EMOJI + "  " + this.synth.drumLabel(this.synth.getPreset(this.chan), this.drums)) : (Fx.voiceEmoji(this.synth.getPreset(this.chan)) + "  " + this.instruments[this.synth.getPreset(this.chan)]));
         this.sfont.setText(this.synth.getFontFile(this.chan).getName());
         if (this.absoluteVolume) {
             this.volume_seek.setMax(127);

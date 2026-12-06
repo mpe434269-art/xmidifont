@@ -1,6 +1,6 @@
 package net.duceng.midi;
 
-/* JADX INFO: loaded from: classes9.dex */
+/* JADX INFO: loaded from: classes7.dex */
 public class MetaTimeSignature extends EventMeta {
     public static final byte DEFAULT_DENOMINATOR = 2;
     public static final byte DEFAULT_DIVISION = 8;

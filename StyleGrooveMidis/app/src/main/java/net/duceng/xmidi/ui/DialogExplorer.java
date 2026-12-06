@@ -1,22 +1,19 @@
 package net.duceng.xmidi.ui;
 
-import android.app.Activity;
 import android.content.Context;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
-import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.ListAdapter;
 import android.widget.ListView;
 import java.io.File;
 import net.duceng.xmidi.util.AdapterExplorer;
-import net.duceng.xmidi.util.Importer;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 
-/* JADX INFO: loaded from: classes5.dex */
+/* JADX INFO: loaded from: classes4.dex */
 public class DialogExplorer extends XDialog {
     private AdapterExplorer af;
     private OnSelectListener onSelectListener;
@@ -65,21 +62,21 @@ public class DialogExplorer extends XDialog {
             }
         });
         addAction(v);
-        Button imp = (Button) getLayoutInflater().inflate(R.layout.button, (ViewGroup) null);
+        android.widget.Button imp = (android.widget.Button) getLayoutInflater().inflate(R.layout.button, (ViewGroup) null);
         imp.setText("+ MIDI");
-        imp.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogExplorer.3
-            @Override // android.view.View.OnClickListener
+        imp.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v3) {
-                Activity a = Importer.activityOf(DialogExplorer.this.getContext());
+                android.app.Activity a = net.duceng.xmidi.util.Importer.activityOf(DialogExplorer.this.getContext());
                 if (a != null) {
                     DialogExplorer.this.dismiss();
-                    a.startActivityForResult(Importer.pickIntent(), Importer.REQ_MIDI);
+                    a.startActivityForResult(net.duceng.xmidi.util.Importer.pickIntent(), net.duceng.xmidi.util.Importer.REQ_MIDI);
                 }
             }
         });
         addAction(imp);
         this.settings = (ImageButton) findViewById(R.id.file_settings);
-        this.settings.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogExplorer.4
+        this.settings.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogExplorer.3
             private DialogTrack dialogTrack;
 
             @Override // android.view.View.OnClickListener

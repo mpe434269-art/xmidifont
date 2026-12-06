@@ -1,6 +1,11 @@
 package net.sourceforge.lame.mp3;
 
-/* JADX INFO: loaded from: classes8.dex */
+/**
+ * Global Type Definitions
+ *
+ * @author Ken
+ */
 public interface IIterationLoop {
-    void iteration_loop(LameGlobalFlags lameGlobalFlags, float[][] fArr, float[] fArr2, III_psy_ratio[][] iII_psy_ratioArr);
+  void iteration_loop(final LameGlobalFlags gfp, float pe[][],
+                      float ms_ratio[], III_psy_ratio ratio[][]);
 }

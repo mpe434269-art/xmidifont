@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Panel VOICE RIGHT (se usa dos veces en drums.xml con <include>) -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:background="@drawable/bg_voice"
+    android:clickable="true"
     android:paddingLeft="8dp"
     android:paddingTop="3dp"
     android:paddingRight="8dp"
     android:paddingBottom="3dp"
-    android:clickable="true"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
     <TextView
@@ -15,52 +16,52 @@
         style="@style/panel_title"/>
     <View
         android:id="@+id/voice_line"
-        android:layout_width="110dp"
-        android:layout_below="@+id/voice_title"
+        android:layout_below="@id/voice_title"
         android:layout_centerHorizontal="true"
+        android:layout_width="110dp"
         style="@style/panel_line"/>
     <TextView
-        android:textSize="20sp"
-        android:gravity="center"
         android:id="@+id/voice_icon"
         android:layout_width="38dp"
         android:layout_height="38dp"
+        android:layout_below="@id/voice_line"
+        android:layout_alignParentLeft="true"
         android:layout_marginTop="2dp"
-        android:text="������"
-        android:layout_below="@+id/voice_line"
-        android:layout_alignParentLeft="true"/>
+        android:gravity="center"
+        android:text="&#127929;"
+        android:textSize="20sp"/>
     <TextView
-        android:textSize="12sp"
-        android:textColor="@color/text_main"
-        android:ellipsize="end"
-        android:gravity="center_vertical"
         android:id="@+id/voice_name"
+        android:layout_toRightOf="@id/voice_icon"
+        android:layout_alignTop="@id/voice_icon"
+        android:layout_alignBottom="@id/voice_icon"
+        android:layout_marginLeft="8dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginLeft="8dp"
-        android:text="Acoustic Grand Piano"
+        android:gravity="center_vertical"
         android:maxLines="2"
-        android:layout_toRightOf="@+id/voice_icon"
-        android:layout_alignTop="@+id/voice_icon"
-        android:layout_alignBottom="@+id/voice_icon"/>
+        android:ellipsize="end"
+        android:text="Acoustic Grand Piano"
+        android:textColor="@color/text_main"
+        android:textSize="12sp"/>
     <ImageView
         android:id="@+id/voice_toggle"
-        android:padding="7dp"
         android:layout_width="30dp"
         android:layout_height="30dp"
+        android:layout_alignParentBottom="true"
+        android:layout_alignParentLeft="true"
+        android:padding="7dp"
         android:src="@drawable/sq_state"
         android:scaleType="fitCenter"
-        android:layout_alignParentLeft="true"
-        android:layout_alignParentBottom="true"
         android:contentDescription="Activar / desactivar voz"/>
     <TextView
-        android:textSize="10sp"
-        android:textColor="#b9b9b9"
         android:id="@+id/voice_vol"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:layout_alignParentRight="true"
         android:layout_marginBottom="3dp"
         android:text="VOL: +0"
-        android:layout_alignParentRight="true"
-        android:layout_alignParentBottom="true"/>
+        android:textColor="#b9b9b9"
+        android:textSize="10sp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
 </RelativeLayout>

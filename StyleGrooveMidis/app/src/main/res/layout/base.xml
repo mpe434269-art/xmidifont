@@ -19,8 +19,8 @@
             style="@style/btn_action"/>
         <ImageButton
             android:id="@+id/launcher"
-            android:padding="6dp"
             android:src="@drawable/ic_top_logo"
+            android:padding="6dp"
             android:scaleType="fitCenter"
             style="@style/btn_action"/>
         <Button

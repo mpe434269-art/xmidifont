@@ -1,27 +1,24 @@
 package net.sourceforge.lame.mp3;
 
-/* JADX INFO: loaded from: classes8.dex */
+/**
+ * Layer III side information.
+ *
+ * @author Ken
+ */
 public final class ScaleFac {
-    int[] l;
-    int[] psfb12;
-    int[] psfb21;
-    int[] s;
-
-    public ScaleFac() {
-        this.l = new int[23];
-        this.s = new int[14];
-        this.psfb21 = new int[7];
-        this.psfb12 = new int[7];
-    }
-
-    public ScaleFac(int[] arrL, int[] arrS, int[] arr21, int[] arr12) {
-        this.l = new int[23];
-        this.s = new int[14];
-        this.psfb21 = new int[7];
-        this.psfb12 = new int[7];
-        System.arraycopy(arrL, 0, this.l, 0, Math.min(arrL.length, this.l.length));
-        System.arraycopy(arrS, 0, this.s, 0, Math.min(arrS.length, this.s.length));
-        System.arraycopy(arr21, 0, this.psfb21, 0, Math.min(arr21.length, this.psfb21.length));
-        System.arraycopy(arr12, 0, this.psfb12, 0, Math.min(arr12.length, this.psfb12.length));
-    }
+  int[] l = new int[1 + Encoder.SBMAX_l];
+  int[] s = new int[1 + Encoder.SBMAX_s];
+  int[] psfb21 = new int[1 + Encoder.PSFB21];
+  int[] psfb12 = new int[1 + Encoder.PSFB12];
+  public ScaleFac() {
+  }
+  public ScaleFac(final int[] arrL, final int[] arrS, final int[] arr21,
+                  final int[] arr12) {
+    System.arraycopy(arrL, 0, l, 0, Math.min(arrL.length, l.length));
+    System.arraycopy(arrS, 0, s, 0, Math.min(arrS.length, s.length));
+    System.arraycopy(arr21, 0, psfb21, 0,
+        Math.min(arr21.length, psfb21.length));
+    System.arraycopy(arr12, 0, psfb12, 0,
+        Math.min(arr12.length, psfb12.length));
+  }
 }

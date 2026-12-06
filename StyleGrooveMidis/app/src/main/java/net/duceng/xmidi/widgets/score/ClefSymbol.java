@@ -9,7 +9,7 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import net.duceng.xsynth.R;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class ClefSymbol implements MusicSymbol {
     private static Bitmap bass;
     public static Bitmap treble;

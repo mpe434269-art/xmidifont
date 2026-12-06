@@ -2,7 +2,7 @@ package net.duceng.xmidi.widgets.score;
 
 import java.util.ArrayList;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class ClefMeasures {
     private ArrayList<Clef> clefs;
     private int measure;

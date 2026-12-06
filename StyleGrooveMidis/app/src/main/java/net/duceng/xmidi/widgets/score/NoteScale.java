@@ -1,6 +1,6 @@
 package net.duceng.xmidi.widgets.score;
 
-/* JADX INFO: loaded from: classes7.dex */
+/* JADX INFO: loaded from: classes6.dex */
 public class NoteScale {
     public static final int A = 0;
     public static final int Aflat = 11;

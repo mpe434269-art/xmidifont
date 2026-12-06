@@ -1,242 +1,339 @@
+/**
+ * Copyright (C) 1999-2010 The L.A.M.E. project
+ *
+ * Initially written by Michael Hipp, see also AUTHORS and README.
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Library General Public
+ * License as published by the Free Software Foundation; either
+ * version 2 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Library General Public License for more details.
+ *
+ * You should have received a copy of the GNU Library General Public
+ * License along with this library; if not, write to the
+ * Free Software Foundation, Inc., 59 Temple Place - Suite 330,
+ * Boston, MA 02111-1307, USA.
+ *
+ *
+ * Discrete Cosine Transform (DCT) for subband synthesis.
+ *
+ * @author Ken H�ndel
+ */
 package net.sourceforge.lame.mpg;
 
-import net.duceng.xsynth.Synth;
-
-/* JADX INFO: loaded from: classes3.dex */
 public class DCT64 {
-    public void dct64_1(float[] out0, int out0Pos, float[] out1, int out1Pos, float[] b1, int b2, float[] samples, int samplesPos, float[][] pnts) {
-        float[] costab = pnts[0];
-        b1[0] = samples[samplesPos + 0] + samples[samplesPos + 31];
-        b1[31] = (samples[samplesPos + 0] - samples[samplesPos + 31]) * costab[0];
-        b1[1] = samples[samplesPos + 1] + samples[samplesPos + 30];
-        b1[30] = (samples[samplesPos + 1] - samples[samplesPos + 30]) * costab[1];
-        b1[2] = samples[samplesPos + 2] + samples[samplesPos + 29];
-        b1[29] = (samples[samplesPos + 2] - samples[samplesPos + 29]) * costab[2];
-        b1[3] = samples[samplesPos + 3] + samples[samplesPos + 28];
-        b1[28] = (samples[samplesPos + 3] - samples[samplesPos + 28]) * costab[3];
-        b1[4] = samples[samplesPos + 4] + samples[samplesPos + 27];
-        b1[27] = (samples[samplesPos + 4] - samples[samplesPos + 27]) * costab[4];
-        b1[5] = samples[samplesPos + 5] + samples[samplesPos + 26];
-        b1[26] = (samples[samplesPos + 5] - samples[samplesPos + 26]) * costab[5];
-        b1[6] = samples[samplesPos + 6] + samples[samplesPos + 25];
-        b1[25] = (samples[samplesPos + 6] - samples[samplesPos + 25]) * costab[6];
-        b1[7] = samples[samplesPos + 7] + samples[samplesPos + 24];
-        b1[24] = (samples[samplesPos + 7] - samples[samplesPos + 24]) * costab[7];
-        b1[8] = samples[samplesPos + 8] + samples[samplesPos + 23];
-        b1[23] = (samples[samplesPos + 8] - samples[samplesPos + 23]) * costab[8];
-        b1[9] = samples[samplesPos + 9] + samples[samplesPos + 22];
-        b1[22] = (samples[samplesPos + 9] - samples[samplesPos + 22]) * costab[9];
-        b1[10] = samples[samplesPos + 10] + samples[samplesPos + 21];
-        b1[21] = (samples[samplesPos + 10] - samples[samplesPos + 21]) * costab[10];
-        b1[11] = samples[samplesPos + 11] + samples[samplesPos + 20];
-        b1[20] = (samples[samplesPos + 11] - samples[samplesPos + 20]) * costab[11];
-        b1[12] = samples[samplesPos + 12] + samples[samplesPos + 19];
-        b1[19] = (samples[samplesPos + 12] - samples[samplesPos + 19]) * costab[12];
-        b1[13] = samples[samplesPos + 13] + samples[samplesPos + 18];
-        b1[18] = (samples[samplesPos + 13] - samples[samplesPos + 18]) * costab[13];
-        b1[14] = samples[samplesPos + 14] + samples[samplesPos + 17];
-        b1[17] = (samples[samplesPos + 14] - samples[samplesPos + 17]) * costab[14];
-        b1[15] = samples[samplesPos + 15] + samples[samplesPos + 16];
-        b1[16] = (samples[samplesPos + 15] - samples[samplesPos + 16]) * costab[15];
-        float[] costab2 = pnts[1];
-        b1[b2 + 0] = b1[0] + b1[15];
-        b1[b2 + 15] = (b1[0] - b1[15]) * costab2[0];
-        b1[b2 + 1] = b1[1] + b1[14];
-        b1[b2 + 14] = (b1[1] - b1[14]) * costab2[1];
-        b1[b2 + 2] = b1[2] + b1[13];
-        b1[b2 + 13] = (b1[2] - b1[13]) * costab2[2];
-        b1[b2 + 3] = b1[3] + b1[12];
-        b1[b2 + 12] = (b1[3] - b1[12]) * costab2[3];
-        b1[b2 + 4] = b1[4] + b1[11];
-        b1[b2 + 11] = (b1[4] - b1[11]) * costab2[4];
-        b1[b2 + 5] = b1[5] + b1[10];
-        b1[b2 + 10] = (b1[5] - b1[10]) * costab2[5];
-        b1[b2 + 6] = b1[6] + b1[9];
-        b1[b2 + 9] = (b1[6] - b1[9]) * costab2[6];
-        b1[b2 + 7] = b1[7] + b1[8];
-        b1[b2 + 8] = (b1[7] - b1[8]) * costab2[7];
-        b1[b2 + 16] = b1[16] + b1[31];
-        b1[b2 + 31] = (b1[31] - b1[16]) * costab2[0];
-        b1[b2 + 17] = b1[17] + b1[30];
-        b1[b2 + 30] = (b1[30] - b1[17]) * costab2[1];
-        b1[b2 + 18] = b1[18] + b1[29];
-        b1[b2 + 29] = (b1[29] - b1[18]) * costab2[2];
-        b1[b2 + 19] = b1[19] + b1[28];
-        b1[b2 + 28] = (b1[28] - b1[19]) * costab2[3];
-        b1[b2 + 20] = b1[20] + b1[27];
-        b1[b2 + 27] = (b1[27] - b1[20]) * costab2[4];
-        b1[b2 + 21] = b1[21] + b1[26];
-        b1[b2 + 26] = (b1[26] - b1[21]) * costab2[5];
-        b1[b2 + 22] = b1[22] + b1[25];
-        b1[b2 + 25] = (b1[25] - b1[22]) * costab2[6];
-        b1[b2 + 23] = b1[23] + b1[24];
-        b1[b2 + 24] = (b1[24] - b1[23]) * costab2[7];
-        float[] costab3 = pnts[2];
-        b1[0] = b1[b2 + 0] + b1[b2 + 7];
-        b1[7] = (b1[b2 + 0] - b1[b2 + 7]) * costab3[0];
-        b1[1] = b1[b2 + 1] + b1[b2 + 6];
-        b1[6] = (b1[b2 + 1] - b1[b2 + 6]) * costab3[1];
-        b1[2] = b1[b2 + 2] + b1[b2 + 5];
-        b1[5] = (b1[b2 + 2] - b1[b2 + 5]) * costab3[2];
-        b1[3] = b1[b2 + 3] + b1[b2 + 4];
-        b1[4] = (b1[b2 + 3] - b1[b2 + 4]) * costab3[3];
-        b1[8] = b1[b2 + 8] + b1[b2 + 15];
-        b1[15] = (b1[b2 + 15] - b1[b2 + 8]) * costab3[0];
-        b1[9] = b1[b2 + 9] + b1[b2 + 14];
-        b1[14] = (b1[b2 + 14] - b1[b2 + 9]) * costab3[1];
-        b1[10] = b1[b2 + 10] + b1[b2 + 13];
-        b1[13] = (b1[b2 + 13] - b1[b2 + 10]) * costab3[2];
-        b1[11] = b1[b2 + 11] + b1[b2 + 12];
-        b1[12] = (b1[b2 + 12] - b1[b2 + 11]) * costab3[3];
-        b1[16] = b1[b2 + 16] + b1[b2 + 23];
-        b1[23] = (b1[b2 + 16] - b1[b2 + 23]) * costab3[0];
-        b1[17] = b1[b2 + 17] + b1[b2 + 22];
-        b1[22] = (b1[b2 + 17] - b1[b2 + 22]) * costab3[1];
-        b1[18] = b1[b2 + 18] + b1[b2 + 21];
-        b1[21] = (b1[b2 + 18] - b1[b2 + 21]) * costab3[2];
-        b1[19] = b1[b2 + 19] + b1[b2 + 20];
-        b1[20] = (b1[b2 + 19] - b1[b2 + 20]) * costab3[3];
-        b1[24] = b1[b2 + 24] + b1[b2 + 31];
-        b1[31] = (b1[b2 + 31] - b1[b2 + 24]) * costab3[0];
-        b1[25] = b1[b2 + 25] + b1[b2 + 30];
-        b1[30] = (b1[b2 + 30] - b1[b2 + 25]) * costab3[1];
-        b1[26] = b1[b2 + 26] + b1[b2 + 29];
-        b1[29] = (b1[b2 + 29] - b1[b2 + 26]) * costab3[2];
-        b1[27] = b1[b2 + 27] + b1[b2 + 28];
-        b1[28] = (b1[b2 + 28] - b1[b2 + 27]) * costab3[3];
-        float cos0 = pnts[3][0];
-        float cos1 = pnts[3][1];
-        b1[b2 + 0] = b1[0] + b1[3];
-        b1[b2 + 3] = (b1[0] - b1[3]) * cos0;
-        b1[b2 + 1] = b1[1] + b1[2];
-        b1[b2 + 2] = (b1[1] - b1[2]) * cos1;
-        b1[b2 + 4] = b1[4] + b1[7];
-        b1[b2 + 7] = (b1[7] - b1[4]) * cos0;
-        b1[b2 + 5] = b1[5] + b1[6];
-        b1[b2 + 6] = (b1[6] - b1[5]) * cos1;
-        b1[b2 + 8] = b1[8] + b1[11];
-        b1[b2 + 11] = (b1[8] - b1[11]) * cos0;
-        b1[b2 + 9] = b1[9] + b1[10];
-        b1[b2 + 10] = (b1[9] - b1[10]) * cos1;
-        b1[b2 + 12] = b1[12] + b1[15];
-        b1[b2 + 15] = (b1[15] - b1[12]) * cos0;
-        b1[b2 + 13] = b1[13] + b1[14];
-        b1[b2 + 14] = (b1[14] - b1[13]) * cos1;
-        b1[b2 + 16] = b1[16] + b1[19];
-        b1[b2 + 19] = (b1[16] - b1[19]) * cos0;
-        b1[b2 + 17] = b1[17] + b1[18];
-        b1[b2 + 18] = (b1[17] - b1[18]) * cos1;
-        b1[b2 + 20] = b1[20] + b1[23];
-        b1[b2 + 23] = (b1[23] - b1[20]) * cos0;
-        b1[b2 + 21] = b1[21] + b1[22];
-        b1[b2 + 22] = (b1[22] - b1[21]) * cos1;
-        b1[b2 + 24] = b1[24] + b1[27];
-        b1[b2 + 27] = (b1[24] - b1[27]) * cos0;
-        b1[b2 + 25] = b1[25] + b1[26];
-        b1[b2 + 26] = (b1[25] - b1[26]) * cos1;
-        b1[b2 + 28] = b1[28] + b1[31];
-        b1[b2 + 31] = (b1[31] - b1[28]) * cos0;
-        b1[b2 + 29] = b1[29] + b1[30];
-        b1[b2 + 30] = (b1[30] - b1[29]) * cos1;
-        float cos2 = pnts[4][0];
-        b1[0] = b1[b2 + 0] + b1[b2 + 1];
-        b1[1] = (b1[b2 + 0] - b1[b2 + 1]) * cos2;
-        b1[2] = b1[b2 + 2] + b1[b2 + 3];
-        b1[3] = (b1[b2 + 3] - b1[b2 + 2]) * cos2;
-        b1[2] = b1[2] + b1[3];
-        b1[4] = b1[b2 + 4] + b1[b2 + 5];
-        b1[5] = (b1[b2 + 4] - b1[b2 + 5]) * cos2;
-        b1[6] = b1[b2 + 6] + b1[b2 + 7];
-        b1[7] = (b1[b2 + 7] - b1[b2 + 6]) * cos2;
-        b1[6] = b1[6] + b1[7];
-        b1[4] = b1[4] + b1[6];
-        b1[6] = b1[6] + b1[5];
-        b1[5] = b1[5] + b1[7];
-        b1[8] = b1[b2 + 8] + b1[b2 + 9];
-        b1[9] = (b1[b2 + 8] - b1[b2 + 9]) * cos2;
-        b1[10] = b1[b2 + 10] + b1[b2 + 11];
-        b1[11] = (b1[b2 + 11] - b1[b2 + 10]) * cos2;
-        b1[10] = b1[10] + b1[11];
-        b1[12] = b1[b2 + 12] + b1[b2 + 13];
-        b1[13] = (b1[b2 + 12] - b1[b2 + 13]) * cos2;
-        b1[14] = b1[b2 + 14] + b1[b2 + 15];
-        b1[15] = (b1[b2 + 15] - b1[b2 + 14]) * cos2;
-        b1[14] = b1[14] + b1[15];
-        b1[12] = b1[12] + b1[14];
-        b1[14] = b1[14] + b1[13];
-        b1[13] = b1[13] + b1[15];
-        b1[16] = b1[b2 + 16] + b1[b2 + 17];
-        b1[17] = (b1[b2 + 16] - b1[b2 + 17]) * cos2;
-        b1[18] = b1[b2 + 18] + b1[b2 + 19];
-        b1[19] = (b1[b2 + 19] - b1[b2 + 18]) * cos2;
-        b1[18] = b1[18] + b1[19];
-        b1[20] = b1[b2 + 20] + b1[b2 + 21];
-        b1[21] = (b1[b2 + 20] - b1[b2 + 21]) * cos2;
-        b1[22] = b1[b2 + 22] + b1[b2 + 23];
-        b1[23] = (b1[b2 + 23] - b1[b2 + 22]) * cos2;
-        b1[22] = b1[22] + b1[23];
-        b1[20] = b1[20] + b1[22];
-        b1[22] = b1[22] + b1[21];
-        b1[21] = b1[21] + b1[23];
-        b1[24] = b1[b2 + 24] + b1[b2 + 25];
-        b1[25] = (b1[b2 + 24] - b1[b2 + 25]) * cos2;
-        b1[26] = b1[b2 + 26] + b1[b2 + 27];
-        b1[27] = (b1[b2 + 27] - b1[b2 + 26]) * cos2;
-        b1[26] = b1[26] + b1[27];
-        b1[28] = b1[b2 + 28] + b1[b2 + 29];
-        b1[29] = (b1[b2 + 28] - b1[b2 + 29]) * cos2;
-        b1[30] = b1[b2 + 30] + b1[b2 + 31];
-        b1[31] = (b1[b2 + 31] - b1[b2 + 30]) * cos2;
-        b1[30] = b1[30] + b1[31];
-        b1[28] = b1[28] + b1[30];
-        b1[30] = b1[30] + b1[29];
-        b1[29] = b1[29] + b1[31];
-        out0[out0Pos + 256] = b1[0];
-        out0[out0Pos + 192] = b1[4];
-        out0[out0Pos + Synth.WAH_PROGRAM] = b1[2];
-        out0[out0Pos + 64] = b1[6];
-        out0[out0Pos + 0] = b1[1];
-        out1[out1Pos + 0] = b1[1];
-        out1[out1Pos + 64] = b1[5];
-        out1[out1Pos + Synth.WAH_PROGRAM] = b1[3];
-        out1[out1Pos + 192] = b1[7];
-        b1[8] = b1[8] + b1[12];
-        out0[out0Pos + 224] = b1[8];
-        b1[12] = b1[12] + b1[10];
-        out0[out0Pos + 160] = b1[12];
-        b1[10] = b1[10] + b1[14];
-        out0[out0Pos + 96] = b1[10];
-        b1[14] = b1[14] + b1[9];
-        out0[out0Pos + 32] = b1[14];
-        b1[9] = b1[9] + b1[13];
-        out1[out1Pos + 32] = b1[9];
-        b1[13] = b1[13] + b1[11];
-        out1[out1Pos + 96] = b1[13];
-        b1[11] = b1[11] + b1[15];
-        out1[out1Pos + 160] = b1[11];
-        out1[out1Pos + 224] = b1[15];
-        b1[24] = b1[24] + b1[28];
-        out0[out0Pos + 240] = b1[16] + b1[24];
-        out0[out0Pos + 208] = b1[24] + b1[20];
-        b1[28] = b1[28] + b1[26];
-        out0[out0Pos + 176] = b1[20] + b1[28];
-        out0[out0Pos + 144] = b1[28] + b1[18];
-        b1[26] = b1[26] + b1[30];
-        out0[out0Pos + 112] = b1[18] + b1[26];
-        out0[out0Pos + 80] = b1[26] + b1[22];
-        b1[30] = b1[30] + b1[25];
-        out0[out0Pos + 48] = b1[22] + b1[30];
-        out0[out0Pos + 16] = b1[30] + b1[17];
-        b1[25] = b1[25] + b1[29];
-        out1[out1Pos + 16] = b1[17] + b1[25];
-        out1[out1Pos + 48] = b1[25] + b1[21];
-        b1[29] = b1[29] + b1[27];
-        out1[out1Pos + 80] = b1[21] + b1[29];
-        out1[out1Pos + 112] = b1[29] + b1[19];
-        b1[27] = b1[27] + b1[31];
-        out1[out1Pos + 144] = b1[19] + b1[27];
-        out1[out1Pos + 176] = b1[27] + b1[23];
-        out1[out1Pos + 208] = b1[23] + b1[31];
-        out1[out1Pos + 240] = b1[31];
+
+  public void dct64_1(float[] out0, int out0Pos, float[] out1, int out1Pos,
+                      float[] b1, int b2, float[] samples, int samplesPos, float[] pnts[]) {
+
+    {
+      float[] costab = pnts[0];
+
+      b1[0x00] = samples[samplesPos + 0x00] + samples[samplesPos + 0x1F];
+      b1[0x1F] = (samples[samplesPos + 0x00] - samples[samplesPos + 0x1F])
+          * costab[0x0];
+
+      b1[0x01] = samples[samplesPos + 0x01] + samples[samplesPos + 0x1E];
+      b1[0x1E] = (samples[samplesPos + 0x01] - samples[samplesPos + 0x1E])
+          * costab[0x1];
+
+      b1[0x02] = samples[samplesPos + 0x02] + samples[samplesPos + 0x1D];
+      b1[0x1D] = (samples[samplesPos + 0x02] - samples[samplesPos + 0x1D])
+          * costab[0x2];
+
+      b1[0x03] = samples[samplesPos + 0x03] + samples[samplesPos + 0x1C];
+      b1[0x1C] = (samples[samplesPos + 0x03] - samples[samplesPos + 0x1C])
+          * costab[0x3];
+
+      b1[0x04] = samples[samplesPos + 0x04] + samples[samplesPos + 0x1B];
+      b1[0x1B] = (samples[samplesPos + 0x04] - samples[samplesPos + 0x1B])
+          * costab[0x4];
+
+      b1[0x05] = samples[samplesPos + 0x05] + samples[samplesPos + 0x1A];
+      b1[0x1A] = (samples[samplesPos + 0x05] - samples[samplesPos + 0x1A])
+          * costab[0x5];
+
+      b1[0x06] = samples[samplesPos + 0x06] + samples[samplesPos + 0x19];
+      b1[0x19] = (samples[samplesPos + 0x06] - samples[samplesPos + 0x19])
+          * costab[0x6];
+
+      b1[0x07] = samples[samplesPos + 0x07] + samples[samplesPos + 0x18];
+      b1[0x18] = (samples[samplesPos + 0x07] - samples[samplesPos + 0x18])
+          * costab[0x7];
+
+      b1[0x08] = samples[samplesPos + 0x08] + samples[samplesPos + 0x17];
+      b1[0x17] = (samples[samplesPos + 0x08] - samples[samplesPos + 0x17])
+          * costab[0x8];
+
+      b1[0x09] = samples[samplesPos + 0x09] + samples[samplesPos + 0x16];
+      b1[0x16] = (samples[samplesPos + 0x09] - samples[samplesPos + 0x16])
+          * costab[0x9];
+
+      b1[0x0A] = samples[samplesPos + 0x0A] + samples[samplesPos + 0x15];
+      b1[0x15] = (samples[samplesPos + 0x0A] - samples[samplesPos + 0x15])
+          * costab[0xA];
+
+      b1[0x0B] = samples[samplesPos + 0x0B] + samples[samplesPos + 0x14];
+      b1[0x14] = (samples[samplesPos + 0x0B] - samples[samplesPos + 0x14])
+          * costab[0xB];
+
+      b1[0x0C] = samples[samplesPos + 0x0C] + samples[samplesPos + 0x13];
+      b1[0x13] = (samples[samplesPos + 0x0C] - samples[samplesPos + 0x13])
+          * costab[0xC];
+
+      b1[0x0D] = samples[samplesPos + 0x0D] + samples[samplesPos + 0x12];
+      b1[0x12] = (samples[samplesPos + 0x0D] - samples[samplesPos + 0x12])
+          * costab[0xD];
+
+      b1[0x0E] = samples[samplesPos + 0x0E] + samples[samplesPos + 0x11];
+      b1[0x11] = (samples[samplesPos + 0x0E] - samples[samplesPos + 0x11])
+          * costab[0xE];
+
+      b1[0x0F] = samples[samplesPos + 0x0F] + samples[samplesPos + 0x10];
+      b1[0x10] = (samples[samplesPos + 0x0F] - samples[samplesPos + 0x10])
+          * costab[0xF];
     }
+
+    {
+      float[] costab = pnts[1];
+
+      b1[b2 + 0x00] = b1[0x00] + b1[0x0F];
+      b1[b2 + 0x0F] = (b1[0x00] - b1[0x0F]) * costab[0];
+      b1[b2 + 0x01] = b1[0x01] + b1[0x0E];
+      b1[b2 + 0x0E] = (b1[0x01] - b1[0x0E]) * costab[1];
+      b1[b2 + 0x02] = b1[0x02] + b1[0x0D];
+      b1[b2 + 0x0D] = (b1[0x02] - b1[0x0D]) * costab[2];
+      b1[b2 + 0x03] = b1[0x03] + b1[0x0C];
+      b1[b2 + 0x0C] = (b1[0x03] - b1[0x0C]) * costab[3];
+      b1[b2 + 0x04] = b1[0x04] + b1[0x0B];
+      b1[b2 + 0x0B] = (b1[0x04] - b1[0x0B]) * costab[4];
+      b1[b2 + 0x05] = b1[0x05] + b1[0x0A];
+      b1[b2 + 0x0A] = (b1[0x05] - b1[0x0A]) * costab[5];
+      b1[b2 + 0x06] = b1[0x06] + b1[0x09];
+      b1[b2 + 0x09] = (b1[0x06] - b1[0x09]) * costab[6];
+      b1[b2 + 0x07] = b1[0x07] + b1[0x08];
+      b1[b2 + 0x08] = (b1[0x07] - b1[0x08]) * costab[7];
+
+      b1[b2 + 0x10] = b1[0x10] + b1[0x1F];
+      b1[b2 + 0x1F] = (b1[0x1F] - b1[0x10]) * costab[0];
+      b1[b2 + 0x11] = b1[0x11] + b1[0x1E];
+      b1[b2 + 0x1E] = (b1[0x1E] - b1[0x11]) * costab[1];
+      b1[b2 + 0x12] = b1[0x12] + b1[0x1D];
+      b1[b2 + 0x1D] = (b1[0x1D] - b1[0x12]) * costab[2];
+      b1[b2 + 0x13] = b1[0x13] + b1[0x1C];
+      b1[b2 + 0x1C] = (b1[0x1C] - b1[0x13]) * costab[3];
+      b1[b2 + 0x14] = b1[0x14] + b1[0x1B];
+      b1[b2 + 0x1B] = (b1[0x1B] - b1[0x14]) * costab[4];
+      b1[b2 + 0x15] = b1[0x15] + b1[0x1A];
+      b1[b2 + 0x1A] = (b1[0x1A] - b1[0x15]) * costab[5];
+      b1[b2 + 0x16] = b1[0x16] + b1[0x19];
+      b1[b2 + 0x19] = (b1[0x19] - b1[0x16]) * costab[6];
+      b1[b2 + 0x17] = b1[0x17] + b1[0x18];
+      b1[b2 + 0x18] = (b1[0x18] - b1[0x17]) * costab[7];
+    }
+
+    {
+      float[] costab = pnts[2];
+
+      b1[0x00] = b1[b2 + 0x00] + b1[b2 + 0x07];
+      b1[0x07] = (b1[b2 + 0x00] - b1[b2 + 0x07]) * costab[0];
+      b1[0x01] = b1[b2 + 0x01] + b1[b2 + 0x06];
+      b1[0x06] = (b1[b2 + 0x01] - b1[b2 + 0x06]) * costab[1];
+      b1[0x02] = b1[b2 + 0x02] + b1[b2 + 0x05];
+      b1[0x05] = (b1[b2 + 0x02] - b1[b2 + 0x05]) * costab[2];
+      b1[0x03] = b1[b2 + 0x03] + b1[b2 + 0x04];
+      b1[0x04] = (b1[b2 + 0x03] - b1[b2 + 0x04]) * costab[3];
+
+      b1[0x08] = b1[b2 + 0x08] + b1[b2 + 0x0F];
+      b1[0x0F] = (b1[b2 + 0x0F] - b1[b2 + 0x08]) * costab[0];
+      b1[0x09] = b1[b2 + 0x09] + b1[b2 + 0x0E];
+      b1[0x0E] = (b1[b2 + 0x0E] - b1[b2 + 0x09]) * costab[1];
+      b1[0x0A] = b1[b2 + 0x0A] + b1[b2 + 0x0D];
+      b1[0x0D] = (b1[b2 + 0x0D] - b1[b2 + 0x0A]) * costab[2];
+      b1[0x0B] = b1[b2 + 0x0B] + b1[b2 + 0x0C];
+      b1[0x0C] = (b1[b2 + 0x0C] - b1[b2 + 0x0B]) * costab[3];
+
+      b1[0x10] = b1[b2 + 0x10] + b1[b2 + 0x17];
+      b1[0x17] = (b1[b2 + 0x10] - b1[b2 + 0x17]) * costab[0];
+      b1[0x11] = b1[b2 + 0x11] + b1[b2 + 0x16];
+      b1[0x16] = (b1[b2 + 0x11] - b1[b2 + 0x16]) * costab[1];
+      b1[0x12] = b1[b2 + 0x12] + b1[b2 + 0x15];
+      b1[0x15] = (b1[b2 + 0x12] - b1[b2 + 0x15]) * costab[2];
+      b1[0x13] = b1[b2 + 0x13] + b1[b2 + 0x14];
+      b1[0x14] = (b1[b2 + 0x13] - b1[b2 + 0x14]) * costab[3];
+
+      b1[0x18] = b1[b2 + 0x18] + b1[b2 + 0x1F];
+      b1[0x1F] = (b1[b2 + 0x1F] - b1[b2 + 0x18]) * costab[0];
+      b1[0x19] = b1[b2 + 0x19] + b1[b2 + 0x1E];
+      b1[0x1E] = (b1[b2 + 0x1E] - b1[b2 + 0x19]) * costab[1];
+      b1[0x1A] = b1[b2 + 0x1A] + b1[b2 + 0x1D];
+      b1[0x1D] = (b1[b2 + 0x1D] - b1[b2 + 0x1A]) * costab[2];
+      b1[0x1B] = b1[b2 + 0x1B] + b1[b2 + 0x1C];
+      b1[0x1C] = (b1[b2 + 0x1C] - b1[b2 + 0x1B]) * costab[3];
+    }
+
+    {
+      final float cos0 = pnts[3][0];
+      final float cos1 = pnts[3][1];
+
+      b1[b2 + 0x00] = b1[0x00] + b1[0x03];
+      b1[b2 + 0x03] = (b1[0x00] - b1[0x03]) * cos0;
+      b1[b2 + 0x01] = b1[0x01] + b1[0x02];
+      b1[b2 + 0x02] = (b1[0x01] - b1[0x02]) * cos1;
+
+      b1[b2 + 0x04] = b1[0x04] + b1[0x07];
+      b1[b2 + 0x07] = (b1[0x07] - b1[0x04]) * cos0;
+      b1[b2 + 0x05] = b1[0x05] + b1[0x06];
+      b1[b2 + 0x06] = (b1[0x06] - b1[0x05]) * cos1;
+
+      b1[b2 + 0x08] = b1[0x08] + b1[0x0B];
+      b1[b2 + 0x0B] = (b1[0x08] - b1[0x0B]) * cos0;
+      b1[b2 + 0x09] = b1[0x09] + b1[0x0A];
+      b1[b2 + 0x0A] = (b1[0x09] - b1[0x0A]) * cos1;
+
+      b1[b2 + 0x0C] = b1[0x0C] + b1[0x0F];
+      b1[b2 + 0x0F] = (b1[0x0F] - b1[0x0C]) * cos0;
+      b1[b2 + 0x0D] = b1[0x0D] + b1[0x0E];
+      b1[b2 + 0x0E] = (b1[0x0E] - b1[0x0D]) * cos1;
+
+      b1[b2 + 0x10] = b1[0x10] + b1[0x13];
+      b1[b2 + 0x13] = (b1[0x10] - b1[0x13]) * cos0;
+      b1[b2 + 0x11] = b1[0x11] + b1[0x12];
+      b1[b2 + 0x12] = (b1[0x11] - b1[0x12]) * cos1;
+
+      b1[b2 + 0x14] = b1[0x14] + b1[0x17];
+      b1[b2 + 0x17] = (b1[0x17] - b1[0x14]) * cos0;
+      b1[b2 + 0x15] = b1[0x15] + b1[0x16];
+      b1[b2 + 0x16] = (b1[0x16] - b1[0x15]) * cos1;
+
+      b1[b2 + 0x18] = b1[0x18] + b1[0x1B];
+      b1[b2 + 0x1B] = (b1[0x18] - b1[0x1B]) * cos0;
+      b1[b2 + 0x19] = b1[0x19] + b1[0x1A];
+      b1[b2 + 0x1A] = (b1[0x19] - b1[0x1A]) * cos1;
+
+      b1[b2 + 0x1C] = b1[0x1C] + b1[0x1F];
+      b1[b2 + 0x1F] = (b1[0x1F] - b1[0x1C]) * cos0;
+      b1[b2 + 0x1D] = b1[0x1D] + b1[0x1E];
+      b1[b2 + 0x1E] = (b1[0x1E] - b1[0x1D]) * cos1;
+    }
+
+    {
+      final float cos0 = pnts[4][0];
+
+      b1[0x00] = b1[b2 + 0x00] + b1[b2 + 0x01];
+      b1[0x01] = (b1[b2 + 0x00] - b1[b2 + 0x01]) * cos0;
+      b1[0x02] = b1[b2 + 0x02] + b1[b2 + 0x03];
+      b1[0x03] = (b1[b2 + 0x03] - b1[b2 + 0x02]) * cos0;
+      b1[0x02] += b1[0x03];
+
+      b1[0x04] = b1[b2 + 0x04] + b1[b2 + 0x05];
+      b1[0x05] = (b1[b2 + 0x04] - b1[b2 + 0x05]) * cos0;
+      b1[0x06] = b1[b2 + 0x06] + b1[b2 + 0x07];
+      b1[0x07] = (b1[b2 + 0x07] - b1[b2 + 0x06]) * cos0;
+      b1[0x06] += b1[0x07];
+      b1[0x04] += b1[0x06];
+      b1[0x06] += b1[0x05];
+      b1[0x05] += b1[0x07];
+
+      b1[0x08] = b1[b2 + 0x08] + b1[b2 + 0x09];
+      b1[0x09] = (b1[b2 + 0x08] - b1[b2 + 0x09]) * cos0;
+      b1[0x0A] = b1[b2 + 0x0A] + b1[b2 + 0x0B];
+      b1[0x0B] = (b1[b2 + 0x0B] - b1[b2 + 0x0A]) * cos0;
+      b1[0x0A] += b1[0x0B];
+
+      b1[0x0C] = b1[b2 + 0x0C] + b1[b2 + 0x0D];
+      b1[0x0D] = (b1[b2 + 0x0C] - b1[b2 + 0x0D]) * cos0;
+      b1[0x0E] = b1[b2 + 0x0E] + b1[b2 + 0x0F];
+      b1[0x0F] = (b1[b2 + 0x0F] - b1[b2 + 0x0E]) * cos0;
+      b1[0x0E] += b1[0x0F];
+      b1[0x0C] += b1[0x0E];
+      b1[0x0E] += b1[0x0D];
+      b1[0x0D] += b1[0x0F];
+
+      b1[0x10] = b1[b2 + 0x10] + b1[b2 + 0x11];
+      b1[0x11] = (b1[b2 + 0x10] - b1[b2 + 0x11]) * cos0;
+      b1[0x12] = b1[b2 + 0x12] + b1[b2 + 0x13];
+      b1[0x13] = (b1[b2 + 0x13] - b1[b2 + 0x12]) * cos0;
+      b1[0x12] += b1[0x13];
+
+      b1[0x14] = b1[b2 + 0x14] + b1[b2 + 0x15];
+      b1[0x15] = (b1[b2 + 0x14] - b1[b2 + 0x15]) * cos0;
+      b1[0x16] = b1[b2 + 0x16] + b1[b2 + 0x17];
+      b1[0x17] = (b1[b2 + 0x17] - b1[b2 + 0x16]) * cos0;
+      b1[0x16] += b1[0x17];
+      b1[0x14] += b1[0x16];
+      b1[0x16] += b1[0x15];
+      b1[0x15] += b1[0x17];
+
+      b1[0x18] = b1[b2 + 0x18] + b1[b2 + 0x19];
+      b1[0x19] = (b1[b2 + 0x18] - b1[b2 + 0x19]) * cos0;
+      b1[0x1A] = b1[b2 + 0x1A] + b1[b2 + 0x1B];
+      b1[0x1B] = (b1[b2 + 0x1B] - b1[b2 + 0x1A]) * cos0;
+      b1[0x1A] += b1[0x1B];
+
+      b1[0x1C] = b1[b2 + 0x1C] + b1[b2 + 0x1D];
+      b1[0x1D] = (b1[b2 + 0x1C] - b1[b2 + 0x1D]) * cos0;
+      b1[0x1E] = b1[b2 + 0x1E] + b1[b2 + 0x1F];
+      b1[0x1F] = (b1[b2 + 0x1F] - b1[b2 + 0x1E]) * cos0;
+      b1[0x1E] += b1[0x1F];
+      b1[0x1C] += b1[0x1E];
+      b1[0x1E] += b1[0x1D];
+      b1[0x1D] += b1[0x1F];
+    }
+
+    out0[out0Pos + (0x10 * 16)] = b1[0x00];
+    out0[out0Pos + (0x10 * 12)] = b1[0x04];
+    out0[out0Pos + (0x10 * 8)] = b1[0x02];
+    out0[out0Pos + (0x10 * 4)] = b1[0x06];
+    out0[out0Pos + (0x10 * 0)] = b1[0x01];
+    out1[out1Pos + (0x10 * 0)] = b1[0x01];
+    out1[out1Pos + (0x10 * 4)] = b1[0x05];
+    out1[out1Pos + (0x10 * 8)] = b1[0x03];
+    out1[out1Pos + (0x10 * 12)] = b1[0x07];
+
+    b1[0x08] += b1[0x0C];
+    out0[out0Pos + (0x10 * 14)] = b1[0x08];
+    b1[0x0C] += b1[0x0a];
+    out0[out0Pos + (0x10 * 10)] = b1[0x0C];
+    b1[0x0A] += b1[0x0E];
+    out0[out0Pos + (0x10 * 6)] = b1[0x0A];
+    b1[0x0E] += b1[0x09];
+    out0[out0Pos + (0x10 * 2)] = b1[0x0E];
+    b1[0x09] += b1[0x0D];
+    out1[out1Pos + (0x10 * 2)] = b1[0x09];
+    b1[0x0D] += b1[0x0B];
+    out1[out1Pos + (0x10 * 6)] = b1[0x0D];
+    b1[0x0B] += b1[0x0F];
+    out1[out1Pos + (0x10 * 10)] = b1[0x0B];
+    out1[out1Pos + (0x10 * 14)] = b1[0x0F];
+
+    b1[0x18] += b1[0x1C];
+    out0[out0Pos + (0x10 * 15)] = b1[0x10] + b1[0x18];
+    out0[out0Pos + (0x10 * 13)] = b1[0x18] + b1[0x14];
+    b1[0x1C] += b1[0x1a];
+    out0[out0Pos + (0x10 * 11)] = b1[0x14] + b1[0x1C];
+    out0[out0Pos + (0x10 * 9)] = b1[0x1C] + b1[0x12];
+    b1[0x1A] += b1[0x1E];
+    out0[out0Pos + (0x10 * 7)] = b1[0x12] + b1[0x1A];
+    out0[out0Pos + (0x10 * 5)] = b1[0x1A] + b1[0x16];
+    b1[0x1E] += b1[0x19];
+    out0[out0Pos + (0x10 * 3)] = b1[0x16] + b1[0x1E];
+    out0[out0Pos + (0x10 * 1)] = b1[0x1E] + b1[0x11];
+    b1[0x19] += b1[0x1D];
+    out1[out1Pos + (0x10 * 1)] = b1[0x11] + b1[0x19];
+    out1[out1Pos + (0x10 * 3)] = b1[0x19] + b1[0x15];
+    b1[0x1D] += b1[0x1B];
+    out1[out1Pos + (0x10 * 5)] = b1[0x15] + b1[0x1D];
+    out1[out1Pos + (0x10 * 7)] = b1[0x1D] + b1[0x13];
+    b1[0x1B] += b1[0x1F];
+    out1[out1Pos + (0x10 * 9)] = b1[0x13] + b1[0x1B];
+    out1[out1Pos + (0x10 * 11)] = b1[0x1B] + b1[0x17];
+    out1[out1Pos + (0x10 * 13)] = b1[0x17] + b1[0x1F];
+    out1[out1Pos + (0x10 * 15)] = b1[0x1F];
+  }
+
 }

@@ -6,7 +6,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 
-/* JADX INFO: loaded from: classes6.dex */
+/* JADX INFO: loaded from: classes5.dex */
 public final class Immersive {
     private Immersive() {
     }
@@ -27,7 +27,6 @@ public final class Immersive {
                 if (c != null) {
                     c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
                     c.setSystemBarsBehavior(2);
-                    return;
                 }
                 return;
             }
