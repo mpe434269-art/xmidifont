@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content">
+    <Button
+        android:id="@+id/act_keyboard"
+        android:text="@string/keyboard"
+        android:drawableLeft="@drawable/ic_paino"
+        style="@style/btn_menu"/>
+    <ImageView style="@style/divider_h"/>
+    <Button
+        android:id="@+id/act_guitar"
+        android:text="@string/guitar"
+        android:drawableLeft="@drawable/ic_guitar"
+        style="@style/btn_menu"/>
+    <ImageView style="@style/divider_h"/>
+    <Button
+        android:id="@+id/act_drums"
+        android:text="@string/drums"
+        android:drawableLeft="@drawable/ic_drums"
+        style="@style/btn_menu"/>
+    <ImageView style="@style/divider_h"/>
+    <Button
+        android:id="@+id/act_metronome"
+        android:text="@string/metronome"
+        android:drawableLeft="@drawable/ic_metronome"
+        style="@style/btn_menu"/>
+    <ImageView style="@style/divider_h"/>
+</LinearLayout>

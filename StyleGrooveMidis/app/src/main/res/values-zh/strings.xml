@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about">关于</string>
+    <string name="app_abstract">XMidi是一个基于软波表的midi合成器, 提供键盘, 吉他, 打击乐, 节拍器模拟, 通道和音色库可以配置. &lt;br /&gt; &lt;br /&gt;工作目录位于: sdcard/net.duceng/XMidi. 更多的文件, 你可以从网上下载如下位置: &lt;br /&gt;Midi文件: ~/midi &lt;br /&gt;音色库文件: ~/sf2 &lt;br /&gt;节奏文件: ~/sty</string>
+    <string name="app_name">StyleGrooveMidi\'s</string>
+    <string name="cancel">取消</string>
+    <string name="chord">和弦</string>
+    <string name="chorus">和声</string>
+    <string name="contact">支持</string>
+    <string name="contact_content">XMidi的主页: &lt;a href=http://freesrc.net/zh/xmidi&gt;http://freesrc.net/zh/xmidi&lt;/a&gt;, 或者联系: &lt;a href=mailto:duceng@gmail.com&gt;duceng@gmail.com&lt;/a&gt;.</string>
+    <string name="copyright">版权</string>
+    <string name="copyright_content">Copyright 2015. 保留所有权利.</string>
+    <string name="delete">删除</string>
+    <string name="discard">丢弃</string>
+    <string name="drums">节奏</string>
+    <string name="drums_channel">鼓组通道</string>
+    <string name="exit">退出</string>
+    <string name="fixed">固定</string>
+    <string name="guitar">吉他</string>
+    <string name="instrument">乐器</string>
+    <string name="is_mute">是否静音</string>
+    <string name="keyboard">键盘</string>
+    <string name="metronome">节拍器</string>
+    <string name="metronome_note">节拍器音符</string>
+    <string name="metronome_velocity">节拍器力度</string>
+    <string name="output_gain">输出增益</string>
+    <string name="pan">平衡</string>
+    <string name="percussion">打击乐器</string>
+    <string name="polyphony">复音数</string>
+    <string name="process_init">复制文件到工作目录.</string>
+    <string name="rename">重命名</string>
+    <string name="resolution">分辨率</string>
+    <string name="reverb">混响</string>
+    <string name="rhythm">节奏</string>
+    <string name="save">保存</string>
+    <string name="select_file">选择文件</string>
+    <string name="settings">设置</string>
+    <string name="settings_channel">通道设置</string>
+    <string name="settings_midi">音乐设置</string>
+    <string name="settings_track">音轨设置</string>
+    <string name="sound_font">音色库</string>
+    <string name="sure">你确定吗</string>
+    <string name="sustain">保持</string>
+    <string name="tempo_bpm">速度 (BPM)</string>
+    <string name="thanks">致谢</string>
+    <string name="thanks_content">XMidi内的midi文件下载自: &lt;a href=http://www.piano-midi.de&gt;Bernd Krueger&lt;/a&gt;, 基于 &lt;a href=http://creativecommons.org/licenses/by-sa/3.0/de/deed.en&gt;CC-BY-SA&lt;/a&gt; 许可协议. &lt;br /&gt;默认的音色库文件是 TimGM6mb.sf2, 你可以从 &lt;a href=http://ocmnet.com/saxguru/Timidity.htm#sf2&gt;Tim Brechbill&lt;/a&gt; 处下载. &lt;br /&gt;这个程序部分使用了 FluidSynth, 其源代码可以从 &lt;a href=http://www.fluidsynth.org&gt;Fluidsynth&lt;/a&gt; 处下载. &lt;br /&gt;部分使用了 MidiSheetMusic, 其源代码可以从 &lt;a href=http://midisheetmusic.sourceforge.net&gt;Sourceforge&lt;/a&gt; 处下载.</string>
+    <string name="time_signature">拍子记号</string>
+    <string name="tonality">音调</string>
+    <string name="volume">音量</string>
+</resources>

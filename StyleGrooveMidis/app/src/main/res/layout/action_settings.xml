@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/action_keyboard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+    <Button
+        android:id="@+id/btn_settings_channel"
+        android:text="@string/settings_channel"
+        android:drawableLeft="@drawable/ic_settings_channel"
+        android:layout_weight="1"
+        style="@style/btn_action_txt"/>
+    <ImageView style="@style/divider_v"/>
+    <Button
+        android:id="@+id/btn_settings_midi"
+        android:text="@string/settings_midi"
+        android:drawableLeft="@drawable/ic_settings_midi"
+        android:layout_weight="1"
+        style="@style/btn_action_txt"/>
+</LinearLayout>

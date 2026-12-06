@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/action_main"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+    <ImageButton
+        android:id="@+id/explorer_keyboard"
+        android:src="@drawable/ic_paino"
+        android:layout_weight="1"
+        android:contentDescription="@string/keyboard"
+        style="@style/btn_action"/>
+    <ImageButton
+        android:id="@+id/explorer_guitar"
+        android:src="@drawable/ic_guitar"
+        android:layout_weight="1"
+        android:contentDescription="@string/guitar"
+        style="@style/btn_action"/>
+    <ImageButton
+        android:id="@+id/explorer_drums"
+        android:src="@drawable/ic_drums"
+        android:layout_weight="1"
+        android:contentDescription="@string/drums"
+        style="@style/btn_action"/>
+    <ImageButton
+        android:id="@+id/explorer_metronome"
+        android:src="@drawable/ic_metronome"
+        android:layout_weight="1"
+        android:contentDescription="@string/metronome"
+        style="@style/btn_action"/>
+</LinearLayout>

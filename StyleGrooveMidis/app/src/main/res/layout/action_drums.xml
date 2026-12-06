@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/action_drums"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+    <Button
+        android:id="@+id/drums_keyboard"
+        android:background="@drawable/bg_spinner"
+        android:layout_width="0dp"
+        android:text="Keyboard"
+        android:layout_weight="1"
+        style="@style/btn_action_txt"/>
+    <ImageView style="@style/divider_v"/>
+    <Button
+        android:id="@+id/drums_sustain"
+        android:layout_width="wrap_content"
+        android:text="Sus"
+        style="@style/btn_action_txt"/>
+    <ImageView style="@style/divider_v"/>
+    <ImageButton
+        android:id="@+id/drums_lock"
+        android:src="@drawable/btn_scroll"
+        style="@style/btn_action"/>
+    <ImageView style="@style/divider_v"/>
+    <Button
+        android:id="@+id/drums_extra"
+        android:layout_width="wrap_content"
+        android:text="FUNC"
+        style="@style/btn_action_txt"/>
+    <ImageView style="@style/divider_v"/>
+    <ImageButton
+        android:id="@+id/drums_auto"
+        android:src="@drawable/btn_auto"
+        style="@style/btn_action"/>
+</LinearLayout>
