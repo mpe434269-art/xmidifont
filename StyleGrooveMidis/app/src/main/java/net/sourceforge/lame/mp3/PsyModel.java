@@ -2405,6 +2405,8 @@ public class PsyModel {
                 if (i6 >= 0) {
                     float[] fArr3 = gfc.ATH.eql_w;
                     fArr3[i6] = fArr3[i6] * eql_balance2;
+                } else {
+                    break;
                 }
             }
         }

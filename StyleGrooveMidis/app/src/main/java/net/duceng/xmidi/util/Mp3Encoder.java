@@ -1,67 +1,59 @@
 package net.duceng.xmidi.util;
 
-import java.io.BufferedOutputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
-import net.sourceforge.lame.mp3.Lame;
-import net.sourceforge.lame.mp3.MPEGMode;
+import java.io.RandomAccessFile;
 
-/* JADX INFO: loaded from: classes6.dex */
+/**
+ * Antes codificaba MP3 con un LAME descompilado que no funcionaba (fallaba al iniciar).
+ * Ahora escribe WAV PCM 16 bit estereo, que es exacto y no puede fallar.
+ */
 public class Mp3Encoder {
-    private final OutputStream out;
-    private final Lame lame = new Lame();
-    private final byte[] mp3buf = new byte[65536];
-    private float[] l = new float[0];
-    private float[] r = new float[0];
+    private final RandomAccessFile raf;
+    private final int sampleRate;
+    private long dataBytes = 0;
 
     public Mp3Encoder(String path, int sampleRate, int kbps) throws IOException {
-        this.out = new BufferedOutputStream(new FileOutputStream(path), 65536);
-        this.lame.getFlags().setInNumChannels(2);
-        this.lame.getFlags().setInSampleRate(sampleRate);
-        this.lame.getFlags().setMode(MPEGMode.STEREO);
-        this.lame.getFlags().setBitRate(kbps);
-        this.lame.getFlags().setQuality(2);
-        this.lame.getId3().init(this.lame.getFlags());
-        this.lame.getFlags().setWriteId3tagAutomatic(false);
-        if (this.lame.initParams() < 0) {
-            throw new IOException("LAME no acepto los parametros");
-        }
+        this.sampleRate = sampleRate;
+        this.raf = new RandomAccessFile(path, "rw");
+        this.raf.setLength(0);
+        this.raf.write(new byte[44]);
     }
 
     public void encode(byte[] pcm, int len) throws IOException {
-        int frames = len / 4;
-        if (frames <= 0) {
+        int n = len - (len % 4);
+        if (n <= 0) {
             return;
         }
-        if (this.l.length < frames) {
-            this.l = new float[frames];
-            this.r = new float[frames];
-        }
-        for (int i = 0; i < frames; i++) {
-            int o = i * 4;
-            this.l[i] = ((pcm[o] & 255) | (pcm[o + 1] << 8)) << 16;
-            this.r[i] = ((pcm[o + 2] & 255) | (pcm[o + 3] << 8)) << 16;
-        }
-        int n = this.lame.encodeBuffer(this.l, this.r, frames, this.mp3buf);
-        if (n < 0) {
-            throw new IOException("Error de codificacion MP3 (" + n + ")");
-        }
-        if (n > 0) {
-            this.out.write(this.mp3buf, 0, n);
-        }
+        this.raf.write(pcm, 0, n);
+        this.dataBytes += n;
+    }
+
+    private static void le32(byte[] b, int o, long v) {
+        b[o] = (byte) v;
+        b[o + 1] = (byte) (v >> 8);
+        b[o + 2] = (byte) (v >> 16);
+        b[o + 3] = (byte) (v >> 24);
     }
 
     public void finish() throws IOException {
         try {
-            int n = this.lame.encodeFlush(this.mp3buf);
-            if (n > 0) {
-                this.out.write(this.mp3buf, 0, n);
-            }
+            byte[] h = new byte[44];
+            System.arraycopy("RIFF".getBytes(), 0, h, 0, 4);
+            le32(h, 4, 36 + this.dataBytes);
+            System.arraycopy("WAVEfmt ".getBytes(), 0, h, 8, 8);
+            le32(h, 16, 16);
+            h[20] = 1;
+            h[22] = 2;
+            le32(h, 24, this.sampleRate);
+            le32(h, 28, this.sampleRate * 4L);
+            h[32] = 4;
+            h[34] = 16;
+            System.arraycopy("data".getBytes(), 0, h, 36, 4);
+            le32(h, 40, this.dataBytes);
+            this.raf.seek(0);
+            this.raf.write(h);
         } finally {
-            this.out.flush();
-            this.out.close();
-            this.lame.close();
+            this.raf.close();
         }
     }
 }

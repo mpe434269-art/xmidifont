@@ -109,7 +109,7 @@ public class RecorderService extends Service {
         if (!dir.exists() && !dir.mkdirs()) {
             throw new IllegalStateException("No se pudo crear " + dir);
         }
-        final File out = new File(dir, "Grabacion_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".mp3");
+        final File out = new File(dir, "Grabacion_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".wav");
         final Mp3Encoder enc = new Mp3Encoder(out.getAbsolutePath(), SAMPLE_RATE, 256);
         this.stopFlag = false;
         running = true;
