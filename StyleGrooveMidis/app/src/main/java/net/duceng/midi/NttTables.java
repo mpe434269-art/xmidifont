@@ -62,7 +62,10 @@ final class NttTables {
         }
         int ntr = sc.noteRule;
         int ntt = sc.noteTable & 127;
-        if ((ntr != 0 && ntr != 1) || ntt < 1 || ntt > 8) {
+        // Solo Root Trans. Root Fixed no se resuelve con estas tablas (estan calculadas sobre la misma tonica:
+        // dejarian el acorde siempre en Do) y el metodo anterior ya lo hace bien. El bajo tambien usa el
+        // metodo anterior: la tabla de acorde dejaba sus notas repetidas y le quitaba el movimiento.
+        if (ntr != 0 || ntt < 1 || ntt > 8 || sc.destination == 10) {
             return -1;
         }
         int src = sc.chord;
@@ -71,24 +74,51 @@ final class NttTables {
             return -1;
         }
         int table;
-        switch (ntt) {
-            case 1:
-                table = 0;
-                break;
-            case 2:
-                table = 1;
-                break;
-            case 3:
-            case 4:
-                table = 3;
-                break;
-            case 5:
-            case 6:
-                table = 4;
-                break;
-            default:
-                table = 5;
-                break;
+        if (sc.ctb2Numbering) {
+            // Ctb2 (SFF2): 1 Melody, 2 Chord, 3/4 Melodic Minor, 5/6 Harmonic Minor, 7/8 Natural Minor (09/0A Dorian: sin tabla)
+            switch (ntt) {
+                case 1:
+                    table = 0;
+                    break;
+                case 2:
+                    table = 1;
+                    break;
+                case 3:
+                case 4:
+                    table = 3;
+                    break;
+                case 5:
+                case 6:
+                    table = 4;
+                    break;
+                case 7:
+                case 8:
+                    table = 5;
+                    break;
+                default:
+                    return -1;
+            }
+        } else {
+            // Ctab (SFF1): 1 Melody, 2 Chord, 3 Bass, 4 Melodic Minor, 5 Harmonic Minor
+            switch (ntt) {
+                case 1:
+                    table = 0;
+                    break;
+                case 2:
+                    table = 1;
+                    break;
+                case 3:
+                    table = 2;
+                    break;
+                case 4:
+                    table = 3;
+                    break;
+                case 5:
+                    table = 4;
+                    break;
+                default:
+                    return -1;
+            }
         }
         int srcRoot = sc.root & 255;
         if (srcRoot > 11) {

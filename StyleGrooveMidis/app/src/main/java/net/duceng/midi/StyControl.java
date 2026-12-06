@@ -27,6 +27,7 @@ public class StyControl {
     protected byte root;
     protected byte source;
     protected boolean v2;
+    protected boolean ctb2Numbering; // true: NTT con la numeracion de Ctb2 (SFF2); false: numeracion de Ctab (SFF1: 3 = Bass)
     protected int split1;
     protected int split2;
     protected StyControl[] subs;
@@ -50,6 +51,7 @@ public class StyControl {
         System.arraycopy(data, 13, this.chordMute, 0, this.chordMute.length);
         this.root = data[18];
         this.chord = data[19];
+        this.ctb2Numbering = v2;
         this.v2 = v2 && data.length >= 40;
         if (this.v2) {
             // Ctb2: tres tramos de teclado (bajo / medio / alto), cada uno con su NTR, NTT, high key, limites y RTR
@@ -93,6 +95,7 @@ public class StyControl {
         this.editable = base.editable;
         this.root = base.root;
         this.chord = base.chord;
+        this.ctb2Numbering = base.ctb2Numbering;
         this.noteRule = d[o];
         this.noteTable = (byte) (d[o + 1] & 0x7F);
         this.highkey = d[o + 2];

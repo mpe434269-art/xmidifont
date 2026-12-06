@@ -46,3 +46,7 @@ descargas el APK en *Artifacts ▸ XMidi-debug-apk*.
 - Reporte de cierres inesperados: Download/StyleGroove_crash.txt (CrashApp).
 - Master (xmaster.h) reajustado con grabaciones del mismo ritmo (app sin master vs Yamaha SX600): mas graves (38/70/125 Hz), menos medios (330/800 Hz), menos presencia en 3,2 kHz, compresor 2:1 con ganancia 6 dB y saturacion suave 1,5. Resultado simulado en escritorio: nivel -15,6 dBFS (Yamaha -15,4), factor de cresta 15 dB (Yamaha 15,4), bandas de 1/3 de octava a +-3 dB salvo 40 Hz (+5).
 - libxmaster.so recompilado con clang (sin NDK) con los mismos imports/exports que antes. No probado en dispositivo.
+
+## Version 3.1
+- NTT exacto restringido a Root Trans y fuera del bajo (con Root Fixed dejaba los acordes del piano siempre en Do; en el bajo repetia notas). Se usa el metodo anterior en esos casos.
+- Master: compresor mas suave (umbral -20 dB, 1,6:1, ataque 30 ms, ganancia 4 dB), saturacion 1,2 y graves +3 dB (38/70/125 Hz). Antes la saturacion fuerte y el compresor rapido hundian el bajo en los remates.
