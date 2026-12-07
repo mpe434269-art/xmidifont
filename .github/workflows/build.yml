@@ -9,57 +9,45 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Igual que el workflow del zip original: JDK 17, Gradle 8.7 y assembleDebug
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
 
-      - name: Preparar variantes (distinto id de paquete)
+      - name: Preparar variantes (distinto id de paquete para que convivan)
         run: |
           mkdir -p v out
-          # B = version actual
-          cp -r StyleGrooveMidis v/B
-          # A = codigo original exacto (sin ningun cambio mio)
-          cp -r StyleGrooveMidis v/A
-          rm -rf v/A/app/src/main/java v/A/app/src/main/resources
-          cp -r variants/A/java v/A/app/src/main/java
-          cp variants/A/AndroidManifest.xml v/A/app/src/main/AndroidManifest.xml
-          # C = actual pero sin la guarda del bajo
-          cp -r StyleGrooveMidis v/C
-          sed -i 's/BASS_GUARD = true/BASS_GUARD = false/' v/C/app/src/main/java/net/duceng/xsynth/Synth.java
-          for x in A B C; do
-            sed -i "s/applicationId 'net.duceng.xsynth'/applicationId 'net.duceng.xsynth.$(echo $x | tr A-Z a-z)'/" v/$x/app/build.gradle
-            sed -i "s/<string name=\"app_name\">StyleGrooveMidi\\\\'s/<string name=\"app_name\">SGM $x/" v/$x/app/src/main/res/values/strings.xml
-          done
-          grep -h "app_name" v/*/app/src/main/res/values/strings.xml
-          grep -h "applicationId" v/*/app/build.gradle
+          # D = version buena + hi-hat/ride/crash, compilada como el original (debug)
+          cp -r StyleGrooveMidis v/D
+          # M = igual que D pero con la masterizacion nativa apagada por defecto (prueba para el bajo)
+          cp -r StyleGrooveMidis v/M
+          grep -rl 'xmaster_on' v/M/app/src/main/java | xargs sed -i 's/"xmaster_on", true/"xmaster_on", false/g'
+          grep -rn 'xmaster_on' v/M/app/src/main/java
+          sed -i "s/applicationId 'net.duceng.xsynth'/applicationId 'net.duceng.xsynth.d'/" v/D/app/build.gradle
+          sed -i "s/applicationId 'net.duceng.xsynth'/applicationId 'net.duceng.xsynth.m'/" v/M/app/build.gradle
+          sed -i "s/<string name=\"app_name\">StyleGrooveMidi\\\\'s/<string name=\"app_name\">SGM D/" v/D/app/src/main/res/values/strings.xml
+          sed -i "s/<string name=\"app_name\">StyleGrooveMidi\\\\'s/<string name=\"app_name\">SGM M/" v/M/app/src/main/res/values/strings.xml
+          grep -h "app_name" v/D/app/src/main/res/values/strings.xml v/M/app/src/main/res/values/strings.xml
+          grep -h "applicationId" v/D/app/build.gradle v/M/app/build.gradle
 
-      - name: Compilar A
-        working-directory: v/A
-        run: gradle assembleRelease --no-daemon
-      - name: Compilar B
-        working-directory: v/B
-        run: gradle assembleRelease --no-daemon
-      - name: Compilar C
-        working-directory: v/C
-        run: gradle assembleRelease --no-daemon
+      - name: Compilar D
+        working-directory: v/D
+        run: gradle assembleDebug --no-daemon
+      - name: Compilar M
+        working-directory: v/M
+        run: gradle assembleDebug --no-daemon
 
       - name: Recoger APKs
         run: |
-          cp v/A/app/build/outputs/apk/release/app-release.apk out/SGM_A_original.apk
-          cp v/B/app/build/outputs/apk/release/app-release.apk out/SGM_B_actual.apk
-          cp v/C/app/build/outputs/apk/release/app-release.apk out/SGM_C_sin_guarda.apk
-          cp v/B/app/build/outputs/apk/release/app-release.apk StyleGrooveMidis.apk
+          cp v/D/app/build/outputs/apk/debug/app-debug.apk out/SGM_D_debug.apk
+          cp v/M/app/build/outputs/apk/debug/app-debug.apk out/SGM_M_debug_sin_master.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: StyleGrooveMidis-apk
-          path: StyleGrooveMidis.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SGM-variantes-ABC
           path: out/*.apk

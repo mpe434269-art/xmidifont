@@ -40,27 +40,10 @@ descargas el APK en *Artifacts ▸ XMidi-debug-apk*.
 - Cambio de ritmo en vivo: el volumen baja ~130 ms antes de cambiar y el estilo nuevo entra con rampa de ~280 ms (sin cortes secos).
 - Master: la grabacion completa mostraba 4-5 dB de menos en 2-8 kHz y 4 dB en 250-500 Hz. Se subieron esos tramos, compresion mas suave (relacion 1,6), estereo en graves desde 90 Hz y panoramas de acordes mas abiertos.
 
-## Version 3 (base original + mejoras)
-- Base: el proyecto original (codigo fuente real, no la reconstruccion descompilada). Mantiene LAME real para grabar MP3, libxmaster y todos los ajustes anteriores.
-- Tablas NTT exactas de Yamaha (NttTables + ntt_tables.bin, portadas de sra, AGPLv3) para las notas que no pasan por el ajuste de acordes.
-- Reporte de cierres inesperados: Download/StyleGroove_crash.txt (CrashApp).
-- Master (xmaster.h) reajustado con grabaciones del mismo ritmo (app sin master vs Yamaha SX600): mas graves (38/70/125 Hz), menos medios (330/800 Hz), menos presencia en 3,2 kHz, compresor 2:1 con ganancia 6 dB y saturacion suave 1,5. Resultado simulado en escritorio: nivel -15,6 dBFS (Yamaha -15,4), factor de cresta 15 dB (Yamaha 15,4), bandas de 1/3 de octava a +-3 dB salvo 40 Hz (+5).
-- libxmaster.so recompilado con clang (sin NDK) con los mismos imports/exports que antes. No probado en dispositivo.
-
-## Version 3.1
-- NTT exacto restringido a Root Trans y fuera del bajo (con Root Fixed dejaba los acordes del piano siempre en Do; en el bajo repetia notas). Se usa el metodo anterior en esos casos.
-- Master: compresor mas suave (umbral -20 dB, 1,6:1, ataque 30 ms, ganancia 4 dB), saturacion 1,2 y graves +3 dB (38/70/125 Hz). Antes la saturacion fuerte y el compresor rapido hundian el bajo en los remates.
-
-## Version 3.2
-- Ride Bell (tecla 53) con su propio canal (5) con el mismo kit y envio de reverb/chorus a 0.
-- Open hi-hat un poco mas fuerte (HAT_TRIM 0.64 -> 0.74; kit sin hi-hat propio 0.58 -> 0.68).
-- Bajo (programas 32-39): siempre banco GM 0 y sin oscurecer el filtro (para el Electric Finger Bass mudo con Yamaha SX700 GM).
-
-## Version 3.3 (bajo mudo con algunos soundfonts)
-- Sf2Info: lector minimo de SoundFont 2 (solo pdta) que dice que teclas/velocidades suenan de verdad en el preset del bajo.
-- Guarda del bajo (canal 10): si el estilo pide una nota que el preset no tiene, se sube/baja una octava; velocidad limitada al rango con muestras; si el preset no tiene muestras que suenen se usa otro bajo del mismo banco.
-- Diagnostico: Download/StyleGroove_bajo.txt con el preset real del bajo (zonas, teclas, velocidades).
-
-## Version 3.4 (vuelta al audio de la version que si sonaba el bajo)
-- Revertido a la version anterior: master (xmaster.h y libxmaster.so), filtro del bajo (SoundStudio) y sin tablas NTT en StySection (NttTables.java queda sin usar). Tambien se quito el banco GM 0 forzado del bajo.
-- Se conservan: ride bell seco, open hi-hat mas fuerte, CrashApp, guarda de bajo con Sf2Info y diagnostico Download/StyleGroove_bajo.txt.
+## Version 3.5 (base: la version que si sonaba el bajo)
+- Base: exactamente el zip "bueno" (mismo codigo, mismo master libxmaster, mismo SoundStudio, sin tablas NTT, sin guarda del bajo).
+- Anadido: Ride Bell (tecla 53) seco en su propio canal (5): mismo kit, envio de reverb/chorus a 0.
+- Anadido: open hi-hat un poco mas fuerte (HAT_TRIM 0.64 -> 0.74; kit sin hi-hat propio 0.58 -> 0.68).
+- Anadido: reporte de cierres inesperados (Download/StyleGroove_crash.txt).
+- No se toca nada del bajo (canal 10), ni el master, ni el filtro de tono.
+- Compilacion igual que el proyecto original: assembleDebug con JDK 17.
