@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <gradient android:angle="270" android:startColor="#7a6a44" android:endColor="#3a3222"/>
+                    <stroke android:width="1dp" android:color="@color/gold"/>
+                    <corners android:radius="8dp"/>
+                </shape>
+            </item>
+            <item android:gravity="top|center_horizontal" android:top="5dp" android:width="22dp" android:height="4dp">
+                <shape android:shape="rectangle"><solid android:color="#9fd8ff"/><corners android:radius="2dp"/></shape>
+            </item>
+        </layer-list>
+    </item>
+    <item android:state_selected="true">
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <gradient android:angle="270" android:startColor="#7a4d0b" android:endColor="#3d2503"/>
+                    <stroke android:width="2dp" android:color="@color/orange"/>
+                    <corners android:radius="8dp"/>
+                </shape>
+            </item>
+            <item android:gravity="top|center_horizontal" android:top="5dp" android:width="22dp" android:height="4dp">
+                <shape android:shape="rectangle"><solid android:color="@color/orange"/><corners android:radius="2dp"/></shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <gradient android:angle="270" android:startColor="#46464a" android:centerColor="#26262a" android:endColor="#101012"/>
+                    <stroke android:width="1dp" android:color="#6b5f3e"/>
+                    <corners android:radius="8dp"/>
+                </shape>
+            </item>
+            <item android:gravity="top|center_horizontal" android:top="5dp" android:width="22dp" android:height="4dp">
+                <shape android:shape="rectangle"><solid android:color="#2f8cff"/><corners android:radius="2dp"/></shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

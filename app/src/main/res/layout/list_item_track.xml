@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="horizontal"
+    android:descendantFocusability="blocksDescendants"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+    <CheckBox
+        android:layout_gravity="center_vertical"
+        android:id="@+id/track_check"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:button="@drawable/btn_checkbox"/>
+    <TextView
+        android:gravity="center"
+        android:layout_gravity="center_vertical"
+        android:id="@+id/track_num"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="15"
+        android:minEms="2"/>
+    <Button
+        android:gravity="center"
+        android:id="@+id/track_name"
+        android:background="@drawable/bg_spinner"
+        android:padding="0dp"
+        android:layout_width="0dp"
+        android:text="Name"
+        android:layout_weight="1"
+        style="@style/btn_action_txt"/>
+    <Button
+        android:id="@+id/track_channel"
+        android:background="@drawable/bg_spinner"
+        android:text="0"
+        style="@style/btn_action_txt"/>
+</LinearLayout>

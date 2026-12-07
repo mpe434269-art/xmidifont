@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Panel VOICE RIGHT (se usa dos veces en drums.xml con <include>) -->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:background="@drawable/bg_voice"
+    android:clickable="true"
+    android:paddingLeft="8dp"
+    android:paddingTop="3dp"
+    android:paddingRight="8dp"
+    android:paddingBottom="3dp"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <TextView
+        android:id="@+id/voice_title"
+        android:text="VOICE RIGHT"
+        android:layout_centerHorizontal="true"
+        style="@style/panel_title"/>
+    <View
+        android:id="@+id/voice_line"
+        android:layout_below="@id/voice_title"
+        android:layout_centerHorizontal="true"
+        android:layout_width="110dp"
+        style="@style/panel_line"/>
+    <TextView
+        android:id="@+id/voice_icon"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_below="@id/voice_line"
+        android:layout_alignParentLeft="true"
+        android:layout_marginTop="2dp"
+        android:gravity="center"
+        android:text="&#127929;"
+        android:textSize="20sp"/>
+    <TextView
+        android:id="@+id/voice_name"
+        android:layout_toRightOf="@id/voice_icon"
+        android:layout_alignTop="@id/voice_icon"
+        android:layout_alignBottom="@id/voice_icon"
+        android:layout_marginLeft="8dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:text="Acoustic Grand Piano"
+        android:textColor="@color/text_main"
+        android:textSize="12sp"/>
+    <ImageView
+        android:id="@+id/voice_toggle"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_alignParentBottom="true"
+        android:layout_alignParentLeft="true"
+        android:padding="7dp"
+        android:src="@drawable/sq_state"
+        android:scaleType="fitCenter"
+        android:contentDescription="Activar / desactivar voz"/>
+    <TextView
+        android:id="@+id/voice_vol"
+        android:layout_alignParentBottom="true"
+        android:layout_alignParentRight="true"
+        android:layout_marginBottom="3dp"
+        android:text="VOL: +0"
+        android:textColor="#b9b9b9"
+        android:textSize="10sp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"/>
+</RelativeLayout>

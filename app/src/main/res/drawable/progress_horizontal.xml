@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape>
+            <corners android:radius="5dp"/>
+            <gradient
+                android:startColor="#ff9d9e9d"
+                android:endColor="#ff747674"
+                android:angle="270"
+                android:centerY="0.75"
+                android:centerColor="#ff5a5d5a"/>
+        </shape>
+    </item>
+    <item android:id="@android:id/secondaryProgress">
+        <clip>
+            <shape>
+                <corners android:radius="5dp"/>
+                <gradient
+                    android:startColor="#807fa87f"
+                    android:endColor="#806f986f"
+                    android:angle="270"
+                    android:centerY="0.75"
+                    android:centerColor="#805f885f"/>
+            </shape>
+        </clip>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape>
+                <corners android:radius="5dp"/>
+                <gradient
+                    android:startColor="#8033b5e5"
+                    android:endColor="#8023a5d5"
+                    android:angle="270"
+                    android:centerY="0.75"
+                    android:centerColor="#801395c5"/>
+            </shape>
+        </clip>
+    </item>
+</layer-list>

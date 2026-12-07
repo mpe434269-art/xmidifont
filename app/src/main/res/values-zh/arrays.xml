@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <array name="file_actions">
+        <item>打开</item>
+        <item>重命名</item>
+        <item>删除</item>
+    </array>
+    <array name="metronome_speeds">
+        <item>广板</item>
+        <item>小广板</item>
+        <item>柔板</item>
+        <item>行板</item>
+        <item>中板</item>
+        <item>快板</item>
+        <item>急板</item>
+    </array>
+    <array name="preset_drums">
+        <item>标准鼓</item>
+        <item>环绕鼓</item>
+        <item>强力鼓</item>
+        <item>电子鼓</item>
+        <item>爵士鼓</item>
+        <item>刷击鼓</item>
+        <item>定音鼓</item>
+        <item>Pop Latin Kit</item>
+    </array>
+    <array name="preset_groups">
+        <item>钢琴</item>
+        <item>半音阶打击乐器</item>
+        <item>风琴</item>
+        <item>吉他</item>
+        <item>贝斯</item>
+        <item>弦乐器</item>
+        <item>合奏</item>
+        <item>铜管乐器</item>
+        <item>簧乐器</item>
+        <item>吹管乐器</item>
+        <item>主旋律合成音</item>
+        <item>和弦衬底合成音</item>
+        <item>效果合成音</item>
+        <item>民族乐器</item>
+        <item>打击乐器</item>
+        <item>特殊音效</item>
+    </array>
+    <array name="preset_instruments">
+        <item>平台钢琴</item>
+        <item>亮音钢琴</item>
+        <item>电钢琴</item>
+        <item>酒吧钢琴</item>
+        <item>电钢琴 1</item>
+        <item>电钢琴 2</item>
+        <item>大键琴</item>
+        <item>电翼琴</item>
+        <item>钢片琴</item>
+        <item>钟琴</item>
+        <item>音乐盒</item>
+        <item>颤音琴</item>
+        <item>马林巴琴</item>
+        <item>木琴</item>
+        <item>管钟</item>
+        <item>洋琴</item>
+        <item>音栓风琴</item>
+        <item>敲击风琴</item>
+        <item>摇滚风琴</item>
+        <item>教堂管风琴</item>
+        <item>簧风琴</item>
+        <item>手风琴</item>
+        <item>口琴</item>
+        <item>探戈手风琴</item>
+        <item>木吉他（尼龙弦）</item>
+        <item>木吉他（钢弦）</item>
+        <item>电吉他（爵士）</item>
+        <item>电吉他（原音）</item>
+        <item>电吉他（闷音）</item>
+        <item>电吉他（破音）</item>
+        <item>电吉他（失真）</item>
+        <item>吉他泛音</item>
+        <item>民谣贝斯</item>
+        <item>电贝斯（指奏）</item>
+        <item>电贝斯（拨奏）</item>
+        <item>无格贝斯</item>
+        <item>捶鈎贝斯 1</item>
+        <item>捶鈎贝斯 2</item>
+        <item>合成贝斯 1</item>
+        <item>合成贝斯 2</item>
+        <item>小提琴</item>
+        <item>中提琴</item>
+        <item>大提琴</item>
+        <item>低音大提琴</item>
+        <item>颤弓弦乐</item>
+        <item>弹拨弦乐</item>
+        <item>竖琴</item>
+        <item>定音鼓</item>
+        <item>弦乐合奏 1</item>
+        <item>弦乐合奏 2</item>
+        <item>合成弦乐 1</item>
+        <item>合成弦乐 2</item>
+        <item>人声“啊”</item>
+        <item>人声“喔”</item>
+        <item>合成人声</item>
+        <item>交响打击乐</item>
+        <item>小号</item>
+        <item>长号</item>
+        <item>大号（吐巴号、低音号）</item>
+        <item>闷音小号</item>
+        <item>法国号（圆号）</item>
+        <item>铜管乐</item>
+        <item>合成铜管 1</item>
+        <item>合成铜管 2</item>
+        <item>高音萨克斯风</item>
+        <item>中音萨克斯风</item>
+        <item>次中音萨克斯风</item>
+        <item>上低音萨克斯风</item>
+        <item>双簧管</item>
+        <item>英国管</item>
+        <item>低音管（巴颂管）</item>
+        <item>单簧管（黑管、竖笛）</item>
+        <item>短笛</item>
+        <item>长笛</item>
+        <item>直笛</item>
+        <item>排笛</item>
+        <item>瓶笛</item>
+        <item>尺八</item>
+        <item>哨子</item>
+        <item>陶笛</item>
+        <item>合成方波</item>
+        <item>合成锯齿波</item>
+        <item>合成汽笛风琴</item>
+        <item>合成吹管</item>
+        <item>合成电吉他</item>
+        <item>合成人声键盘</item>
+        <item>合成五度音</item>
+        <item>合成贝斯吉他合奏</item>
+        <item>合成新世纪</item>
+        <item>合成温暖</item>
+        <item>合成多重合音</item>
+        <item>合成人声合唱</item>
+        <item>合成玻璃</item>
+        <item>合成金属</item>
+        <item>合成光华</item>
+        <item>合成扫掠</item>
+        <item>合成雨</item>
+        <item>合成电影音效</item>
+        <item>合成水晶</item>
+        <item>合成气氛</item>
+        <item>合成明亮</item>
+        <item>合成魅影</item>
+        <item>合成回音</item>
+        <item>合成科幻</item>
+        <item>西塔琴</item>
+        <item>五弦琴（斑鸠琴）</item>
+        <item>三味线</item>
+        <item>十三弦琴（古筝）</item>
+        <item>卡林巴铁片琴</item>
+        <item>苏格兰风笛</item>
+        <item>古提琴</item>
+        <item>(弄蛇人)兽笛</item>
+        <item>叮当铃</item>
+        <item>阿哥哥鼓</item>
+        <item>钢鼓</item>
+        <item>木鱼</item>
+        <item>太鼓</item>
+        <item>定音筒鼓</item>
+        <item>合成鼓</item>
+        <item>逆转钹声</item>
+        <item>吉他滑弦杂音</item>
+        <item>呼吸杂音</item>
+        <item>海岸</item>
+        <item>鸟鸣</item>
+        <item>电话铃声</item>
+        <item>直升机</item>
+        <item>拍手</item>
+        <item>枪声</item>
+            <item>Wah Guitar</item>
+        <item>Single Coil Guitar</item>
+    </array>
+    <array name="preset_percussions">
+        <item>激光枪声</item>
+        <item>掌击</item>
+        <item>特效推音</item>
+        <item>特效拉音</item>
+        <item>击棍</item>
+        <item>方板</item>
+        <item>节拍器击打</item>
+        <item>节拍器重音</item>
+        <item>原音大鼓</item>
+        <item>大鼓 1</item>
+        <item>小鼓鼓边</item>
+        <item>原音小鼓 1</item>
+        <item>拍手</item>
+        <item>电子小鼓</item>
+        <item>低音落地鼓</item>
+        <item>闭合开合钹</item>
+        <item>高音落地鼓</item>
+        <item>脚踏开合钹</item>
+        <item>低音筒鼓</item>
+        <item>开放开合钹</item>
+        <item>低中音筒鼓</item>
+        <item>高中音筒鼓</item>
+        <item>强音钹 1</item>
+        <item>高音筒鼓</item>
+        <item>打点钹 1</item>
+        <item>中国钹</item>
+        <item>响铃</item>
+        <item>铃鼓</item>
+        <item>小钹铜钹</item>
+        <item>牛铃</item>
+        <item>强音钹 2</item>
+        <item>噪音器</item>
+        <item>打点钹 2</item>
+        <item>高音邦加鼓</item>
+        <item>低音邦加鼓</item>
+        <item>闷音高音康加鼓</item>
+        <item>开放高音康加鼓</item>
+        <item>低音康加鼓</item>
+        <item>高音天巴雷鼓</item>
+        <item>低音天巴雷鼓</item>
+        <item>高音阿哥哥</item>
+        <item>低音阿哥哥</item>
+        <item>铁沙铃</item>
+        <item>沙槌</item>
+        <item>短口哨</item>
+        <item>长口哨</item>
+        <item>短刮瓜</item>
+        <item>长刮瓜</item>
+        <item>击木</item>
+        <item>高音木鱼</item>
+        <item>低音木鱼</item>
+        <item>闷音吉加</item>
+        <item>开放吉加</item>
+        <item>闷音三角铁</item>
+        <item>开放三角铁</item>
+        <item>摇动器</item>
+        <item>马铃</item>
+        <item>树铃</item>
+        <item>响板</item>
+        <item>闷音苏多鼓</item>
+        <item>开音苏多鼓</item>
+    </array>
+</resources>

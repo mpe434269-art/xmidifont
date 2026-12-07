@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Batería: se tiñe por código (blanco = máscara) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M2,11 a8,2.2 0 1,0 16,0 a8,2.2 0 1,0 -16,0 z"/>
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M30,8 a8,2.2 0 1,0 16,0 a8,2.2 0 1,0 -16,0 z"/>
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M9.4,13 h1.2 v15 h-1.2 z"/>
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M37.4,10 h1.2 v18 h-1.2 z"/>
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M10,22 a6,2.6 0 1,0 12,0 a6,2.6 0 1,0 -12,0 z M10,23.5 v4 a6,2.6 0 0,0 12,0 v-4 a6,2.6 0 0,1 -12,0 z"/>
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M26,22 a6,2.6 0 1,0 12,0 a6,2.6 0 1,0 -12,0 z M26,23.5 v4 a6,2.6 0 0,0 12,0 v-4 a6,2.6 0 0,1 -12,0 z"/>
+    <path
+        android:fillColor="#ffffff"
+        android:fillType="evenOdd"
+        android:pathData="M24,26 a9.5,9.5 0 1,0 0.01,0 z M24,28.6 a6.9,6.9 0 1,1 -0.01,0 z"/>
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M20,42 l-3,5 h1.6 l3,-5 z M28,42 l3,5 h-1.6 l-3,-5 z"/>
+</vector>

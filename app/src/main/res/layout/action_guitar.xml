@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/action_guitar"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+    <Button
+        android:id="@+id/guitar_preset"
+        android:background="@drawable/bg_spinner"
+        android:layout_height="match_parent"
+        android:text="Preset"
+        android:layout_weight="1"
+        style="@style/btn_action_txt"/>
+    <ImageView style="@style/divider_v"/>
+    <Button
+        android:id="@+id/guitar_tonality"
+        android:background="@drawable/bg_spinner"
+        android:text="C"
+        style="@style/btn_action_txt"/>
+    <ImageView style="@style/divider_v"/>
+    <ImageButton
+        android:id="@+id/guitar_auto"
+        android:src="@drawable/btn_auto"
+        style="@style/btn_action"/>
+</LinearLayout>

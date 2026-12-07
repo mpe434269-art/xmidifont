@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- nivel 0 = apagado, 1 = azul, 2 = naranja -->
+<level-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:drawable="@drawable/led_off"
+        android:minLevel="0"
+        android:maxLevel="0"/>
+    <item
+        android:drawable="@drawable/led_blue"
+        android:minLevel="1"
+        android:maxLevel="1"/>
+    <item
+        android:drawable="@drawable/led_orange"
+        android:minLevel="2"
+        android:maxLevel="2"/>
+</level-list>

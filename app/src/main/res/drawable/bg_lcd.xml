@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><bitmap android:src="@drawable/lcd_aurora" android:gravity="fill"/></item>
+    <item><shape android:shape="rectangle">
+        <gradient android:angle="270" android:startColor="#55000000" android:endColor="#99000000"/>
+        <stroke android:width="2dp" android:color="#5eead4"/>
+        <corners android:radius="16dp"/>
+    </shape></item>
+    <item android:top="3dp" android:left="4dp" android:right="4dp" android:bottom="48dp">
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#2cffffff" android:endColor="#00ffffff"/>
+            <corners android:radius="13dp"/>
+        </shape>
+    </item>
+</layer-list>

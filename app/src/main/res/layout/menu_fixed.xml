@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content">
+    <Button
+        android:id="@+id/act_settings"
+        android:text="@string/settings"
+        android:drawableLeft="@drawable/ic_settings"
+        style="@style/btn_menu"/>
+    <ImageView style="@style/divider_h"/>
+    <Button
+        android:id="@+id/act_about"
+        android:text="@string/about"
+        android:drawableLeft="@drawable/ic_about"
+        style="@style/btn_menu"/>
+    <ImageView style="@style/divider_h"/>
+    <Button
+        android:id="@+id/act_exit"
+        android:text="@string/exit"
+        android:drawableLeft="@drawable/ic_exit"
+        style="@style/btn_menu"/>
+</LinearLayout>

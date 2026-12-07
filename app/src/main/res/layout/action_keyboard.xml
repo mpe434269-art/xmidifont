@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/action_keyboard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+    <Button
+        android:id="@+id/keyboard_preset"
+        android:background="@drawable/bg_spinner"
+        android:layout_width="0dp"
+        android:text="Preset"
+        android:layout_weight="1"
+        style="@style/btn_action_txt"/>
+    <ImageView style="@style/divider_v"/>
+    <ImageButton
+        android:id="@+id/keyboard_score"
+        android:src="@drawable/ic_score"
+        style="@style/btn_action"/>
+    <ImageView style="@style/divider_v"/>
+    <ImageButton
+        android:id="@+id/keyboard_lock"
+        android:src="@drawable/btn_scroll"
+        style="@style/btn_action"/>
+</LinearLayout>
