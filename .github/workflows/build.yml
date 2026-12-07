@@ -18,17 +18,48 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Proyecto
-        run: echo "PROJ=$GITHUB_WORKSPACE/StyleGrooveMidis" >> "$GITHUB_ENV"
+      - name: Preparar variantes (se instalan juntas: distinto id de paquete)
+        run: |
+          mkdir -p v out
+          # B = version actual
+          cp -r StyleGrooveMidis v/B
+          # A = codigo original exacto (sin ningun cambio mio)
+          cp -r StyleGrooveMidis v/A
+          rm -rf v/A/app/src/main/java v/A/app/src/main/resources
+          cp -r variants/A/java v/A/app/src/main/java
+          cp variants/A/AndroidManifest.xml v/A/app/src/main/AndroidManifest.xml
+          # C = actual pero sin la guarda del bajo
+          cp -r StyleGrooveMidis v/C
+          sed -i 's/BASS_GUARD = true/BASS_GUARD = false/' v/C/app/src/main/java/net/duceng/xsynth/Synth.java
+          for x in A B C; do
+            sed -i "s/applicationId 'net.duceng.xsynth'/applicationId 'net.duceng.xsynth.$(echo $x | tr A-Z a-z)'/" v/$x/app/build.gradle
+            sed -i "s/<string name=\"app_name\">StyleGrooveMidi\\\\'s/<string name=\"app_name\">SGM $x/" v/$x/app/src/main/res/values/strings.xml
+          done
+          grep -h "app_name" v/*/app/src/main/res/values/strings.xml
+          grep -h "applicationId" v/*/app/build.gradle
 
-      - name: Compilar APK
-        working-directory: ${{ env.PROJ }}
+      - name: Compilar A
+        working-directory: v/A
+        run: gradle assembleRelease --no-daemon
+      - name: Compilar B
+        working-directory: v/B
+        run: gradle assembleRelease --no-daemon
+      - name: Compilar C
+        working-directory: v/C
         run: gradle assembleRelease --no-daemon
 
-      - name: Renombrar APK
-        run: cp "$PROJ/app/build/outputs/apk/release/app-release.apk" StyleGrooveMidis.apk
+      - name: Recoger APKs
+        run: |
+          cp v/A/app/build/outputs/apk/release/app-release.apk out/SGM_A_original.apk
+          cp v/B/app/build/outputs/apk/release/app-release.apk out/SGM_B_actual.apk
+          cp v/C/app/build/outputs/apk/release/app-release.apk out/SGM_C_sin_guarda.apk
+          cp v/B/app/build/outputs/apk/release/app-release.apk StyleGrooveMidis.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: StyleGrooveMidis-apk
           path: StyleGrooveMidis.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SGM-variantes-ABC
+          path: out/*.apk

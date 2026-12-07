@@ -1187,7 +1187,7 @@ public class Synth {
     }
 
     private void noteOn(int chan, int key, int vel) {
-        if (this.styleMix && chan == 10) {
+        if (BASS_GUARD && this.styleMix && chan == 10) {
             key = bassFitKey(chan, key);
             vel = bassFitVel(chan, vel);
         }
@@ -1218,6 +1218,7 @@ public class Synth {
     }
 
     // ---- Guarda del bajo: nunca pedir al soundfont una nota/velocidad que no tiene (sale mudo) ----
+    private static final boolean BASS_GUARD = true;
     private Sf2Info.Preset bassInfo = null;
     private boolean[] bassCov = null;
     private int bassSig = -1;
@@ -1391,7 +1392,7 @@ public class Synth {
     }
 
     private void noteOff(int chan, int key) {
-        if (this.styleMix && chan == 10) {
+        if (BASS_GUARD && this.styleMix && chan == 10) {
             key = bassFitKey(chan, key);
         }
         if (chan >= 0 && chan < 16 && this.styleMix && hatChan[chan] && hatPrepared && key == 46) {
@@ -1587,7 +1588,7 @@ public class Synth {
             }
         }
         XSynth.midiPlayerProgramChange(chan, program);
-        if (this.styleMix && chan == 10 && getBank(chan) != DRUMS_BANK) {
+        if (BASS_GUARD && this.styleMix && chan == 10 && getBank(chan) != DRUMS_BANK) {
             bassSig = -1;
             bassRefresh(chan);
         }
