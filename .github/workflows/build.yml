@@ -18,7 +18,7 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Preparar variantes (se instalan juntas: distinto id de paquete)
+      - name: Preparar variantes (distinto id de paquete)
         run: |
           mkdir -p v out
           # B = version actual
