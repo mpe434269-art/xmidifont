@@ -284,10 +284,6 @@ public class StySection {
         if (sc.noteTable == 0 && sc.noteRule != 0) {
             return note; // Bypass + Root Fixed: el patron se usa tal cual (bateria, efectos). Bypass + Root Transposition (intros/endings) solo se desplaza por la tonica
         }
-        int exact = NttTables.transpose(note, sc, chord);
-        if (exact >= 0) {
-            return exact; // tablas NTT exactas de Yamaha (ver NttTables)
-        }
         int idx;
         byte srcChordIdx2 = (sc.chord < 0 || sc.chord >= Chords.CBASES.length) ? (byte) 2 : sc.chord;
         byte[] srcTones = Chords.CBASES[srcChordIdx2];

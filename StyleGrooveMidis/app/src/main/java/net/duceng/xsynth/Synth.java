@@ -1586,11 +1586,6 @@ public class Synth {
                 return;
             }
         }
-        if (this.styleMix && chan == 10 && program >= 32 && program <= 39) {
-            // Bajo: siempre el banco GM 0. Algunos soundfonts (p.ej. Yamaha SX GM) traen otro instrumento o uno mudo en el banco que pide el estilo.
-            XSynth.midiPlayerCC(chan, XSynth.BANK_SELECT_MSB, 0);
-            XSynth.midiPlayerCC(chan, XSynth.BANK_SELECT_LSB, 0);
-        }
         XSynth.midiPlayerProgramChange(chan, program);
         if (this.styleMix && chan == 10 && getBank(chan) != DRUMS_BANK) {
             bassSig = -1;

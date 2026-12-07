@@ -13,7 +13,7 @@ float powf(float, float);
 float log10f(float);
 
 #define XM_NBQ 10
-#define XM_DRIVE 1.2f
+#define XM_DRIVE 1.3f
 #define XM_LA_MAX 256
 
 typedef struct { float b0, b1, b2, a1, a2; float z1[2], z2[2]; } xm_bq;
@@ -172,17 +172,17 @@ static void xm_init(xm_state *s, float fs) {
     s->fs = fs;
     xm_bq_set(&s->bq[0], 3, fs, 22.0f, 0, 0.707f);
     /* curva de correccion (comparada con un PSR-SX600 reproduciendo el mismo estilo) */
-    xm_bq_set(&s->bq[1], 1, fs, 70.0f, 3.0f, 0.8f);      /* cuerpo/bombo */
-    xm_bq_set(&s->bq[2], 0, fs, 125.0f, 3.0f, 0.9f);     /* pegada del bajo */
-    xm_bq_set(&s->bq[3], 0, fs, 330.0f, -1.5f, 0.8f);    /* cuerpo de medios graves (la app quedaba 4 dB corta) */
-    xm_bq_set(&s->bq[4], 0, fs, 800.0f, -3.0f, 0.7f);    /* medios */
+    xm_bq_set(&s->bq[1], 1, fs, 70.0f, 2.0f, 0.8f);      /* cuerpo/bombo */
+    xm_bq_set(&s->bq[2], 0, fs, 125.0f, 1.8f, 0.9f);     /* pegada del bajo */
+    xm_bq_set(&s->bq[3], 0, fs, 330.0f, -0.5f, 0.8f);    /* cuerpo de medios graves (la app quedaba 4 dB corta) */
+    xm_bq_set(&s->bq[4], 0, fs, 800.0f, -1.5f, 0.7f);    /* medios */
     xm_bq_set(&s->bq[5], 0, fs, 1700.0f, -0.5f, 0.8f);
     xm_bq_set(&s->bq[6], 0, fs, 6200.0f, 0.0f, 0.8f);    /* presencia/brillo (medido: 4-5 dB cortos en 2-8 kHz) */
     xm_bq_set(&s->bq[7], 2, fs, 11000.0f, 1.0f, 0.7f);   /* aire */
-    xm_bq_set(&s->bq[9], 0, fs, 3200.0f, 2.5f, 0.7f);    /* ataque de caja, cuerdas, guitarras */
-    xm_bq_set(&s->bq[8], 0, fs, 38.0f, 3.0f, 0.9f);     /* subgrave del bombo/bajo */
-    s->thr_db = -20.0f; s->ratio = 1.6f; s->knee_db = 10.0f; s->makeup_db = 4.0f;
-    s->att = xm_expo(0.030f, fs); s->rel = xm_expo(0.18f, fs); s->gr_s = 0;
+    xm_bq_set(&s->bq[9], 0, fs, 3200.0f, 3.5f, 0.7f);    /* ataque de caja, cuerdas, guitarras */
+    xm_bq_set(&s->bq[8], 0, fs, 38.0f, 2.5f, 0.9f);     /* subgrave del bombo/bajo */
+    s->thr_db = -22.0f; s->ratio = 1.6f; s->knee_db = 10.0f; s->makeup_db = 3.2f;
+    s->att = xm_expo(0.012f, fs); s->rel = xm_expo(0.18f, fs); s->gr_s = 0;
     s->la = (int) (0.002f * fs); if (s->la < 8) s->la = 8; if (s->la > XM_LA_MAX - 1) s->la = XM_LA_MAX - 1;
     s->ceil_lin = 0.96f; s->lim_att = xm_expo(0.0004f, fs); s->lim_rel = xm_expo(0.09f, fs); s->lim_g = 1.0f;
     s->pos = 0;

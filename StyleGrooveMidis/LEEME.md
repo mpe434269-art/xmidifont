@@ -60,3 +60,7 @@ descargas el APK en *Artifacts ▸ XMidi-debug-apk*.
 - Sf2Info: lector minimo de SoundFont 2 (solo pdta) que dice que teclas/velocidades suenan de verdad en el preset del bajo.
 - Guarda del bajo (canal 10): si el estilo pide una nota que el preset no tiene, se sube/baja una octava; velocidad limitada al rango con muestras; si el preset no tiene muestras que suenen se usa otro bajo del mismo banco.
 - Diagnostico: Download/StyleGroove_bajo.txt con el preset real del bajo (zonas, teclas, velocidades).
+
+## Version 3.4 (vuelta al audio de la version que si sonaba el bajo)
+- Revertido a la version anterior: master (xmaster.h y libxmaster.so), filtro del bajo (SoundStudio) y sin tablas NTT en StySection (NttTables.java queda sin usar). Tambien se quito el banco GM 0 forzado del bajo.
+- Se conservan: ride bell seco, open hi-hat mas fuerte, CrashApp, guarda de bajo con Sf2Info y diagnostico Download/StyleGroove_bajo.txt.

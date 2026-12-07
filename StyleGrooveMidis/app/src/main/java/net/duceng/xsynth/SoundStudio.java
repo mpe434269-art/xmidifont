@@ -260,7 +260,7 @@ public class SoundStudio {
             return -300.0f; // agudos de platillos/hi-hat mas suaves (el SX los tiene menos brillantes)
         }
         if (program >= 32 && program <= 39) {
-            return 0.0f; // bajos sin oscurecer: con algunos soundfonts el filtro dejaba el Electric Finger Bass apagado
+            return -150.0f;
         }
         if (program >= 48 && program <= 55) {
             return 150.0f; // cuerdas: un poco mas de aire, nada de oscurecerlas
