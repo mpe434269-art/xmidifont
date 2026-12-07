@@ -55,3 +55,8 @@ descargas el APK en *Artifacts ▸ XMidi-debug-apk*.
 - Ride Bell (tecla 53) con su propio canal (5) con el mismo kit y envio de reverb/chorus a 0.
 - Open hi-hat un poco mas fuerte (HAT_TRIM 0.64 -> 0.74; kit sin hi-hat propio 0.58 -> 0.68).
 - Bajo (programas 32-39): siempre banco GM 0 y sin oscurecer el filtro (para el Electric Finger Bass mudo con Yamaha SX700 GM).
+
+## Version 3.3 (bajo mudo con algunos soundfonts)
+- Sf2Info: lector minimo de SoundFont 2 (solo pdta) que dice que teclas/velocidades suenan de verdad en el preset del bajo.
+- Guarda del bajo (canal 10): si el estilo pide una nota que el preset no tiene, se sube/baja una octava; velocidad limitada al rango con muestras; si el preset no tiene muestras que suenen se usa otro bajo del mismo banco.
+- Diagnostico: Download/StyleGroove_bajo.txt con el preset real del bajo (zonas, teclas, velocidades).

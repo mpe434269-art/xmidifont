@@ -1187,6 +1187,10 @@ public class Synth {
     }
 
     private void noteOn(int chan, int key, int vel) {
+        if (this.styleMix && chan == 10) {
+            key = bassFitKey(chan, key);
+            vel = bassFitVel(chan, vel);
+        }
         if (vel == 0) {
             noteOff(chan, key);
         } else {
@@ -1211,6 +1215,131 @@ public class Synth {
             }
             XSynth.midiPlayerNoteon(chan, key, drumVelocity(chan, key, compressVelocity(chan, vel)));
         }
+    }
+
+    // ---- Guarda del bajo: nunca pedir al soundfont una nota/velocidad que no tiene (sale mudo) ----
+    private Sf2Info.Preset bassInfo = null;
+    private boolean[] bassCov = null;
+    private int bassSig = -1;
+    private int bassVelLo = 1;
+    private int bassVelHi = 127;
+    private final java.util.HashMap<String, Sf2Info> sf2Cache = new java.util.HashMap<>();
+
+    private Sf2Info sf2Of(File f) {
+        String k = f.getPath();
+        if (sf2Cache.containsKey(k)) {
+            return sf2Cache.get(k);
+        }
+        Sf2Info i = Sf2Info.open(f);
+        sf2Cache.put(k, i);
+        return i;
+    }
+
+    private void bassRefresh(int chan) {
+        try {
+            int sf = XSynth.midiPlayerGetSFont(chan);
+            int bank = getBank(chan);
+            int prog = getPreset(chan);
+            int sig = (sf * 256 + bank) * 256 + prog;
+            if (sig == bassSig) {
+                return;
+            }
+            bassSig = sig;
+            bassInfo = null;
+            bassCov = null;
+            bassVelLo = 1;
+            bassVelHi = 127;
+            File f = sfonts.get(sf);
+            Sf2Info info = f == null ? null : sf2Of(f);
+            if (info == null) {
+                return;
+            }
+            Sf2Info.Preset p = info.find(bank, prog);
+            StringBuilder diag = new StringBuilder();
+            diag.append("Soundfont: ").append(f.getName()).append("\nBajo en el canal: banco ").append(bank).append(" programa ").append(prog).append("\n");
+            diag.append(Sf2Info.describe(p));
+            diag.append("Otros bajos del banco 0:\n");
+            for (int pr = 32; pr <= 39; pr++) {
+                Sf2Info.Preset q = info.find(0, pr);
+                diag.append(q == null ? "  prog " + pr + ": no existe\n" : "  prog " + pr + ": " + q.name + (q.playable() ? "" : " (sin muestras que suenen)") + " teclas " + q.keyLo + "-" + q.keyHi + "\n");
+            }
+            if (p != null && !p.playable()) {
+                // el preset existe pero no tiene ninguna muestra que suene: buscar otro bajo del mismo banco
+                int[] alts = {33, 32, 34, 35, 36, 37, 38, 39};
+                for (int alt : alts) {
+                    if (alt == prog) {
+                        continue;
+                    }
+                    Sf2Info.Preset q = info.find(bank, alt);
+                    if (q != null && q.playable()) {
+                        diag.append("-> El instrumento no tenia muestras que suenen; se usa el programa ").append(alt).append("\n");
+                        XSynth.midiPlayerProgramChange(chan, alt);
+                        p = q;
+                        bassSig = (sf * 256 + bank) * 256 + alt;
+                        break;
+                    }
+                }
+            }
+            if (p != null && p.playable()) {
+                bassInfo = p;
+                bassCov = p.coverage();
+                bassVelLo = p.usableVelLo();
+                bassVelHi = p.usableVelHi();
+                diag.append("Teclas que suenan: ");
+                int a = -1;
+                for (int k = 0; k <= 128; k++) {
+                    boolean on = k < 128 && bassCov[k];
+                    if (on && a < 0) {
+                        a = k;
+                    }
+                    if (!on && a >= 0) {
+                        diag.append(a).append("-").append(k - 1).append(" ");
+                        a = -1;
+                    }
+                }
+                diag.append("\nVelocidades: ").append(bassVelLo).append("-").append(bassVelHi).append("\n");
+            }
+            writeBassDiag(diag.toString());
+        } catch (Throwable t) {
+            bassInfo = null;
+            bassCov = null;
+        }
+    }
+
+    private void writeBassDiag(String txt) {
+        String[] paths = {"/sdcard/Download/StyleGroove_bajo.txt"};
+        for (String path : paths) {
+            try {
+                java.io.FileWriter w = new java.io.FileWriter(path, false);
+                w.write(txt);
+                w.close();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private int bassFitKey(int chan, int key) {
+        bassRefresh(chan); // barato: solo recalcula si cambio soundfont, banco o programa
+        boolean[] c = bassCov;
+        if (c == null || key < 0 || key > 127 || c[key]) {
+            return key;
+        }
+        for (int d = 12; d <= 36; d += 12) {
+            if (key + d <= 127 && c[key + d]) {
+                return key + d;
+            }
+            if (key - d >= 0 && c[key - d]) {
+                return key - d;
+            }
+        }
+        return key;
+    }
+
+    private int bassFitVel(int chan, int vel) {
+        if (vel < bassVelLo) {
+            return bassVelLo;
+        }
+        return Math.min(vel, bassVelHi);
     }
 
     // ---- Ride bell seco: su propio canal con el mismo kit y sin envio a reverb ni chorus ----
@@ -1262,6 +1391,9 @@ public class Synth {
     }
 
     private void noteOff(int chan, int key) {
+        if (this.styleMix && chan == 10) {
+            key = bassFitKey(chan, key);
+        }
         if (chan >= 0 && chan < 16 && this.styleMix && hatChan[chan] && hatPrepared && key == 46) {
             return; // el open hi-hat suena entero (como en un Yamaha); solo lo corta el hi-hat cerrado o de pedal
         }
@@ -1460,6 +1592,10 @@ public class Synth {
             XSynth.midiPlayerCC(chan, XSynth.BANK_SELECT_LSB, 0);
         }
         XSynth.midiPlayerProgramChange(chan, program);
+        if (this.styleMix && chan == 10 && getBank(chan) != DRUMS_BANK) {
+            bassSig = -1;
+            bassRefresh(chan);
+        }
         if (this.styleMix && chan >= 8 && chan != DRUMS_CHAN && getBank(chan) != DRUMS_BANK) {
             // Si el banco pedido no existe en el soundfont, el canal conserva el instrumento anterior
             // (p.ej. un violin de otro ritmo). Reintentar con el banco GM 0 del mismo programa.
