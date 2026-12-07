@@ -50,3 +50,8 @@ descargas el APK en *Artifacts ▸ XMidi-debug-apk*.
 ## Version 3.1
 - NTT exacto restringido a Root Trans y fuera del bajo (con Root Fixed dejaba los acordes del piano siempre en Do; en el bajo repetia notas). Se usa el metodo anterior en esos casos.
 - Master: compresor mas suave (umbral -20 dB, 1,6:1, ataque 30 ms, ganancia 4 dB), saturacion 1,2 y graves +3 dB (38/70/125 Hz). Antes la saturacion fuerte y el compresor rapido hundian el bajo en los remates.
+
+## Version 3.2
+- Ride Bell (tecla 53) con su propio canal (5) con el mismo kit y envio de reverb/chorus a 0.
+- Open hi-hat un poco mas fuerte (HAT_TRIM 0.64 -> 0.74; kit sin hi-hat propio 0.58 -> 0.68).
+- Bajo (programas 32-39): siempre banco GM 0 y sin oscurecer el filtro (para el Electric Finger Bass mudo con Yamaha SX700 GM).

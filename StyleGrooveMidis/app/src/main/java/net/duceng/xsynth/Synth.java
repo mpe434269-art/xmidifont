@@ -77,7 +77,7 @@ public class Synth {
     /** Refuerzo general de volumen (la app sonaba baja). */
     static final float GAIN_BOOST = 2.0f;
     private static final double DRUM_TRIM = 0.89d;   // -2 dB
-    private static final double HAT_TRIM = 0.64d;    // ~-10 dB en total: el open hi-hat propio picaba ~10 dB mas que el del Yamaha
+    private static final double HAT_TRIM = 0.74d;    // ~-10 dB en total: el open hi-hat propio picaba ~10 dB mas que el del Yamaha
 
     public interface BeatListener {
         void onBeating(long j);
@@ -1139,6 +1139,7 @@ public class Synth {
         if (from <= 9 && to >= 8) {
             XSynth.midiPlayerCC(HELPER_CHAN, XSynth.ALL_NOTES_OFF, 0);
             XSynth.midiPlayerCC(HAT_CHAN, XSynth.ALL_NOTES_OFF, 0);
+            XSynth.midiPlayerCC(RIDE_CHAN, XSynth.ALL_NOTES_OFF, 0);
         }
         for (int chan = from; chan <= to && chan < 16; chan++) {
             XSynth.midiPlayerCC(chan, XSynth.ALL_NOTES_OFF, 0);
@@ -1205,7 +1206,42 @@ public class Synth {
                 }
                 return;
             }
+            if (key == RIDE_BELL_KEY && playRideBellDry(chan, vel)) {
+                return;
+            }
             XSynth.midiPlayerNoteon(chan, key, drumVelocity(chan, key, compressVelocity(chan, vel)));
+        }
+    }
+
+    // ---- Ride bell seco: su propio canal con el mismo kit y sin envio a reverb ni chorus ----
+    public static final int RIDE_CHAN = 5;
+    private static final int RIDE_BELL_KEY = 53;
+    private int rideSig = -1;
+
+    private boolean playRideBellDry(int chan, int vel) {
+        if (!this.styleMix || chan < 8 || latinChan[chan] || !(chan == DRUMS_CHAN || getBank(chan) == DRUMS_BANK)) {
+            return false;
+        }
+        try {
+            int sf = XSynth.midiPlayerGetSFont(chan);
+            int pr = XSynth.midiPlayerGetPreset(chan);
+            if (sf <= 0 || pr < 0) {
+                return false;
+            }
+            int sig = sf * 1000 + pr;
+            if (sig != rideSig) {
+                XSynth.midiPlayerProgramSelect(RIDE_CHAN, sf, DRUMS_BANK, pr);
+                rideSig = sig;
+            }
+            XSynth.midiPlayerCC(RIDE_CHAN, XSynth.VOLUME_MSB, Math.max(1, XSynth.midiPlayerGetCC(chan, XSynth.VOLUME_MSB)));
+            XSynth.midiPlayerCC(RIDE_CHAN, XSynth.EXPRESSION_MSB, Math.max(1, XSynth.midiPlayerGetCC(chan, XSynth.EXPRESSION_MSB)));
+            XSynth.midiPlayerCC(RIDE_CHAN, XSynth.PAN_MSB, XSynth.midiPlayerGetCC(chan, XSynth.PAN_MSB));
+            XSynth.midiPlayerCC(RIDE_CHAN, XSynth.EFFECTS_DEPTH1, 0);
+            XSynth.midiPlayerCC(RIDE_CHAN, XSynth.EFFECTS_DEPTH3, 0);
+            XSynth.midiPlayerNoteon(RIDE_CHAN, RIDE_BELL_KEY, drumVelocity(chan, RIDE_BELL_KEY, compressVelocity(chan, vel)));
+            return true;
+        } catch (Throwable t) {
+            return false;
         }
     }
 
@@ -1216,7 +1252,7 @@ public class Synth {
         }
         double f = 1.0d;
         if (key == 46) {
-            f = 0.58d;
+            f = 0.68d;
         } else if (key == 44) {
             f = 0.85d;
         } else if (key == 49 || key == 57 || key == 55 || key == 52) {
@@ -1262,6 +1298,7 @@ public class Synth {
         this.styleMix = on;
         if (on) {
             this.hatPrepared = false; // el canal del hi-hat se vuelve a preparar por si un MIDI lo uso
+            this.rideSig = -1;
             updateHat(DRUMS_CHAN);
             updateHat(RHYTHM_SUB);
         }
@@ -1416,6 +1453,11 @@ public class Synth {
                 }
                 return;
             }
+        }
+        if (this.styleMix && chan == 10 && program >= 32 && program <= 39) {
+            // Bajo: siempre el banco GM 0. Algunos soundfonts (p.ej. Yamaha SX GM) traen otro instrumento o uno mudo en el banco que pide el estilo.
+            XSynth.midiPlayerCC(chan, XSynth.BANK_SELECT_MSB, 0);
+            XSynth.midiPlayerCC(chan, XSynth.BANK_SELECT_LSB, 0);
         }
         XSynth.midiPlayerProgramChange(chan, program);
         if (this.styleMix && chan >= 8 && chan != DRUMS_CHAN && getBank(chan) != DRUMS_BANK) {
