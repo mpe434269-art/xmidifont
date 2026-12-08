@@ -342,7 +342,7 @@ public class Settings extends Base {
         String sfont_default = this.pref.getString(SYNTH_SFONT_DEFAULT, SYNTH_SFONT_DEFAULT_VAL);
         int i = 0;
         while (i < files.length) {
-            if (files[i].getName().startsWith("PopLatinKit") || files[i].getName().startsWith("WahGuitar") || files[i].getName().startsWith("SingleCoilGuitar")) {
+            if (files[i].getName().startsWith("PopLatinKit") || files[i].getName().startsWith("WahGuitar") || files[i].getName().startsWith("SingleCoilGuitar") || files[i].getName().startsWith("RestoLibre")) {
                 i++;
                 continue;
             }
@@ -441,6 +441,28 @@ public class Settings extends Base {
             }
         });
         sfonts_file.addView(masterRow);
+        final TextView restRow = new TextView(this);
+        restRow.setTextSize(15);
+        restRow.setPadding(24, 28, 24, 28);
+        final Runnable paintRest = new Runnable() {
+            @Override
+            public void run() {
+                boolean on = Settings.this.pref.getBoolean("rest_libre_on", true);
+                restRow.setText((on ? "\u25CF " : "\u25CB ") + "Voces libres SX700 Restoration (CC0)\nVibraphone, Synth Strings 1 y 2, FX 2 Soundtrack y FX 6 Goblins (banco GM 0). " + (on ? "ACTIVAS: reemplazan esas voces del soundfont principal. " : "APAGADAS: se usan las del soundfont principal. ") + "Toca para cambiar.");
+                restRow.setTextColor(on ? 0xff5ec8ff : 0xff888888);
+            }
+        };
+        paintRest.run();
+        restRow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean now = !Settings.this.pref.getBoolean("rest_libre_on", true);
+                Settings.this.pref.edit().putBoolean("rest_libre_on", now).commit();
+                Settings.this.synth.setRestEnabled(Settings.this, now);
+                paintRest.run();
+            }
+        });
+        sfonts_file.addView(restRow);
         LinearLayout layout = (LinearLayout) getLayoutInflater().inflate(R.layout.action_settings, (ViewGroup) null);
         while (layout.getChildCount() > 0) {
             View child = layout.getChildAt(0);

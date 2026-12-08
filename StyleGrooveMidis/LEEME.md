@@ -47,3 +47,13 @@ descargas el APK en *Artifacts ▸ XMidi-debug-apk*.
 - Anadido: reporte de cierres inesperados (Download/StyleGroove_crash.txt).
 - No se toca nada del bajo (canal 10), ni el master, ni el filtro de tono.
 - Compilacion igual que el proyecto original: assembleDebug con JDK 17.
+
+## Version 3.6 (voces libres SX700 Restoration Project)
+- Se integran los dos bancos del zip SX700-Restoration-Project (CC0): Parte 2 (Vibraphone, GM 11) y Parte 8 (Synth Strings 1 y 2 = GM 50 y 51, FX 2 Soundtrack = GM 97, FX 6 Goblins = GM 101). Van en assets como RestoLibre_P2.sf2 y RestoLibre_P8.sf2 (+17,5 MB).
+- Analisis previo: ambos son SF2 2.01 validos (16 bit, 44,1 kHz, bucles dentro de cada muestra, pares estereo enlazados, sin sm24). Parte 2 trae 1 preset; Parte 8 trae 4 (los presets tienen filtro/envolventes propios).
+- Como funciona: cuando un canal pide uno de esos 5 programas en el banco GM 0 (MSB 0, LSB 0; desde un ritmo, un MIDI o el selector de voces), el canal usa el soundfont libre. Cualquier otro banco o programa sigue en el soundfont principal. Al pedir otra voz el canal vuelve al soundfont principal.
+- Ajustes: nueva opcion "Voces libres SX700 Restoration (CC0)" (activada por defecto, clave rest_libre_on). Al apagarla los canales que las usan vuelven enseguida al soundfont principal.
+- Sin ajuste de tono (toneFor) para estas voces: traen sus propios filtros. No se tocan el bajo, el master ni el filtro de tono.
+- Los archivos .xiz (ZynAddSubFX) son solo fuentes de las muestras: no se pueden usar en la app; se guardan en fuentes/SX700-Restoration/ como referencia.
+- No probado en dispositivo.
+

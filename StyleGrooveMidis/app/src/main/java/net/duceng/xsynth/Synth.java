@@ -615,6 +615,121 @@ public class Synth {
         }
     }
 
+    // ---- Voces libres del SX700 Restoration Project (CC0): Vibraphone, Synth Strings 1 y 2, FX 2 Soundtrack, FX 6 Goblins ----
+    public static final String REST_FILE_2 = "RestoLibre_P2.sf2"; // Parte 2: Vibraphone (GM 11)
+    public static final String REST_FILE_8 = "RestoLibre_P8.sf2"; // Parte 8: GM 50, 51, 97 y 101
+    public static boolean restEnabled = true;
+    private int rest2Sf = -1;
+    private int rest8Sf = -1;
+
+    /** Copia el soundfont desde los assets (si falta) y lo carga. Devuelve su id o -1. */
+    private int loadRestFile(Context content, String name) {
+        try {
+            File f = new File(PATH_FONT, name);
+            if (!f.exists()) {
+                File tmp = new File(PATH_FONT, name + ".tmp");
+                InputStream in = content.getAssets().open(name);
+                OutputStream out = new FileOutputStream(tmp);
+                byte[] buff = new byte[16384];
+                int n;
+                while ((n = in.read(buff)) > 0) {
+                    out.write(buff, 0, n);
+                }
+                out.close();
+                in.close();
+                if (!tmp.renameTo(f)) {
+                    return -1;
+                }
+            }
+            if (this.sfonts.indexOfValue(f) < 0) {
+                loadSFont(f);
+            }
+            int idx = this.sfonts.indexOfValue(f);
+            return idx >= 0 ? this.sfonts.keyAt(idx) : -1;
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    private void loadRest(Context content) {
+        if (rest2Sf <= 0) {
+            rest2Sf = loadRestFile(content, REST_FILE_2);
+        }
+        if (rest8Sf <= 0) {
+            rest8Sf = loadRestFile(content, REST_FILE_8);
+        }
+    }
+
+    /** Id del soundfont libre que trae ese programa GM, o -1. */
+    private int restSfFor(int prog) {
+        switch (prog) {
+            case 11:
+                return rest2Sf;
+            case 50:
+            case 51:
+            case 97:
+            case 101:
+                return rest8Sf;
+            default:
+                return -1;
+        }
+    }
+
+    private boolean onRestSf(int chan) {
+        int sf = XSynth.midiPlayerGetSFont(chan);
+        return sf > 0 && (sf == rest2Sf || sf == rest8Sf);
+    }
+
+    /**
+     * Voces GM del banco 0 que trae el proyecto libre: el canal usa ese soundfont. Si el canal estaba en uno de ellos y
+     * ahora pide otra cosa, vuelve al soundfont principal. Devuelve true si la voz ya quedo seleccionada.
+     */
+    private boolean routeRest(int chan, boolean gmBank, int prog) {
+        if (chan < 0 || chan > 15 || chan == DRUMS_CHAN) {
+            return false;
+        }
+        try {
+            int want = (restEnabled && gmBank) ? restSfFor(prog) : -1;
+            if (want > 0) {
+                XSynth.midiPlayerProgramSelect(chan, want, 0, prog);
+                if (this.styleMix && chan >= 8) {
+                    try {
+                        XSynth.midiPlayerSetGen(chan, 8, 0); // sin el ajuste de tono pensado para las voces del soundfont principal
+                    } catch (Throwable ignored) {
+                    }
+                    refreshVolume(chan);
+                }
+                return true;
+            }
+            if (primarySf > 0 && onRestSf(chan)) {
+                setSFont(chan, primarySf);
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /** Activa o apaga las voces libres (Ajustes). Se aplica enseguida a los canales que ya las usan. */
+    public void setRestEnabled(Context c, boolean on) {
+        restEnabled = on;
+        try {
+            if (on) {
+                loadRest(c);
+            }
+            for (int chan = 0; chan < 16; chan++) {
+                if (chan == DRUMS_CHAN || XSynth.midiPlayerGetBank(chan) == DRUMS_BANK) {
+                    continue;
+                }
+                int prog = XSynth.midiPlayerGetPreset(chan);
+                boolean onRest = onRestSf(chan);
+                if (on ? (!onRest && XSynth.midiPlayerGetBank(chan) == 0 && restSfFor(prog) > 0) : onRest) {
+                    setPreset(chan, prog);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     // ---- Open Hi-hat de reemplazo (tecla 46 del Standard Kit clasico) ----
     public static final int HAT_CHAN = 6;
     public static final int HAT_PRESET = 121;
@@ -868,6 +983,10 @@ public class Synth {
             loadHat(content);
             loadWah(content);
             loadSingle(content);
+            restEnabled = pref.getBoolean("rest_libre_on", true);
+            if (restEnabled) {
+                loadRest(content);
+            }
             for (int i = 0; i < 16; i++) {
                 if (iLoadSFont > 0) {
                     setSFont(i, iLoadSFont);
@@ -1009,6 +1128,9 @@ public class Synth {
                 }
                 return;
             }
+        }
+        if (routeRest(chan, XSynth.midiPlayerGetBank(chan) == 0, val)) {
+            return;
         }
         XSynth.midiPlayerProgramChange(chan, val);
         if (this.styleMix && chan >= 8) {
@@ -1453,6 +1575,9 @@ public class Synth {
                 }
                 return;
             }
+        }
+        if (chan >= 0 && chan < 16 && routeRest(chan, this.bankMsb[chan] == 0 && this.bankLsb[chan] == 0, program)) {
+            return;
         }
         XSynth.midiPlayerProgramChange(chan, program);
         if (this.styleMix && chan >= 8 && chan != DRUMS_CHAN && getBank(chan) != DRUMS_BANK) {

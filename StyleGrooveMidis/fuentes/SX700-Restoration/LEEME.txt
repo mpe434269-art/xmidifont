@@ -1,0 +1,11 @@
+SX700 Restoration Project (licencia CC0 1.0, dominio publico). Copia de referencia.
+
+Lo que usa la app (va dentro del APK, carpeta assets):
+  Part 2 - Chromatic Percussion.sf2  ->  RestoLibre_P2.sf2   (Vibraphone, GM 11)
+  Part 8 - Choir and Pad.sf2         ->  RestoLibre_P8.sf2   (Synth Strings 1 = GM 50, Synth Strings 2 = GM 51,
+                                                              FX 2 Soundtrack = GM 97, FX 6 Goblins = GM 101)
+Lo que NO usa la app (solo referencia, no va en el APK):
+  ZynAddSubFX/*.xiz = parches de ZynAddSubFX con los que el proyecto genero las muestras de cuerdas/pads.
+  Las muestras ya estan dentro de Part 8; la app no puede leer ni reproducir archivos .xiz.
+Origen: el zip SX700-Restoration-Project-main (proyecto libre que recrea el banco GM de la Yamaha PSR-SX700). Muestras: VCSL (vibrafono), Atmo5th, GalaxyPad,
+AncientOracle/Freesound (rainstick), VSCO-2 CE (triangle roll), ver Sources.md y CHANGELOG.md.
