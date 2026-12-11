@@ -1,0 +1,6 @@
+Finger_Bass_compact_fixed.sf2 -> RestoLibre_BajoFinger.sf2 (assets)
+Extraido por el usuario de "PSR-SX700 GM Soundbank.sf2" (Yingchun Soul, et al., SynthFont Viena).
+Licencia del banco original: Creative Commons BY-NC-SA 4.0 (atribucion, uso no comercial, compartir igual).
+Las muestras son de Yamaha ("All Rights Reserved to Yamaha Corp for the samples"): uso personal, no redistribuir.
+Contenido: 1 preset (banco 0, programa 33 "Elec Bass (Finger)"), 10 muestras mono de 44,1 kHz (teclas 26-60), con bucle.
+Uso en la app: el canal que pida GM 33 usa este bajo SOLO si el soundfont principal es el SX700.

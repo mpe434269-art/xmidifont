@@ -57,3 +57,12 @@ descargas el APK en *Artifacts ▸ XMidi-debug-apk*.
 - Los archivos .xiz (ZynAddSubFX) son solo fuentes de las muestras: no se pueden usar en la app; se guardan en fuentes/SX700-Restoration/ como referencia.
 - No probado en dispositivo.
 
+## Version 3.7 (Finger Bass de respaldo para el SX700)
+- Causa del bajo mudo: el soundfont SX700 actualizado ya no traia el preset banco 0 / programa 33 (Electric Bass Finger). No era un fallo del codigo ni del master.
+- Se anade RestoLibre_BajoFinger.sf2 (assets, ~1 MB): 1 preset, 10 muestras mono con bucle (teclas 26-60, el resto se transporta), extraido del propio SX700 GM.
+- Solo se usa cuando el soundfont principal es el SX700 (nombre con "sx700"). Con otro soundfont principal no se carga ni se usa.
+- Entra por el selector de voces, por los ritmos (banco GM 0) y como respaldo cuando un ritmo pide otro banco que el soundfont no trae. Conserva el ajuste de tono (toneFor) de los bajos.
+- Ajustes: "Finger Bass del SX700 (respaldo)" (activado por defecto, clave bass_sx700_on).
+- Licencia del banco original: CC BY-NC-SA 4.0; muestras de Yamaha: uso personal. Ver fuentes/FingerBass/LEEME.txt.
+- No probado en dispositivo.
+

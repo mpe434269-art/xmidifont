@@ -621,6 +621,24 @@ public class Synth {
     public static boolean restEnabled = true;
     private int rest2Sf = -1;
     private int rest8Sf = -1;
+    // Electric Bass (Finger), GM 33, extraido del SX700 GM: solo se usa si el soundfont principal es el SX700
+    public static final String BASS_FILE = "RestoLibre_BajoFinger.sf2";
+    public static boolean bassFixEnabled = true;
+    private int bassSf = -1;
+
+    /** true si el soundfont principal (el que esta activo) es el Yamaha SX700. */
+    private boolean primaryIsSx700() {
+        try {
+            File f = this.sfonts.get(this.primarySf);
+            if (f == null) {
+                return false;
+            }
+            String n = f.getName().toLowerCase().replace(" ", "").replace("_", "").replace("-", "");
+            return n.contains("sx700");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
     /** Copia el soundfont desde los assets (si falta) y lo carga. Devuelve su id o -1. */
     private int loadRestFile(Context content, String name) {
@@ -651,12 +669,20 @@ public class Synth {
         }
     }
 
+    private Context restCtx;
+
     private void loadRest(Context content) {
-        if (rest2Sf <= 0) {
-            rest2Sf = loadRestFile(content, REST_FILE_2);
+        this.restCtx = content.getApplicationContext();
+        if (restEnabled) {
+            if (rest2Sf <= 0) {
+                rest2Sf = loadRestFile(content, REST_FILE_2);
+            }
+            if (rest8Sf <= 0) {
+                rest8Sf = loadRestFile(content, REST_FILE_8);
+            }
         }
-        if (rest8Sf <= 0) {
-            rest8Sf = loadRestFile(content, REST_FILE_8);
+        if (bassSf <= 0 && bassFixEnabled && primaryIsSx700()) {
+            bassSf = loadRestFile(content, BASS_FILE);
         }
     }
 
@@ -664,12 +690,20 @@ public class Synth {
     private int restSfFor(int prog) {
         switch (prog) {
             case 11:
-                return rest2Sf;
+                return restEnabled ? rest2Sf : -1;
+            case 33:
+                if (!bassFixEnabled || !primaryIsSx700()) {
+                    return -1;
+                }
+                if (bassSf <= 0 && restCtx != null) {
+                    bassSf = loadRestFile(restCtx, BASS_FILE); // el soundfont principal se cambio a SX700 despues del arranque
+                }
+                return bassSf > 0 ? bassSf : -1;
             case 50:
             case 51:
             case 97:
             case 101:
-                return rest8Sf;
+                return restEnabled ? rest8Sf : -1;
             default:
                 return -1;
         }
@@ -677,7 +711,7 @@ public class Synth {
 
     private boolean onRestSf(int chan) {
         int sf = XSynth.midiPlayerGetSFont(chan);
-        return sf > 0 && (sf == rest2Sf || sf == rest8Sf);
+        return sf > 0 && (sf == rest2Sf || sf == rest8Sf || sf == bassSf);
     }
 
     /**
@@ -689,12 +723,12 @@ public class Synth {
             return false;
         }
         try {
-            int want = (restEnabled && gmBank) ? restSfFor(prog) : -1;
+            int want = gmBank ? restSfFor(prog) : -1;
             if (want > 0) {
                 XSynth.midiPlayerProgramSelect(chan, want, 0, prog);
                 if (this.styleMix && chan >= 8) {
                     try {
-                        XSynth.midiPlayerSetGen(chan, 8, 0); // sin el ajuste de tono pensado para las voces del soundfont principal
+                        XSynth.midiPlayerSetGen(chan, 8, prog == 33 ? SoundStudio.toneFor(prog, false) : 0); // el bajo del SX700 conserva su ajuste de tono; las voces libres traen el suyo
                     } catch (Throwable ignored) {
                     }
                     refreshVolume(chan);
@@ -712,17 +746,26 @@ public class Synth {
     /** Activa o apaga las voces libres (Ajustes). Se aplica enseguida a los canales que ya las usan. */
     public void setRestEnabled(Context c, boolean on) {
         restEnabled = on;
+        refreshRest(c);
+    }
+
+    /** Activa o apaga el Finger Bass de respaldo (solo actua con el SX700 como soundfont principal). */
+    public void setBassFixEnabled(Context c, boolean on) {
+        bassFixEnabled = on;
+        refreshRest(c);
+    }
+
+    private void refreshRest(Context c) {
         try {
-            if (on) {
-                loadRest(c);
-            }
+            loadRest(c);
             for (int chan = 0; chan < 16; chan++) {
                 if (chan == DRUMS_CHAN || XSynth.midiPlayerGetBank(chan) == DRUMS_BANK) {
                     continue;
                 }
                 int prog = XSynth.midiPlayerGetPreset(chan);
-                boolean onRest = onRestSf(chan);
-                if (on ? (!onRest && XSynth.midiPlayerGetBank(chan) == 0 && restSfFor(prog) > 0) : onRest) {
+                int want = XSynth.midiPlayerGetBank(chan) == 0 ? restSfFor(prog) : -1;
+                int cur = XSynth.midiPlayerGetSFont(chan);
+                if ((want > 0 && cur != want) || (want <= 0 && onRestSf(chan))) {
                     setPreset(chan, prog);
                 }
             }
@@ -984,9 +1027,8 @@ public class Synth {
             loadWah(content);
             loadSingle(content);
             restEnabled = pref.getBoolean("rest_libre_on", true);
-            if (restEnabled) {
-                loadRest(content);
-            }
+            bassFixEnabled = pref.getBoolean("bass_sx700_on", true);
+            loadRest(content);
             for (int i = 0; i < 16; i++) {
                 if (iLoadSFont > 0) {
                     setSFont(i, iLoadSFont);
@@ -1587,6 +1629,9 @@ public class Synth {
                 XSynth.midiPlayerCC(chan, XSynth.BANK_SELECT_MSB, 0);
                 XSynth.midiPlayerCC(chan, XSynth.BANK_SELECT_LSB, 0);
                 XSynth.midiPlayerProgramChange(chan, program);
+                if (getPreset(chan) != program && restSfFor(program) > 0) {
+                    routeRest(chan, true, program); // el soundfont no trae esa voz: se usa la de respaldo
+                }
             }
             applyPianoReverb(chan);
             try {

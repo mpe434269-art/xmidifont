@@ -463,6 +463,28 @@ public class Settings extends Base {
             }
         });
         sfonts_file.addView(restRow);
+        final TextView bassRow = new TextView(this);
+        bassRow.setTextSize(15);
+        bassRow.setPadding(24, 28, 24, 28);
+        final Runnable paintBass = new Runnable() {
+            @Override
+            public void run() {
+                boolean on = Settings.this.pref.getBoolean("bass_sx700_on", true);
+                bassRow.setText((on ? "\u25CF " : "\u25CB ") + "Finger Bass del SX700 (respaldo)\nElectric Bass (Finger), GM 33. Solo suena este bajo cuando el soundfont principal es el SX700. " + (on ? "ACTIVO. " : "APAGADO. ") + "Toca para cambiar.");
+                bassRow.setTextColor(on ? 0xff5ec8ff : 0xff888888);
+            }
+        };
+        paintBass.run();
+        bassRow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean now = !Settings.this.pref.getBoolean("bass_sx700_on", true);
+                Settings.this.pref.edit().putBoolean("bass_sx700_on", now).commit();
+                Settings.this.synth.setBassFixEnabled(Settings.this, now);
+                paintBass.run();
+            }
+        });
+        sfonts_file.addView(bassRow);
         LinearLayout layout = (LinearLayout) getLayoutInflater().inflate(R.layout.action_settings, (ViewGroup) null);
         while (layout.getChildCount() > 0) {
             View child = layout.getChildAt(0);
