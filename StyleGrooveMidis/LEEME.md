@@ -66,3 +66,13 @@ descargas el APK en *Artifacts ▸ XMidi-debug-apk*.
 - Licencia del banco original: CC BY-NC-SA 4.0; muestras de Yamaha: uso personal. Ver fuentes/FingerBass/LEEME.txt.
 - No probado en dispositivo.
 
+## Version 3.8 (mezcla tipo Yamaha: EQ maestro, compresor, ancho, paneo L/R)
+- Masterizacion (libxmaster.so, solo arm64) con ajustes en caliente: **EQ maestro** con 7 tipos (Flat, Pop, Powerful, Mellow, Bright, With Subwoofer, Loudness; los 5 primeros salen de los manuales SX900/SX700, Loudness del PSR-S670, Pop es de la app), **compresor** Natural / Rich / Light, **ancho estereo** y **ambiente** (reverb general). Por defecto: Pop + Rich + ancho normal (~1,5 dB mas de volumen y mas cuerpo; el SX600 medido esta ~2 dB por encima del master anterior).
+- Todos los tipos de EQ estan nivelados al mismo volumen (medido), para que cambiar de tipo no sea solo "mas volumen".
+- **Perfil de escenario (paneo L/R por canal)**: bateria y bajo al centro, acorde 1 derecha / acorde 2 izquierda, pad algo a la izquierda, frase 1 izquierda / frase 2 derecha cuando el estilo no define paneo; si lo define se respeta y se ajusta por familia de voz (cuerdas y pads mas abiertos, guitarras opuestas, piano casi centrado, solistas al frente, bajo casi centrado). Pad y frases con algo mas de ambiente.
+- Un paneo movido a mano en el mezclador manda sobre el estilo y sobre el perfil.
+- **Modo clasico**: vuelve a la masterizacion anterior, identica bit a bit (probado en escritorio).
+- Ajustes: nueva seccion "Mezcla tipo Yamaha" (EQ maestro, compresor, ancho, ambiente, perfil de escenario, modo clasico y guia). Claves: mix_eq, mix_comp, mix_width, mix_rev, mix_pan, mix_classic.
+- Archivo nuevo `YamahaMix.java` (guias oficiales y criterios) y `fuentes/MezclaYamaha/GUIA.md` (fuentes, numeros y medidas).
+- Importante: Yamaha no publica los numeros de sus tipos de EQ ni de su compresor; los de la app son propios. Todo esta sin probar en un dispositivo; si algo no gusta, "Modo clasico" o apagar el perfil de escenario.
+

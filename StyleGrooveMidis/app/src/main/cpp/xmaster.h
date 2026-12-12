@@ -1,6 +1,9 @@
 /*
  * xmaster: cadena de masterizacion del StyleGrooveMidi's (estilo "teclado arreglista Yamaha").
- *   HPF 28 Hz -> EQ de 8 bandas -> compresor "glue" estereo -> limitador con anticipacion.
+ *   HPF 28 Hz -> EQ de 8 bandas (curva medida contra un PSR-SX600) -> EQ maestro seleccionable (tipos al estilo Yamaha:
+ *   Flat / Pop / Powerful / Mellow / Bright / With Subwoofer / Loudness) -> imagen estereo (graves mono, ancho ajustable)
+ *   -> compresor "glue" estereo (Natural / Rich / Light) -> limitador con anticipacion.
+ * Con xm_set_params(s, 0, 1, 0, 1, 1) (modo clasico) el resultado es identico a la version anterior.
  * C99 sin dependencias de la libc salvo sinf/cosf/powf/log10f (libm). Se usa tanto dentro de la libreria
  * (libfluidsynth.so intermedia) como en el banco de pruebas de escritorio.
  */
@@ -39,7 +42,13 @@ typedef struct {
     int ready;
     xm_rev rv;
     xm_bq bq[XM_NBQ];
-    xm_bq lpb, lpb2, side1, side2;
+    xm_bq lpb, lpb2, side1, side2, side3;
+    /* EQ maestro seleccionable (tipos de EQ al estilo Yamaha) */
+    xm_bq ueq[4];
+    int ueq_n;
+    float ueq_trim;              /* compensacion de nivel (lineal) para que cambiar de tipo no sea "mas volumen" */
+    float width;                 /* multiplicador del canal lateral (1.0 = normal) */
+    int side3_on;                /* 0 = imagen estereo de la version anterior (modo clasico) */
     /* compresor */
     float thr_db, ratio, knee_db, makeup_db, att, rel, gr_s;
     /* limitador */
@@ -165,6 +174,66 @@ static void xm_rev_run(xm_rev *r, float in, float *oL, float *oR) {
     *oL = yl * 0.6f; *oR = yr * 0.6f;
 }
 
+/* ---- Tipos de EQ maestro. Las descripciones siguen los manuales de Yamaha (PSR-SX600/SX700/SX900, PSR-S670):
+ *   Flat = sin cambios; Powerful = realza todo el espectro; Mellow = baja un poco los agudos; Bright = sube los agudos;
+ *   With Subwoofer = baja los graves; Loudness = graves y agudos arriba, medios abajo. Pop es el tipo propio de la app.
+ * Los numeros (frecuencia, ganancia, Q) son de la app: Yamaha no publica los de sus tipos. ---- */
+typedef struct { int type; float f, g, q; } xm_band;
+#define XM_NEQ 7
+static const xm_band XM_EQ[XM_NEQ][4] = {
+    /* 0 Flat      */ {{0, 1000, 0, 1}, {0, 1000, 0, 1}, {0, 1000, 0, 1}, {0, 1000, 0, 1}},
+    /* 1 Pop       */ {{1,  110,  2.2f, 0.7f}, {0, 1600, -1.8f, 0.5f}, {2,  9500,  1.0f, 0.7f}, {0, 1000, 0, 1}},
+    /* 2 Powerful  */ {{1,  100,  2.5f, 0.7f}, {0,  900,  1.0f, 0.7f}, {0, 3500,  2.0f, 0.8f}, {2,  9000,  2.5f, 0.7f}},
+    /* 3 Mellow    */ {{1,  150,  0.8f, 0.7f}, {0, 2800, -1.0f, 0.8f}, {2, 5000, -2.5f, 0.7f}, {0, 1000, 0, 1}},
+    /* 4 Bright    */ {{0,  300, -0.8f, 0.8f}, {2, 4000,  3.0f, 0.7f}, {0, 10000, 1.5f, 0.8f}, {0, 1000, 0, 1}},
+    /* 5 Subwoofer */ {{1,  120, -4.0f, 0.7f}, {1,   50, -2.0f, 0.9f}, {0, 1000, 0, 1}, {0, 1000, 0, 1}},
+    /* 6 Loudness  */ {{1,   90,  4.0f, 0.7f}, {0, 1500, -1.0f, 0.7f}, {2, 8000,  3.0f, 0.7f}, {0, 1000, 0, 1}}};
+static const int XM_EQ_N[XM_NEQ] = {0, 3, 4, 3, 3, 2, 3};
+static const float XM_EQ_TRIM_DB[XM_NEQ] = {0.0f, -0.6f, -1.5f, 0.2f, -1.2f, 0.6f, -1.5f};  /* medidos: cambiar de tipo no debe ser solo "mas volumen" */
+static const float XM_WIDTH[3] = {0.75f, 1.0f, 1.3f};
+static const float XM_REV_WET[3] = {0.07f, 0.13f, 0.19f};
+
+#ifndef XM_RICH_THR
+#define XM_RICH_THR -24.0f
+#endif
+#ifndef XM_RICH_RATIO
+#define XM_RICH_RATIO 2.0f
+#endif
+#ifndef XM_RICH_MAKEUP
+#define XM_RICH_MAKEUP 6.5f
+#endif
+/* eq: 0..6, width: 0..2, comp: 0..2, rev: 0..2, classic: 1 = cadena identica a la version anterior (ignora los otros cuatro).
+ * Se puede llamar en cualquier momento (hilo de audio o antes de empezar). */
+static void xm_set_params(xm_state *s, int eq, int width, int comp, int rev, int classic) {
+    int i;
+    if (classic) { eq = 0; width = 1; comp = 0; rev = 1; }
+    s->side3_on = classic ? 0 : 1;
+    if (eq < 0 || eq >= XM_NEQ) eq = 0;
+    if (width < 0 || width > 2) width = 1;
+    if (comp < 0 || comp > 2) comp = 0;
+    if (rev < 0 || rev > 2) rev = 1;
+    s->ueq_n = XM_EQ_N[eq];
+    for (i = 0; i < s->ueq_n; i++) {
+        const xm_band *b = &XM_EQ[eq][i];
+        float z1a = s->ueq[i].z1[0], z1b = s->ueq[i].z1[1], z2a = s->ueq[i].z2[0], z2b = s->ueq[i].z2[1];
+        xm_bq_set(&s->ueq[i], b->type, s->fs, b->f, b->g, b->q);
+        s->ueq[i].z1[0] = z1a; s->ueq[i].z1[1] = z1b; s->ueq[i].z2[0] = z2a; s->ueq[i].z2[1] = z2b;  /* sin clics al cambiar */
+    }
+    s->ueq_trim = powf(10.0f, XM_EQ_TRIM_DB[eq] / 20.0f);
+    s->width = XM_WIDTH[width];
+    s->rv.wet = XM_REV_WET[rev];
+    if (comp == 0) {          /* Natural (la de siempre) */
+        s->thr_db = -22.0f; s->ratio = 1.6f; s->knee_db = 10.0f; s->makeup_db = 3.2f;
+        s->att = xm_expo(0.012f, s->fs); s->rel = xm_expo(0.18f, s->fs);
+    } else if (comp == 1) {   /* Rich: mas cuerpo y densidad (mas volumen aparente, como un teclado Yamaha) */
+        s->thr_db = XM_RICH_THR; s->ratio = XM_RICH_RATIO; s->knee_db = 10.0f; s->makeup_db = XM_RICH_MAKEUP;
+        s->att = xm_expo(0.010f, s->fs); s->rel = xm_expo(0.15f, s->fs);
+    } else {                  /* Light: casi transparente, mas dinamica */
+        s->thr_db = -20.0f; s->ratio = 1.25f; s->knee_db = 12.0f; s->makeup_db = 2.2f;
+        s->att = xm_expo(0.015f, s->fs); s->rel = xm_expo(0.22f, s->fs);
+    }
+}
+
 static void xm_init(xm_state *s, float fs) {
     int i;
     char *p = (char *) s;
@@ -192,7 +261,9 @@ static void xm_init(xm_state *s, float fs) {
     xm_bq_set(&s->lpb2, 3, fs, 90.0f, 0, 0.707f);
     xm_bq_set(&s->side1, 0, fs, 1100.0f, 3.0f, 0.6f);      /* mas abierto en medios: instrumentos separados */
     xm_bq_set(&s->side2, 0, fs, 4500.0f, 1.5f, 0.7f);
+    xm_bq_set(&s->side3, 0, fs, 400.0f, -6.0f, 2.0f);      /* pico lateral estrecho en 400 Hz: lo que se abre ahi suena hueco; el SX600 lo lleva mucho mas centrado (medido) */
     xm_rev_init(&s->rv, fs);
+    s->ueq_n = 0; s->ueq_trim = 1.0f; s->width = 1.0f;
     s->ready = 1;
 }
 
@@ -216,6 +287,8 @@ static void xm_frame(xm_state *s, float *l, float *r) {
     }
     float lvl, db, over, gr, gm, pk, g;
     for (i = 0; i < XM_NBQ; i++) { a = xm_bq_run(&s->bq[i], 0, a); b = xm_bq_run(&s->bq[i], 1, b); }
+    for (i = 0; i < s->ueq_n; i++) { a = xm_bq_run(&s->ueq[i], 0, a); b = xm_bq_run(&s->ueq[i], 1, b); }
+    if (s->ueq_n) { a *= s->ueq_trim; b *= s->ueq_trim; }
     /* imagen estereo: graves en mono (centrados y firmes) y medios mas abiertos (mas separacion entre instrumentos) */
     {
         float m, sd;
@@ -223,6 +296,8 @@ static void xm_frame(xm_state *s, float *l, float *r) {
         sd = xm_bq_run(&s->lpb2, 0, xm_bq_run(&s->lpb, 0, sd));
         sd = xm_bq_run(&s->side1, 0, sd);
         sd = xm_bq_run(&s->side2, 0, sd);
+        if (s->side3_on) sd = xm_bq_run(&s->side3, 0, sd);
+        if (s->width != 1.0f) sd *= s->width;
         a = m + sd; b = m - sd;
     }
     /* compresor */

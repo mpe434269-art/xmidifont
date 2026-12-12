@@ -73,6 +73,8 @@ public class Synth {
     private volatile boolean playLoopActive = false;
     private final int[] baseVolume = {100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100};
     private volatile boolean styleMix = false;
+    /** Paneo que pidio el estilo para cada canal (-1 = ninguno: vale el paneo por defecto del perfil de escenario). */
+    private final int[] stylePanVal = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     private volatile float styleGain = 1.0f;
     /** Refuerzo general de volumen (la app sonaba baja). */
     static final float GAIN_BOOST = 2.0f;
@@ -1021,6 +1023,8 @@ public class Synth {
             latinEnabled = pref.getBoolean("latin_kit_on", true);
             XSynth.nativeAdapt = pref.getBoolean("native_adapt", false);
             XMaster.setOn(pref.getBoolean("xmaster_on", true));
+            YamahaMix.load(pref);
+            YamahaMix.apply();
             this.primarySf = iLoadSFont;
             loadLatinKit(content);
             loadHat(content);
@@ -1147,6 +1151,11 @@ public class Synth {
     }
 
     public void setPreset(int chan, int val) {
+        setPreset0(chan, val);
+        refreshPan(chan);
+    }
+
+    private void setPreset0(int chan, int val) {
         if (val == SINGLE_PROGRAM && singleSf > 0 && chan >= 0 && chan < 16 && chan != DRUMS_CHAN) {
             selectSingle(chan);
             return;
@@ -1536,6 +1545,10 @@ public class Synth {
             int v = getControl(chan, ctrl);
             if (v >= 0) {
                 val2 = v;
+            } else if (ctrl == XSynth.PAN_MSB && this.styleMix && chan >= 8 && chan < 16) {
+                // perfil de escenario: el paneo del estilo se respeta, pero se ajusta por funcion y por familia de voz (YamahaMix)
+                this.stylePanVal[chan] = val2;
+                val2 = mixPan(chan, val2);
             }
         }
         if (this.styleMix && chan >= 8 && ctrl == XSynth.EFFECTS_DEPTH3) {
@@ -1555,6 +1568,7 @@ public class Synth {
             if (pr >= 0 && pr < 8 && chan != DRUMS_CHAN) {
                 floor = 60;
             }
+            floor = Math.max(floor, YamahaMix.reverbFloor(chan));
             if (val2 < floor) {
                 val2 = floor;
             }
@@ -1586,6 +1600,39 @@ public class Synth {
     }
 
     private void programChange(int chan, int program) {
+        programChange0(chan, program);
+        refreshPan(chan);
+    }
+
+    /** Paneo final del perfil de escenario para un canal de estilo (el paneo depende de la familia de la voz, que puede cambiar despues del CC10). */
+    private int mixPan(int chan, int p) {
+        return YamahaMix.stylePan(chan, getPreset(chan), chan == DRUMS_CHAN || getBank(chan) == DRUMS_BANK, p);
+    }
+
+    /** Vuelve a aplicar el perfil de escenario (paneo por canal) a los canales de estilo; se llama al cambiarlo en Ajustes. */
+    public void refreshPanProfile() {
+        if (!this.styleMix) {
+            return;
+        }
+        for (int ch = 8; ch < 16; ch++) {
+            if (getControl(ch, XSynth.PAN_MSB) >= 0) {
+                continue;
+            }
+            if (this.stylePanVal[ch] >= 0) {
+                refreshPan(ch);
+            } else {
+                XSynth.midiPlayerCC(ch, XSynth.PAN_MSB, YamahaMix.defaultPan(ch));
+            }
+        }
+    }
+
+    private void refreshPan(int chan) {
+        if (this.styleMix && chan >= 8 && chan < 16 && this.stylePanVal[chan] >= 0 && getControl(chan, XSynth.PAN_MSB) < 0) {
+            XSynth.midiPlayerCC(chan, XSynth.PAN_MSB, mixPan(chan, this.stylePanVal[chan]));
+        }
+    }
+
+    private void programChange0(int chan, int program) {
         if (chan == RHYTHM_SUB && this.rhythmSub) {
             rhythmProgram(chan, program);
             refreshVolume(chan);
@@ -1890,7 +1937,8 @@ public class Synth {
             XSynth.midiPlayerCC(ch, XSynth.ALL_CTRL_OFF, 0);
             this.baseVolume[ch] = 100;
             XSynth.midiPlayerCC(ch, XSynth.VOLUME_MSB, 100);
-            XSynth.midiPlayerCC(ch, XSynth.PAN_MSB, 64);
+            this.stylePanVal[ch] = -1;
+            XSynth.midiPlayerCC(ch, XSynth.PAN_MSB, (this.styleMix && ch >= 8) ? YamahaMix.defaultPan(ch) : 64);
             XSynth.midiPlayerCC(ch, XSynth.EXPRESSION_MSB, 127);
             XSynth.midiPlayerCC(ch, XSynth.EFFECTS_DEPTH1, 40);
             XSynth.midiPlayerCC(ch, XSynth.EFFECTS_DEPTH3, 0);

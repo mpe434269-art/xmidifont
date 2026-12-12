@@ -133,6 +133,10 @@ public class DialogPreset extends XDialog {
             @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onProgressChanged(SeekBar arg0, int progress, boolean arg2) {
                 DialogPreset.this.synth.setPan(DialogPreset.this.chan, progress);
+                if (arg2 && DialogPreset.this.chan >= 8) {
+                    // paneo manual de un canal de estilo: manda sobre el del estilo y sobre el perfil de escenario (como el volumen y los efectos)
+                    DialogPreset.this.synth.setControl(DialogPreset.this.chan, XSynth.PAN_MSB, progress);
+                }
                 DialogPreset.this.pan_value.setText(String.valueOf(progress));
             }
 

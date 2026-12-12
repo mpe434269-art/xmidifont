@@ -4,8 +4,8 @@
  * El motor (libxsynth.so) entrega el audio ya mezclado a OpenSL ES con
  *     (*bq)->Enqueue(bq, buffer, frames*4)        (PCM s16 estereo, 44100 Hz)
  * donde `bq` se guarda en una variable global del motor. Esta libreria localiza esa variable, y sustituye la entrada
- * Enqueue de la tabla de funciones del buffer-queue por una funcion propia que procesa el buffer (EQ + compresor + limitador
- * de xmaster.h) y despues llama a la original. Si algo no coincide con la version esperada del motor, no se toca nada.
+ * Enqueue de la tabla de funciones del buffer-queue por una funcion propia que procesa el buffer (EQ + imagen estereo + compresor +
+ * limitador de xmaster.h) y despues llama a la original. Los ajustes de mezcla llegan por XMaster.setParams(). Si algo no coincide con la version esperada del motor, no se toca nada.
  */
 #include <stdint.h>
 #include <stddef.h>
@@ -28,9 +28,14 @@ typedef uint32_t (*xm_enqueue_fn)(void *self, const void *buf, uint32_t size);
 static xm_enqueue_fn g_orig = 0;
 static volatile int g_enabled = 1;
 static xm_state g_st;
+/* ajustes de mezcla pedidos desde Java: se empaquetan en un entero y los aplica el hilo de audio (sin cerrojos).
+ * bits: 0-3 eq, 4-7 ancho, 8-11 compresor, 12-15 reverb, 16 clasico, 20 = hay algo pendiente */
+static volatile int g_pending = 0;
 
 static uint32_t xm_enqueue_hook(void *self, const void *buf, uint32_t size) {
     if (g_enabled && g_st.ready && buf && size >= 4) {
+        int pend = __atomic_exchange_n(&g_pending, 0, __ATOMIC_ACQ_REL);
+        if (pend & (1 << 20)) xm_set_params(&g_st, pend & 15, (pend >> 4) & 15, (pend >> 8) & 15, (pend >> 12) & 15, (pend >> 16) & 1);
         int16_t *p = (int16_t *) buf;
         uint32_t n = size / 4, i;
         for (i = 0; i < n; i++) {
@@ -84,3 +89,7 @@ static int xm_install(void) { return 0; }
 /* JNI: net.duceng.xsynth.XMaster */
 unsigned char Java_net_duceng_xsynth_XMaster_installHook(void *env, void *cls) { (void) env; (void) cls; return (unsigned char) xm_install(); }
 void Java_net_duceng_xsynth_XMaster_setEnabled(void *env, void *cls, unsigned char on) { (void) env; (void) cls; g_enabled = on ? 1 : 0; }
+void Java_net_duceng_xsynth_XMaster_setParams(void *env, void *cls, int eq, int width, int comp, int rev, int classic) {
+    (void) env; (void) cls;
+    __atomic_store_n(&g_pending, (eq & 15) | ((width & 15) << 4) | ((comp & 15) << 8) | ((rev & 15) << 12) | ((classic ? 1 : 0) << 16) | (1 << 20), __ATOMIC_RELEASE);
+}

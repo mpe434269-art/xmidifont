@@ -27,6 +27,7 @@ import net.duceng.xmidi.util.Importer;
 import net.duceng.xmidi.util.MyArray;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
+import net.duceng.xsynth.YamahaMix;
 import org.json.JSONArray;
 import org.json.JSONException;
 
@@ -485,6 +486,7 @@ public class Settings extends Base {
             }
         });
         sfonts_file.addView(bassRow);
+        addMixSection(sfonts_file);
         LinearLayout layout = (LinearLayout) getLayoutInflater().inflate(R.layout.action_settings, (ViewGroup) null);
         while (layout.getChildCount() > 0) {
             View child = layout.getChildAt(0);
@@ -492,6 +494,90 @@ public class Settings extends Base {
             this.listBottom.add(child);
             child.setOnClickListener(this.actionClickListener);
         }
+    }
+
+    private TextView mixTextRow(LinearLayout parent) {
+        TextView row = new TextView(this);
+        row.setTextSize(15);
+        row.setPadding(24, 28, 24, 28);
+        parent.addView(row);
+        return row;
+    }
+
+    /** Fila que recorre una lista de opciones al tocarla (EQ maestro, compresor, ancho, ambiente). */
+    private void addMixChoice(LinearLayout parent, final String key, final int def, final String title, final String[] names, final String[] info) {
+        final TextView row = mixTextRow(parent);
+        final Runnable paint = new Runnable() {
+            @Override
+            public void run() {
+                int v = Math.max(0, Math.min(names.length - 1, Settings.this.pref.getInt(key, def)));
+                row.setText("\u25CF " + title + ": " + names[v] + "\n" + (info != null ? info[v] + " " : "") + "Toca para cambiar.");
+                row.setTextColor(0xffffb74d);
+            }
+        };
+        paint.run();
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                int cur = Math.max(0, Math.min(names.length - 1, Settings.this.pref.getInt(key, def)));
+                Settings.this.pref.edit().putInt(key, (cur + 1) % names.length).commit();
+                YamahaMix.load(Settings.this.pref);
+                YamahaMix.apply();
+                paint.run();
+            }
+        });
+    }
+
+    /** Fila de si/no de la seccion de mezcla. */
+    private void addMixToggle(LinearLayout parent, final String key, final boolean def, final String title, final String onText, final String offText) {
+        final TextView row = mixTextRow(parent);
+        final Runnable paint = new Runnable() {
+            @Override
+            public void run() {
+                boolean on = Settings.this.pref.getBoolean(key, def);
+                row.setText((on ? "\u25CF " : "\u25CB ") + title + "\n" + (on ? onText : offText) + " Toca para cambiar.");
+                row.setTextColor(on ? 0xffffb74d : 0xff5ec8ff);
+            }
+        };
+        paint.run();
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Settings.this.pref.edit().putBoolean(key, !Settings.this.pref.getBoolean(key, def)).commit();
+                YamahaMix.load(Settings.this.pref);
+                YamahaMix.apply();
+                if (YamahaMix.K_PAN.equals(key)) {
+                    Settings.this.synth.refreshPanProfile();
+                }
+                paint.run();
+            }
+        });
+    }
+
+    /** Seccion "Mezcla tipo Yamaha": EQ maestro, compresor, ancho, ambiente, perfil de escenario, modo clasico y guia. */
+    private void addMixSection(LinearLayout parent) {
+        TextView head = mixTextRow(parent);
+        head.setText("MEZCLA TIPO YAMAHA (necesita la masterizacion activa; solo arm64)");
+        head.setTextColor(0xff888888);
+        addMixChoice(parent, YamahaMix.K_EQ, 1, "EQ maestro", YamahaMix.EQ_NAMES, YamahaMix.EQ_INFO);
+        addMixChoice(parent, YamahaMix.K_COMP, 1, "Compresor", YamahaMix.COMP_NAMES, YamahaMix.COMP_INFO);
+        addMixChoice(parent, YamahaMix.K_WIDTH, 1, "Ancho estereo", YamahaMix.WIDTH_NAMES, null);
+        addMixChoice(parent, YamahaMix.K_REV, 1, "Ambiente (reverb general)", YamahaMix.REV_NAMES, null);
+        addMixToggle(parent, YamahaMix.K_PAN, true, "Perfil de escenario (paneo L/R por canal y profundidad)",
+                "ACTIVO: bateria y bajo al centro, acordes y frases repartidos a los lados, cuerdas y pads abiertos, pad y frases con mas ambiente.",
+                "APAGADO: cada canal queda como lo define el estilo.");
+        addMixToggle(parent, YamahaMix.K_CLASSIC, false, "Modo clasico (masterizacion anterior)",
+                "ACTIVO: ignora los ajustes de arriba y suena exactamente como antes.",
+                "APAGADO: se usan los ajustes de arriba.");
+        TextView guide = mixTextRow(parent);
+        guide.setText("\u25CF Guia de mezcla (fuentes y criterios)\nToca para leer.");
+        guide.setTextColor(0xff5ec8ff);
+        guide.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new android.app.AlertDialog.Builder(Settings.this).setTitle("Mezcla tipo Yamaha").setMessage(YamahaMix.guide()).setPositiveButton("OK", null).show();
+            }
+        });
     }
 
     public String join(Set<String> set) {
