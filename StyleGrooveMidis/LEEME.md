@@ -76,3 +76,16 @@ descargas el APK en *Artifacts ▸ XMidi-debug-apk*.
 - Archivo nuevo `YamahaMix.java` (guias oficiales y criterios) y `fuentes/MezclaYamaha/GUIA.md` (fuentes, numeros y medidas).
 - Importante: Yamaha no publica los numeros de sus tipos de EQ ni de su compresor; los de la app son propios. Todo esta sin probar en un dispositivo; si algo no gusta, "Modo clasico" o apagar el perfil de escenario.
 
+
+## Version 3.9 (pantalla principal nueva: Left + Right 1-3, partes, Recordings, Audio)
+- **Franja de voces**: Left, Right 1, Right 2 y Right 3. Tocar la etiqueta (Right 1/2/3 o Left) la enciende (blanco) o apaga (azul apagado). Tocar la celda abre el selector de voz; mantener pulsada abre el mezclador del canal. Canales: Right 1 = 0, Right 2 = 1, Left = 3, Right 3 = 4.
+- **Left como en un Yamaha**: las teclas por debajo del punto de division (por defecto F#2 = nota 54, como el PSR-S950, Tyros 3 y SX900) suenan con la voz Left y las voces Right solo por encima. **Left Hold** mantiene la voz Left sonando al soltar (como el pedal de sustain) hasta parar el ritmo. Con ACMP y el ritmo sonando, los acordes de la zona de acordes tambien tocan la voz Left. Mantener pulsada la etiqueta "Left": elegir el punto de division tocando una tecla, Left Hold, punto de fabrica, voz y mezclador. Right 3 tiene su propio punto de division opcional (por encima solo suena Right 3). El piano marca los puntos de division.
+- Limite de la pantalla del telefono: el teclado visible empieza cerca de C4 (nota 60), por debajo del punto de fabrica 54; para usar Left hay que desplazar el piano hacia abajo o subir el punto de division.
+- **Iconos de serie** E / SX nuevos y **perilla de tempo** metalica (imagenes aportadas).
+- **Selector de voz con 17 banners** de categoria (Piano ... Sound FX y Drumkit); la misma imagen se ve en la celda de la voz. La etiqueta "S.Art" se sustituye por el nombre de la categoria.
+- **Partes del ritmo** (kit 1, kit 2, bass, chords, pad, frases): punto azul = activa, rojo = silenciada (tambien con el ritmo sonando; al cambiar de ritmo vuelven a activarse, como en un Yamaha). Canales 8, 9, 10, 11+12, 13 y 14+15.
+- **Recordings**: biblioteca de grabaciones (panel gris con microfono) con carpetas (crear, renombrar, mover, borrar), busqueda y reproductor. Al terminar una grabacion de pantalla sale un dialogo para ponerle nombre y GUARDAR (a la carpeta que elijas) o CANCELAR.
+- **Panel AUDIO**: play/pausa, anterior, siguiente y VOLUMEN - / + de la reproduccion, sin entrar a la biblioteca. El nombre de la grabacion elegida aparece en el panel gris.
+- **Finger Bass**: los ritmos que piden el bajo con una variacion de banco ahora tambien usan el Finger Bass de respaldo (`Synth.melodicBank`).
+- Fuentes de Yamaha y detalles en `fuentes/PantallaYamaha/GUIA.md`.
+- No probado en dispositivo.
