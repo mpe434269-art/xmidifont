@@ -89,3 +89,9 @@ descargas el APK en *Artifacts ▸ XMidi-debug-apk*.
 - **Finger Bass**: los ritmos que piden el bajo con una variacion de banco ahora tambien usan el Finger Bass de respaldo (`Synth.melodicBank`).
 - Fuentes de Yamaha y detalles en `fuentes/PantallaYamaha/GUIA.md`.
 - No probado en dispositivo.
+
+## Version 3.10 (pantallita sobre el molde, botones tipo SX, todo en gris)
+- **Pantallita** (`widgets/MoldPanel.java`): se dibuja entera con las medidas exactas del molde (772 x 296 unidades) y del ejemplo: 4 celdas de voz con banner grande y etiqueta Left/Right1-3 pequeña debajo (blanca = activa), panel naranja con icono de serie, nombre, compas, tempo y seccion, panel gris "List / recording" con el nombre de la grabacion elegida, y la fila de partes con punto azul (suena) / rojo (silenciada). Tocar la etiqueta = encender/apagar, tocar la celda = selector con banners, mantener pulsada la celda = mezclador, mantener pulsada la etiqueta = opciones (Left: punto de division y Left Hold; Right 3: su division).
+- **Botones** (`widgets/KeyPad.java`) redibujados con el estilo de tus imagenes: Intro/Ending con I II III, Main con A B C D, Break con su simbolo, Auto Fill y Fade anchos, Sustain y Harmony/Arpeggio con texto, Sync Start y Start/Stop en pastilla. LED azul = disponible, naranja = en uso, apagado = oscuro. Son mas grandes: la fila de Tap/Tempo/Transpose/ACMP/REG se hizo mas baja para dar espacio.
+- **Todo lo dorado pasa a gris** (estilo SX700): colores, bordes, lineas, botones de acordes, titulos, selector, logo superior y carpetas. Se mantienen en naranja el LED activo, el acorde/seccion seleccionada y los estados "on" de Ajustes.
+- No probado en dispositivo.

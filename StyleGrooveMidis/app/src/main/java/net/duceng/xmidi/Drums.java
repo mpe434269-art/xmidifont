@@ -684,7 +684,7 @@ public class Drums extends BaseApp {
         LinearLayout.LayoutParams lp;
         if (style == KeyPad.STYLE_PILL) {
             // pastilla ovalada centrada en vertical (como Sync Start / Start-Stop de la referencia)
-            lp = new LinearLayout.LayoutParams(0, dpTopx(34), 1.0f);
+            lp = new LinearLayout.LayoutParams(0, dpTopx(18), 1.0f);
             parent.setGravity(android.view.Gravity.CENTER_VERTICAL);
         } else {
             lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f);
