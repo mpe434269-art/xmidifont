@@ -688,6 +688,14 @@ public class Synth {
         }
     }
 
+    /**
+     * Banco melodico: todo menos los kits de bateria (126/127/128) y los efectos (64). Un ritmo puede pedir un Finger Bass en cualquier
+     * variacion (LSB distinto de 0, bancos GS/XG o de Yamaha); el soundfont SX700 no trae ninguna, asi que cuenta como el programa GM.
+     */
+    private static boolean melodicBank(int msb) {
+        return msb != 64 && msb != 126 && msb != 127 && msb != DRUMS_BANK;
+    }
+
     /** Id del soundfont libre que trae ese programa GM, o -1. */
     private int restSfFor(int prog) {
         switch (prog) {
@@ -765,7 +773,7 @@ public class Synth {
                     continue;
                 }
                 int prog = XSynth.midiPlayerGetPreset(chan);
-                int want = XSynth.midiPlayerGetBank(chan) == 0 ? restSfFor(prog) : -1;
+                int want = melodicBank(XSynth.midiPlayerGetBank(chan)) ? restSfFor(prog) : -1;
                 int cur = XSynth.midiPlayerGetSFont(chan);
                 if ((want > 0 && cur != want) || (want <= 0 && onRestSf(chan))) {
                     setPreset(chan, prog);
@@ -1180,7 +1188,7 @@ public class Synth {
                 return;
             }
         }
-        if (routeRest(chan, XSynth.midiPlayerGetBank(chan) == 0, val)) {
+        if (routeRest(chan, melodicBank(XSynth.midiPlayerGetBank(chan)), val)) {
             return;
         }
         XSynth.midiPlayerProgramChange(chan, val);
@@ -1665,7 +1673,7 @@ public class Synth {
                 return;
             }
         }
-        if (chan >= 0 && chan < 16 && routeRest(chan, this.bankMsb[chan] == 0 && this.bankLsb[chan] == 0, program)) {
+        if (chan >= 0 && chan < 16 && routeRest(chan, melodicBank(this.bankMsb[chan]), program)) {
             return;
         }
         XSynth.midiPlayerProgramChange(chan, program);
