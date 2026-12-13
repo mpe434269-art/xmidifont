@@ -1,14 +1,20 @@
 package net.duceng.xmidi.widgets;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.RectF;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.view.MotionEvent;
 import android.view.View;
 
-/** Perilla metalica de tempo: gira segun el BPM y se arrastra verticalmente para cambiarlo. */
+/**
+ * Perilla metalica de tempo (imagen del usuario): gira segun el BPM y se arrastra verticalmente para cambiarlo.
+ * Si la imagen no esta, se dibuja una perilla metalica generica.
+ */
 public class TempoKnob extends View {
     public interface Listener {
         void onDelta(int bpmDelta);
@@ -20,8 +26,17 @@ public class TempoKnob extends View {
     private float lastY;
     private float acc;
 
+    private Bitmap knob;
+    private final RectF dst = new RectF();
+
     public TempoKnob(Context c) {
         super(c);
+        try {
+            this.knob = BitmapFactory.decodeResource(c.getResources(), net.duceng.xsynth.R.drawable.knob_tempo);
+        } catch (Throwable t) {
+            this.knob = null;
+        }
+        this.paint.setFilterBitmap(true);
     }
 
     public void setListener(Listener l) {
@@ -39,6 +54,15 @@ public class TempoKnob extends View {
         float cy = getHeight() / 2.0f;
         float r = Math.min(cx, cy) - 2.0f;
         if (r <= 0) {
+            return;
+        }
+        if (this.knob != null) {
+            // el agujero/marca de la imagen apunta hacia arriba-izquierda (unos -40 grados)
+            canvas.save();
+            canvas.rotate(this.angle + 40.0f, cx, cy);
+            this.dst.set(cx - r - 2.0f, cy - r - 2.0f, cx + r + 2.0f, cy + r + 2.0f);
+            canvas.drawBitmap(this.knob, null, this.dst, this.paint);
+            canvas.restore();
             return;
         }
         this.paint.setStyle(Paint.Style.FILL);

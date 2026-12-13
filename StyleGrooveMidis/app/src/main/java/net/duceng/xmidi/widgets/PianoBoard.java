@@ -282,6 +282,77 @@ public class PianoBoard extends SurfaceView implements SurfaceHolder.Callback {
             oidx++;
         }
         canvas.restore();
+        drawSplitMarks(canvas, 0, this.bufferWidth);
+    }
+
+    // ---- marcas de los puntos de division (Left = azul, Right 3 = naranja) ----
+    private int splitLeft = -1;
+    private int splitR3 = -1;
+    private Paint markPaint;
+
+    /** Dibuja las marcas de division; -1 = sin marca. Left: zona de abajo teñida de azul; Right 3: linea naranja. */
+    public void setSplitMarks(int left, int r3) {
+        if (left == this.splitLeft && r3 == this.splitR3) {
+            return;
+        }
+        this.splitLeft = left;
+        this.splitR3 = r3;
+        if (this.surfaceReady && this.bufferCanvas != null) {
+            synchronized (this.drawLock) {
+                drawKeys(this.bufferCanvas);
+            }
+            draw();
+        }
+    }
+
+    private int splitX(int note) {
+        int octave = (note / 12) - 2;
+        int index = note % 12;
+        if (note < 0 || octave < 0 || octave > 6) {
+            return Integer.MIN_VALUE;
+        }
+        return ((this.whiteKeyWidth * 7) * octave + ((int) (this.whiteKeyWidth * OFFSETS[index]))) - this.bufferX;
+    }
+
+    private void drawSplitMarks(Canvas c, int clipL, int clipR) {
+        if (this.splitLeft < 0 && this.splitR3 < 0) {
+            return;
+        }
+        if (this.markPaint == null) {
+            this.markPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        int h = this.whiteKeyHeight;
+        if (this.splitLeft >= 0) {
+            int x = splitX(this.splitLeft);
+            if (x != Integer.MIN_VALUE || this.splitLeft >= 24) {
+                int xr = x == Integer.MIN_VALUE ? (this.splitLeft < 24 ? 0 : this.bufferWidth) : x;
+                c.save();
+                c.clipRect(clipL, 0, clipR, h);
+                this.markPaint.setStyle(Paint.Style.FILL);
+                this.markPaint.setColor(0x3329B6F6);
+                c.drawRect(0, 0, xr, h, this.markPaint);
+                this.markPaint.setColor(0xFF29B6F6);
+                c.drawRect(xr - 3, 0, xr + 1, h, this.markPaint);
+                this.markPaint.setTextSize(this.whiteKeyWidth / 4.0f);
+                this.markPaint.setFakeBoldText(true);
+                c.drawText("LEFT", Math.max(4, xr - this.markPaint.measureText("LEFT") - 8), this.whiteKeyWidth / 3.0f, this.markPaint);
+                c.restore();
+            }
+        }
+        if (this.splitR3 >= 0) {
+            int x = splitX(this.splitR3);
+            if (x != Integer.MIN_VALUE) {
+                c.save();
+                c.clipRect(clipL, 0, clipR, h);
+                this.markPaint.setStyle(Paint.Style.FILL);
+                this.markPaint.setColor(0xFFFFA21A);
+                c.drawRect(x - 2, 0, x + 2, h, this.markPaint);
+                this.markPaint.setTextSize(this.whiteKeyWidth / 4.0f);
+                this.markPaint.setFakeBoldText(true);
+                c.drawText("R3", x + 8, this.whiteKeyWidth / 3.0f, this.markPaint);
+                c.restore();
+            }
+        }
     }
 
     private void drawKey(Canvas canvas, int index, boolean pressed) {
@@ -399,6 +470,7 @@ public class PianoBoard extends SurfaceView implements SurfaceHolder.Callback {
                     drawString(this.bufferCanvas, 0, this.whiteKeyHeight, "C" + (octave + 1));
                 }
                 this.bufferCanvas.restore();
+                drawSplitMarks(this.bufferCanvas, left - this.bufferX + this.scrollX, left - this.bufferX + this.scrollX + this.whiteKeyWidth);
                 Rect rect = new Rect();
                 rect.set(left, 0, this.whiteKeyWidth + left, this.whiteKeyHeight);
                 rect.offset(this.margin + this.border, this.margin + this.border);

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Celda de voz (Left / Right 1 / Right 2 / Right 3): categoria, nombre, foto y etiqueta On/Off.
+     Se usa 4 veces en drums.xml con <include>. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:padding="2dp"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1">
+    <TextView
+        android:id="@+id/vc_tag"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingLeft="3dp"
+        android:singleLine="true"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:text="Piano"
+        android:textColor="#a9d2ff"
+        android:textSize="8sp"/>
+    <TextView
+        android:id="@+id/vc_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingLeft="3dp"
+        android:singleLine="true"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:text="Concert Grand"
+        android:textColor="#ffffff"
+        android:textStyle="bold"
+        android:textSize="11sp"/>
+    <ImageView
+        android:id="@+id/vc_img"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="2dp"
+        android:scaleType="centerCrop"
+        android:src="@drawable/banner_piano"/>
+    <TextView
+        android:id="@+id/vc_label"
+        android:layout_width="match_parent"
+        android:layout_height="16dp"
+        android:gravity="center"
+        android:singleLine="true"
+        android:includeFontPadding="false"
+        android:background="@drawable/bg_vlabel_off"
+        android:text="Right1"
+        android:textColor="#ffffff"
+        android:textStyle="bold"
+        android:textSize="9sp"/>
+</LinearLayout>

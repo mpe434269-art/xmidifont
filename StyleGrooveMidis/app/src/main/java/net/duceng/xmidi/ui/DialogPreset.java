@@ -232,54 +232,53 @@ public class DialogPreset extends XDialog {
                 }
             }
         });
-        this.program.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogPreset.11
+        this.program.setOnClickListener(new View.OnClickListener() { // selector con banners (categorias) de voces y kits
             private DialogProgram dialogProgram;
-            private PopupWindow populProgram;
 
             @Override // android.view.View.OnClickListener
             public void onClick(View v2) {
-                if (DialogPreset.this.ifdrums.isChecked()) {
-                    if (this.populProgram == null) {
-                        ListView lv = (ListView) LayoutInflater.from(DialogPreset.this.getContext()).inflate(R.layout.list, (ViewGroup) null);
-                        lv.setBackgroundResource(R.color.bg_menu);
-                        lv.setPadding(0, 0, 0, 0);
-                        final String[] kitNames = DialogPreset.this.synth.drumKitNames(DialogPreset.this.drums);
-                        ArrayAdapter<String> aa = new ArrayAdapter<>(DialogPreset.this.getContext(), R.layout.list_item, kitNames);
-                        lv.setAdapter((ListAdapter) aa);
-                        final PopupWindow[] ph = new PopupWindow[1];
-                        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() { // from class: net.duceng.xmidi.ui.DialogPreset.11.1
-                            @Override // android.widget.AdapterView.OnItemClickListener
-                            public void onItemClick(AdapterView<?> arg0, View v3, int pos, long id) {
-                                DialogPreset.this.synth.setDrumKit(DialogPreset.this.chan, DialogPreset.this.synth.drumKitPreset(pos, DialogPreset.DFix));
-                                DialogPreset.this.program.setText(Fx.DRUM_EMOJI + "  " + kitNames[pos]);
-                                ph[0].dismiss();
-                            }
-                        });
-                        this.populProgram = new PopupWindow(lv, -2, -2);
-                        ph[0] = this.populProgram;
-                        this.populProgram.setBackgroundDrawable(new ColorDrawable(android.R.color.transparent));
-                        this.populProgram.setFocusable(true);
-                    }
-                    this.populProgram.setWidth(DialogPreset.this.program.getWidth());
-                    this.populProgram.showAsDropDown(DialogPreset.this.program, 0, 0);
-                    return;
-                }
                 if (this.dialogProgram == null) {
                     this.dialogProgram = new DialogProgram(DialogPreset.this.getContext(), DialogPreset.this.synth);
                     final DialogProgram dpFinal = this.dialogProgram;
-                    this.dialogProgram.setOnClickListener(new DialogProgram.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogPreset.11.2
+                    this.dialogProgram.setOnClickListener(new DialogProgram.OnClickListener() {
                         @Override // net.duceng.xmidi.ui.DialogProgram.OnClickListener
                         public boolean onClick(int id) {
+                            if (DialogPreset.this.synth.getBank(DialogPreset.this.chan) == Synth.DRUMS_BANK) {
+                                DialogPreset.this.synth.setBank(DialogPreset.this.chan, 0);
+                                DialogPreset.this.ifdrums.setChecked(false);
+                            }
                             DialogPreset.this.synth.setPreset(DialogPreset.this.chan, id);
                             DialogPreset.this.program.setText(Fx.voiceEmoji(DialogPreset.this.synth.getPreset(DialogPreset.this.chan)) + "  " + DialogPreset.this.instruments[DialogPreset.this.synth.getPreset(DialogPreset.this.chan)]);
                             dpFinal.dismiss();
                             return true;
                         }
                     });
+                    this.dialogProgram.setOnDrumListener(new DialogProgram.OnDrumListener() {
+                        @Override
+                        public void onDrumKit(int pos, String name) {
+                            DialogPreset.this.ifdrums.setChecked(true);
+                            DialogPreset.this.synth.setBank(DialogPreset.this.chan, Synth.DRUMS_BANK);
+                            DialogPreset.this.synth.setDrumKit(DialogPreset.this.chan, DialogPreset.this.synth.drumKitPreset(pos, DialogPreset.DFix));
+                            DialogPreset.this.program.setText(Fx.DRUM_EMOJI + "  " + name);
+                            dpFinal.dismiss();
+                        }
+                    });
                 }
-                DialogProgram dpFinal2 = this.dialogProgram;
-                dpFinal2.show();
-                this.dialogProgram.setSelected(DialogPreset.this.synth.getPreset(DialogPreset.this.chan));
+                final String[] kitNames = DialogPreset.this.synth.drumKitNames(DialogPreset.this.drums);
+                this.dialogProgram.setDrumKits(kitNames);
+                this.dialogProgram.show();
+                if (DialogPreset.this.synth.getBank(DialogPreset.this.chan) == Synth.DRUMS_BANK) {
+                    String label = DialogPreset.this.synth.drumLabel(DialogPreset.this.synth.getPreset(DialogPreset.this.chan), DialogPreset.this.drums);
+                    int kp = -1;
+                    for (int i = 0; i < kitNames.length; i++) {
+                        if (kitNames[i].equals(label)) {
+                            kp = i;
+                        }
+                    }
+                    this.dialogProgram.setDrumSelected(kp);
+                } else {
+                    this.dialogProgram.setSelected(DialogPreset.this.synth.getPreset(DialogPreset.this.chan));
+                }
             }
         });
         this.sfont.setOnClickListener(new View.OnClickListener() { // from class: net.duceng.xmidi.ui.DialogPreset.12

@@ -16,6 +16,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -24,23 +25,44 @@ import net.duceng.xmidi.util.Immersive;
 import net.duceng.xsynth.R;
 import net.duceng.xsynth.Synth;
 
-/** Selector de voces: buscador, familias con icono, tarjetas con el icono de cada instrumento. */
+/**
+ * Selector de voces. Primero se elige la categoria con los banners (Piano, Strings, Brass... y Drumkit)
+ * y despues el instrumento de la lista. Tambien tiene buscador y una fila de familias.
+ */
 public class DialogProgram extends Dialog {
     public interface OnClickListener {
         boolean onClick(int i);
     }
 
+    public interface OnDrumListener {
+        void onDrumKit(int pos, String name);
+    }
+
     protected Synth synth;
     private OnClickListener onClickListener;
+    private OnDrumListener onDrumListener;
     private String[] instruments;
+    private String[] kitNames = new String[0];
     private int selected = 0;
+    private int selectedKit = -1;
+    private boolean currentIsDrums = false;
     private int family = -1;
-    private final ArrayList<Integer> shown = new ArrayList<>();
+    private boolean tilesMode = true;
+    private boolean drumMode = false;
+    private final ArrayList<Integer> shown = new ArrayList<Integer>();
     private GridView grid;
+    private GridView tiles;
     private EditText search;
     private BaseAdapter adapter;
+    private BaseAdapter tilesAdapter;
     private TextView[] chips;
+    private TextView catChip;
+    private HorizontalScrollView chipScroll;
+    private FrameLayout banner;
+    private ImageView bannerImg;
+    private TextView bannerText;
     private TextView countText;
+    private TextView titleText;
     private View panel;
 
     public DialogProgram(Context context, Synth s) {
@@ -50,6 +72,15 @@ public class DialogProgram extends Dialog {
 
     public void setOnClickListener(OnClickListener l) {
         this.onClickListener = l;
+    }
+
+    public void setOnDrumListener(OnDrumListener l) {
+        this.onDrumListener = l;
+    }
+
+    /** Nombres de los kits de bateria que se ofrecen en la categoria Drumkit. */
+    public void setDrumKits(String[] names) {
+        this.kitNames = names == null ? new String[0] : names;
     }
 
     private int dp(float v) {
@@ -85,14 +116,14 @@ public class DialogProgram extends Dialog {
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView icon = Fx.badge(c, "🎹", 0xff6aa9ff, 0xff2150b8, 40, 22);
         head.addView(icon);
-        TextView title = new TextView(c);
-        title.setText("VOCES");
-        title.setTextColor(Fx.GOLD_LIGHT);
-        title.setTextSize(17);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setLetterSpacing(0.12f);
-        title.setPadding(dp(12), 0, 0, 0);
-        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        this.titleText = new TextView(c);
+        this.titleText.setText("VOCES");
+        this.titleText.setTextColor(Fx.GOLD_LIGHT);
+        this.titleText.setTextSize(17);
+        this.titleText.setTypeface(Typeface.DEFAULT_BOLD);
+        this.titleText.setLetterSpacing(0.12f);
+        this.titleText.setPadding(dp(12), 0, 0, 0);
+        head.addView(this.titleText, new LinearLayout.LayoutParams(0, -2, 1f));
         this.countText = new TextView(c);
         this.countText.setTextColor(Fx.MINT);
         this.countText.setTextSize(12);
@@ -149,14 +180,39 @@ public class DialogProgram extends Dialog {
 
             @Override
             public void afterTextChanged(Editable s) {
-                refilter(false);
+                if (s.length() > 0 && (tilesMode || drumMode)) {
+                    tilesMode = false;
+                    drumMode = false;
+                    family = -1;
+                }
+                refilter();
             }
         });
 
-        // familias
-        HorizontalScrollView hs = new HorizontalScrollView(c);
-        hs.setHorizontalScrollBarEnabled(false);
+        // categorias + familias (solo en la vista de lista)
+        this.chipScroll = new HorizontalScrollView(c);
+        this.chipScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout chipRow = new LinearLayout(c);
+        this.catChip = new TextView(c);
+        this.catChip.setText("◀ CATEGORIAS");
+        this.catChip.setTextSize(12);
+        this.catChip.setTypeface(Typeface.DEFAULT_BOLD);
+        this.catChip.setGravity(Gravity.CENTER);
+        this.catChip.setSingleLine(true);
+        this.catChip.setTextColor(0xff2a1a00);
+        this.catChip.setPadding(dp(14), 0, dp(14), 0);
+        this.catChip.setBackground(Fx.grad(0xffffcf5a, 0xffc97a00, 22, 0xffffffff, 1f, c));
+        this.catChip.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                search.setText("");
+                showTiles();
+            }
+        });
+        Fx.pressFx(this.catChip);
+        LinearLayout.LayoutParams cclp = new LinearLayout.LayoutParams(-2, dp(32));
+        cclp.rightMargin = dp(10);
+        chipRow.addView(this.catChip, cclp);
         this.chips = new TextView[17];
         for (int i = -1; i < 16; i++) {
             final int fam = i;
@@ -170,8 +226,10 @@ public class DialogProgram extends Dialog {
             ch.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    tilesMode = false;
+                    drumMode = false;
                     family = fam;
-                    refilter(true);
+                    refilter();
                 }
             });
             Fx.pressFx(ch);
@@ -180,11 +238,35 @@ public class DialogProgram extends Dialog {
             lp.rightMargin = dp(6);
             chipRow.addView(ch, lp);
         }
-        hs.addView(chipRow);
+        this.chipScroll.addView(chipRow);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, dp(34));
         hlp.topMargin = dp(8);
-        p.addView(hs, hlp);
+        p.addView(this.chipScroll, hlp);
 
+        // banner de la categoria elegida
+        this.banner = new FrameLayout(c);
+        this.bannerImg = new ImageView(c);
+        this.bannerImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        this.banner.addView(this.bannerImg, new FrameLayout.LayoutParams(-1, -1));
+        View shade = new View(c);
+        shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xcc0a1a50, 0x00000000}));
+        this.banner.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+        this.bannerText = new TextView(c);
+        this.bannerText.setTextColor(Color.WHITE);
+        this.bannerText.setTextSize(20);
+        this.bannerText.setTypeface(Typeface.DEFAULT_BOLD);
+        this.bannerText.setShadowLayer(6f, 0f, 2f, 0xff000000);
+        this.bannerText.setPadding(dp(16), 0, dp(16), 0);
+        this.bannerText.setGravity(Gravity.CENTER_VERTICAL);
+        this.banner.addView(this.bannerText, new FrameLayout.LayoutParams(-1, -1));
+        this.banner.setBackground(Fx.grad(0xff1446c8, 0xff0b2a80, 12, 0xff3c6cff, 1.5f, c));
+        this.banner.setPadding(dp(2), dp(2), dp(2), dp(2));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, dp(54));
+        blp.topMargin = dp(8);
+        p.addView(this.banner, blp);
+
+        // lista de instrumentos / kits
         this.grid = new GridView(c);
         this.grid.setNumColumns(3);
         this.grid.setHorizontalSpacing(dp(8));
@@ -211,26 +293,28 @@ public class DialogProgram extends Dialog {
             @Override
             public View getView(int pos, View convert, ViewGroup parent) {
                 final int prog = shown.get(pos);
+                final boolean drums = drumMode;
+                boolean sel = drums ? (currentIsDrums && prog == selectedKit) : (!currentIsDrums && prog == selected);
                 LinearLayout row = new LinearLayout(c);
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(dp(8), dp(6), dp(8), dp(6));
-                row.setBackground(Fx.cardBg(c, prog == selected));
+                row.setBackground(Fx.cardBg(c, sel));
                 row.setMinimumHeight(dp(58));
-                int[] col = Fx.voiceColors(prog);
-                row.addView(Fx.badge(c, Fx.voiceEmoji(prog), col[0], col[1], 42, 20));
+                int[] col = drums ? new int[]{0xffff7a7a, 0xffa01818} : Fx.voiceColors(prog);
+                row.addView(Fx.badge(c, drums ? Fx.DRUM_EMOJI : Fx.voiceEmoji(prog), col[0], col[1], 42, 20));
                 LinearLayout t = new LinearLayout(c);
                 t.setOrientation(LinearLayout.VERTICAL);
                 t.setPadding(dp(10), 0, 0, 0);
                 TextView nm = new TextView(c);
-                nm.setText(instruments[prog]);
-                nm.setTextColor(prog == selected ? Fx.GOLD_LIGHT : Color.WHITE);
+                nm.setText(drums ? kitNames[prog] : instruments[prog]);
+                nm.setTextColor(sel ? Fx.GOLD_LIGHT : Color.WHITE);
                 nm.setTextSize(13);
                 nm.setTypeface(Typeface.DEFAULT_BOLD);
                 nm.setMaxLines(2);
                 nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 t.addView(nm);
                 TextView sub = new TextView(c);
-                sub.setText("#" + prog + "  •  " + Fx.FAMILY_NAME[Fx.familyOf(prog)]);
+                sub.setText(drums ? "Drumkit" : "#" + prog + "  •  " + Fx.FAMILY_NAME[Fx.familyOf(prog)]);
                 sub.setTextColor(col[0]);
                 sub.setTextSize(10);
                 sub.setSingleLine(true);
@@ -239,9 +323,18 @@ public class DialogProgram extends Dialog {
                 row.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        selected = prog;
-                        if (onClickListener != null) {
-                            onClickListener.onClick(prog);
+                        if (drums) {
+                            selectedKit = prog;
+                            currentIsDrums = true;
+                            if (onDrumListener != null) {
+                                onDrumListener.onDrumKit(prog, kitNames[prog]);
+                            }
+                        } else {
+                            selected = prog;
+                            currentIsDrums = false;
+                            if (onClickListener != null) {
+                                onClickListener.onClick(prog);
+                            }
                         }
                     }
                 });
@@ -255,8 +348,108 @@ public class DialogProgram extends Dialog {
         glp.topMargin = dp(6);
         p.addView(this.grid, glp);
 
+        // cuadricula de categorias con los banners
+        this.tiles = new GridView(c);
+        this.tiles.setNumColumns(4);
+        this.tiles.setHorizontalSpacing(dp(8));
+        this.tiles.setVerticalSpacing(dp(8));
+        this.tiles.setSelector(new android.graphics.drawable.ColorDrawable(0));
+        this.tiles.setPadding(0, dp(8), 0, dp(4));
+        this.tiles.setClipToPadding(false);
+        this.tilesAdapter = new BaseAdapter() {
+            @Override
+            public int getCount() {
+                return Banners.COUNT;
+            }
+
+            @Override
+            public Object getItem(int i) {
+                return i;
+            }
+
+            @Override
+            public long getItemId(int i) {
+                return i;
+            }
+
+            @Override
+            public View getView(int pos, View convert, ViewGroup parent) {
+                final int cat = pos;
+                boolean isCur = cat == Banners.DRUMKIT ? currentIsDrums : (!currentIsDrums && Banners.ofProgram(selected) == cat);
+                LinearLayout tile = new LinearLayout(c);
+                tile.setOrientation(LinearLayout.VERTICAL);
+                tile.setBackground(Fx.grad(0xff1446c8, 0xff0b2a80, 6, isCur ? Fx.GOLD_LIGHT : 0xff3c6cff, isCur ? 2.5f : 1.5f, c));
+                tile.setPadding(dp(2), dp(2), dp(2), dp(2));
+                TextView nm = new TextView(c);
+                nm.setText(Banners.name(cat));
+                nm.setTextColor(isCur ? Fx.GOLD_LIGHT : Color.WHITE);
+                nm.setTextSize(13);
+                nm.setTypeface(Typeface.DEFAULT_BOLD);
+                nm.setSingleLine(true);
+                nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                nm.setGravity(Gravity.CENTER_VERTICAL);
+                nm.setPadding(dp(8), 0, dp(4), 0);
+                tile.addView(nm, new LinearLayout.LayoutParams(-1, dp(24)));
+                ImageView img = new ImageView(c);
+                img.setImageResource(Banners.res(cat));
+                img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                int w = tiles.getColumnWidth();
+                if (w <= 0) {
+                    w = dp(160);
+                }
+                tile.addView(img, new LinearLayout.LayoutParams(-1, Math.max(dp(40), (int) ((w - dp(4)) / 3.0f))));
+                tile.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        search.setText("");
+                        if (cat == Banners.DRUMKIT) {
+                            showDrums();
+                        } else {
+                            showFamily(cat);
+                        }
+                    }
+                });
+                Fx.pressFx(tile);
+                Fx.popIn(tile, pos);
+                return tile;
+            }
+        };
+        this.tiles.setAdapter(this.tilesAdapter);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        tlp.topMargin = dp(4);
+        p.addView(this.tiles, tlp);
+
         setContentView(scrim);
-        refilter(false);
+        refilter();
+    }
+
+    // ------------------------------------------------------------------ vistas
+    private void showTiles() {
+        this.tilesMode = true;
+        this.drumMode = false;
+        this.family = -1;
+        refilter();
+    }
+
+    private void showFamily(int fam) {
+        this.tilesMode = false;
+        this.drumMode = false;
+        this.family = fam;
+        refilter();
+        int idx = this.shown.indexOf(this.selected);
+        if (idx >= 0 && !this.currentIsDrums) {
+            this.grid.setSelection(idx);
+        }
+    }
+
+    private void showDrums() {
+        this.tilesMode = false;
+        this.drumMode = true;
+        this.family = -1;
+        refilter();
+        if (this.currentIsDrums && this.selectedKit >= 0) {
+            this.grid.setSelection(this.selectedKit);
+        }
     }
 
     private void paintChips() {
@@ -268,9 +461,38 @@ public class DialogProgram extends Dialog {
         }
     }
 
-    private void refilter(boolean fromChip) {
+    private void refilter() {
         String q = this.search.getText().toString().trim().toLowerCase(Locale.ROOT);
         this.shown.clear();
+        if (this.tilesMode) {
+            this.tiles.setVisibility(View.VISIBLE);
+            this.grid.setVisibility(View.GONE);
+            this.chipScroll.setVisibility(View.GONE);
+            this.banner.setVisibility(View.GONE);
+            this.titleText.setText("VOCES  •  CATEGORIAS");
+            this.countText.setText(Banners.COUNT + " categorias");
+            this.tilesAdapter.notifyDataSetChanged();
+            return;
+        }
+        this.tiles.setVisibility(View.GONE);
+        this.grid.setVisibility(View.VISIBLE);
+        this.chipScroll.setVisibility(View.VISIBLE);
+        if (this.drumMode) {
+            for (int i = 0; i < this.kitNames.length; i++) {
+                this.shown.add(i);
+            }
+            this.bannerImg.setImageResource(Banners.res(Banners.DRUMKIT));
+            this.bannerText.setText("Drumkit");
+            this.banner.setVisibility(View.VISIBLE);
+            this.titleText.setText("VOCES  •  DRUMKIT");
+            this.countText.setText(this.shown.size() + " kits");
+            for (TextView ch : this.chips) {
+                ch.setBackground(Fx.grad(0xff333844, 0xff1b1e26, 22, 0x55ffffff, 1f, getContext()));
+                ch.setTextColor(Color.WHITE);
+            }
+            this.adapter.notifyDataSetChanged();
+            return;
+        }
         for (int i = 0; i < Math.min(130, this.instruments.length); i++) {
             if (this.family >= 0 && Fx.familyOf(i) != this.family) {
                 continue;
@@ -281,9 +503,28 @@ public class DialogProgram extends Dialog {
             }
             this.shown.add(i);
         }
+        if (this.family >= 0) {
+            this.bannerImg.setImageResource(Banners.res(this.family));
+            this.bannerText.setText(Banners.name(this.family));
+            this.banner.setVisibility(View.VISIBLE);
+            this.titleText.setText("VOCES  •  " + Banners.name(this.family).toUpperCase(Locale.ROOT));
+        } else {
+            this.banner.setVisibility(View.GONE);
+            this.titleText.setText("VOCES");
+        }
         paintChips();
         this.countText.setText(this.shown.size() + " voces");
         this.adapter.notifyDataSetChanged();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (!this.tilesMode) {
+            this.search.setText("");
+            showTiles();
+        } else {
+            super.onBackPressed();
+        }
     }
 
     @Override
@@ -301,17 +542,25 @@ public class DialogProgram extends Dialog {
         }
     }
 
+    /** Voz melodica actual del canal: resalta su categoria y vuelve a la pantalla de banners. */
     public void setSelected(int pos) {
         this.selected = pos;
-        if (this.grid == null) {
+        this.currentIsDrums = false;
+        if (this.search == null) {
             return;
         }
         this.search.setText("");
-        this.family = Fx.familyOf(pos);
-        refilter(true);
-        int idx = this.shown.indexOf(pos);
-        if (idx >= 0) {
-            this.grid.setSelection(idx);
+        showTiles();
+    }
+
+    /** El canal usa un kit de bateria (indice en la lista de kits, -1 si no se sabe). */
+    public void setDrumSelected(int kitPos) {
+        this.currentIsDrums = true;
+        this.selectedKit = kitPos;
+        if (this.search == null) {
+            return;
         }
+        this.search.setText("");
+        showTiles();
     }
 }

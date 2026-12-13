@@ -103,7 +103,7 @@ public abstract class BaseApp extends Base {
                     @Override // android.view.View.OnLongClickListener
                     public boolean onLongClick(View v) {
                         if (true) {
-                            android.widget.Toast.makeText(BaseApp.this, "Grabaciones MP3: " + Synth.PATH_RECORDINGS, 1).show();
+                            new net.duceng.xmidi.ui.DialogRec(BaseApp.this).show(); // biblioteca de grabaciones
                             return true;
                         }
                         if (this.save == null) {
@@ -312,7 +312,8 @@ public abstract class BaseApp extends Base {
                 if (error != null) {
                     android.widget.Toast.makeText(BaseApp.this, error, 1).show();
                 } else if (path != null) {
-                    android.widget.Toast.makeText(BaseApp.this, "Guardado: " + path, 1).show();
+                    // pregunta el nombre y la carpeta; GUARDAR la deja en Recordings, CANCELAR la descarta
+                    net.duceng.xmidi.ui.DialogRecSave.show(BaseApp.this, path);
                 }
             }
         };

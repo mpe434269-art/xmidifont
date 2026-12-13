@@ -15,6 +15,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -33,14 +34,19 @@ import net.duceng.xmidi.ui.DialogChannel;
 import net.duceng.xmidi.ui.DialogChord;
 import net.duceng.xmidi.ui.DialogPercussion;
 import net.duceng.xmidi.ui.DialogPreset;
+import net.duceng.xmidi.ui.DialogProgram;
+import net.duceng.xmidi.ui.DialogRec;
+import net.duceng.xmidi.ui.Banners;
 import net.duceng.xmidi.ui.DialogSty;
 import net.duceng.xmidi.ui.Fx;
 import net.duceng.xmidi.ui.DialogTonality;
 import net.duceng.xmidi.util.Chords;
 import net.duceng.xmidi.util.Importer;
 import net.duceng.xmidi.util.MyArray;
+import net.duceng.xmidi.util.RecPlayer;
 import net.duceng.xmidi.util.RightHand;
 import net.duceng.xmidi.util.StyleEngine;
+import net.duceng.xmidi.widgets.AudioPanelView;
 import net.duceng.xmidi.widgets.KeyPad;
 import net.duceng.xmidi.widgets.PianoBoard;
 import net.duceng.xmidi.widgets.TempoKnob;
@@ -61,6 +67,11 @@ public class Drums extends BaseApp {
     private static final String PREF_TONALITY = "drums_tonality";
     private static final String PREF_VOICE1 = "drums_voice1_on";
     private static final String PREF_VOICE2 = "drums_voice2_on";
+    private static final String PREF_VOICE3 = "drums_voice3_on";
+    private static final String PREF_LEFT_ON = "drums_left_on";
+    private static final String PREF_LEFT_HOLD = "drums_left_hold";
+    private static final String PREF_LEFT_SPLIT = "drums_left_split";
+    private static final String PREF_R3_SPLIT = "drums_r3_split";
     private static final String PREF_HARM_TYPE = "drums_harmony_type";
     private static final String PREF_AUTO_FILL = "drums_auto_fill";
     private static final String PREF_STYLE_VOL = "drums_style_vol";
@@ -102,10 +113,15 @@ public class Drums extends BaseApp {
     private DialogTonality dialogTonalityRef;
     private DialogPreset keyboardPreset;
     private DialogPreset rhythmPreset;
-    private final DialogPreset[] voiceDialogs = new DialogPreset[2];
-    private final TextView[] voiceNames = new TextView[2];
-    private final TextView[] voiceVols = new TextView[2];
-    private final ImageView[] voiceToggles = new ImageView[2];
+    // celdas de voz: 0 = Left, 1..3 = Right 1..3
+    private final DialogPreset[] voiceDialogs = new DialogPreset[4];
+    private final View[] cellRoot = new View[4];
+    private final TextView[] cellTag = new TextView[4];
+    private final TextView[] cellName = new TextView[4];
+    private final ImageView[] cellImg = new ImageView[4];
+    private final TextView[] cellLabel = new TextView[4];
+    private final int[] cellCat = {-1, -1, -1, -1};
+    private int splitLearn = 0; // 1 = esperando una tecla para el punto de division de Left, 2 = el de Right 3
     private SeekBar seekTempo;
     private SeekBar seekStyleVol;
     private TextView tempoValue;
@@ -214,6 +230,12 @@ public class Drums extends BaseApp {
         @Override
         public void onKeysChanged(int note, int val) {
             if (Drums.this.destroyed) {
+                return;
+            }
+            if (Drums.this.splitLearn != 0) {
+                if (val > 0) {
+                    Drums.this.applyLearnedSplit(note);
+                }
                 return;
             }
             Drums.this.lastKeyTime = android.os.SystemClock.uptimeMillis();
@@ -399,7 +421,9 @@ public class Drums extends BaseApp {
         this.autoFill = pref.getBoolean(PREF_AUTO_FILL, true);
         this.rightHand.setVoiceEnabled(1, pref.getBoolean(PREF_VOICE1, true));
         this.rightHand.setVoiceEnabled(2, pref.getBoolean(PREF_VOICE2, false));
+        applyLeftPrefs(pref);
         this.rightHand.setType(pref.getInt(PREF_HARM_TYPE, 0));
+        prepareKeyVoices();
 
         setupStyleHeader();
         setupChordButtons();
@@ -417,6 +441,7 @@ public class Drums extends BaseApp {
         }
         restoreChords();
         restoreSession(pref);
+        updatePianoSplit();
         for (int i = 0; i < this.notes15.length; i++) {
             this.btnDrums[i].setText(this.percussions[this.notes15[i]]);
             this.btnDrums[i].setTag(Integer.valueOf(this.notes15[i] + NOTE_BASE));
@@ -481,6 +506,8 @@ public class Drums extends BaseApp {
         this.synth.setBeatListener(null);
         this.synth.setStyleGain(1.0f);
         this.rightHand.releaseAll();
+        this.rightHand.setLeftHold(false);
+        this.rightHand.setLeftEnabled(false);
         if (this.engine != null) {
             this.engine.stopAndWait(500L);
         }
@@ -496,7 +523,16 @@ public class Drums extends BaseApp {
         updateKeyboardUi();
         updateVoiceUi();
         syncTempoUi();
+        RecPlayer.get(this).addListener(this.recListener);
+        updateRecUi();
         super.onStart();
+    }
+
+    @Override // net.duceng.xmidi.BaseApp, android.app.Activity
+    protected void onStop() {
+        RecPlayer.get(this).removeListener(this.recListener);
+        this.handler.removeCallbacks(this.recTick);
+        super.onStop();
     }
 
     @Override // android.app.Activity
@@ -521,15 +557,10 @@ public class Drums extends BaseApp {
     // =====================================================================
     //  Construcción de la interfaz
     // =====================================================================
-    private TextView lcdTitle;
-    private TextView lcdGenre;
     private TextView lcdArt;
-    private final TextView[] voiceIcons = new TextView[2];
 
     private void setupStyleHeader() {
         this.btnFile = (Button) findViewById(R.id.drums_styfile);
-        this.lcdTitle = (TextView) findViewById(R.id.drums_lcd_title);
-        this.lcdGenre = (TextView) findViewById(R.id.drums_genre);
         this.lcdArt = (TextView) findViewById(R.id.drums_lcd_art);
         View lcd = findViewById(R.id.drums_lcd);
         if (lcd != null) {
@@ -777,33 +808,566 @@ public class Drums extends BaseApp {
         });
     }
 
-    private void setupVoicePanels() {
-        setupVoice(1, findViewById(R.id.drums_voice1));
-        setupVoice(2, findViewById(R.id.drums_voice2));
+    // =====================================================================
+    //  Voces: Left + Right 1 + Right 2 + Right 3 (celdas 0..3)
+    // =====================================================================
+    private static int cellChan(int cell) {
+        return cell == 0 ? RightHand.LEFT_CHAN : cell == 1 ? RightHand.VOICE1_CHAN : cell == 2 ? RightHand.VOICE2_CHAN : RightHand.VOICE3_CHAN;
     }
 
-    private void setupVoice(final int voice, View panel) {
-        TextView t = (TextView) panel.findViewById(R.id.voice_title);
-        t.setText("VOICE RIGHT " + voice);
-        this.voiceNames[voice - 1] = (TextView) panel.findViewById(R.id.voice_name);
-        this.voiceIcons[voice - 1] = (TextView) panel.findViewById(R.id.voice_icon);
-        this.voiceVols[voice - 1] = (TextView) panel.findViewById(R.id.voice_vol);
-        this.voiceToggles[voice - 1] = (ImageView) panel.findViewById(R.id.voice_toggle);
-        panel.setOnClickListener(new View.OnClickListener() {
+    /** Indice de la voz en las preferencias: Right 1..3 = 1..3 (como antes) y Left = 4. */
+    private static int stateIdx(int cell) {
+        return cell == 0 ? 4 : cell;
+    }
+
+    private boolean cellOn(int cell) {
+        return cell == 0 ? this.rightHand.isLeftEnabled() : this.rightHand.isVoiceEnabled(cell);
+    }
+
+    private void applyLeftPrefs(SharedPreferences pref) {
+        this.rightHand.setVoiceEnabled(3, pref.getBoolean(PREF_VOICE3, false));
+        this.rightHand.setLeftSplit(pref.getInt(PREF_LEFT_SPLIT, RightHand.DEFAULT_SPLIT));
+        this.rightHand.setR3Split(pref.getInt(PREF_R3_SPLIT, -1));
+        this.rightHand.setLeftHold(pref.getBoolean(PREF_LEFT_HOLD, false));
+        this.rightHand.setLeftEnabled(pref.getBoolean(PREF_LEFT_ON, false));
+    }
+
+    /** Voces por defecto de Left (cuerdas, igual que el stop chord de siempre) y Right 3 (guitarra de acero). */
+    private void prepareKeyVoices() {
+        try {
+            this.synth.setBank(RightHand.LEFT_CHAN, 0);
+            this.synth.setPreset(RightHand.LEFT_CHAN, 48);
+            this.synth.setKeyVolume(RightHand.LEFT_CHAN, 95);
+            this.synth.setReverb(RightHand.LEFT_CHAN, 100);
+            this.synth.setChorus(RightHand.LEFT_CHAN, 40);
+            this.synth.setBank(RightHand.VOICE3_CHAN, 0);
+            this.synth.setPreset(RightHand.VOICE3_CHAN, 25);
+            this.synth.setKeyVolume(RightHand.VOICE3_CHAN, 100);
+            this.synth.setReverb(RightHand.VOICE3_CHAN, 40);
+            this.synth.setChorus(RightHand.VOICE3_CHAN, 0);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void setupVoicePanels() {
+        int[] ids = {R.id.drums_vcell0, R.id.drums_vcell1, R.id.drums_vcell2, R.id.drums_vcell3};
+        String[] labels = {"Left", "Right1", "Right2", "Right3"};
+        for (int i = 0; i < 4; i++) {
+            setupVoice(i, findViewById(ids[i]), labels[i]);
+        }
+        setupParts();
+        setupRecPanel();
+        setupAudioPanel();
+    }
+
+    private void setupVoice(final int cell, View root, String label) {
+        this.cellRoot[cell] = root;
+        this.cellTag[cell] = (TextView) root.findViewById(R.id.vc_tag);
+        this.cellName[cell] = (TextView) root.findViewById(R.id.vc_name);
+        this.cellImg[cell] = (ImageView) root.findViewById(R.id.vc_img);
+        this.cellLabel[cell] = (TextView) root.findViewById(R.id.vc_label);
+        this.cellLabel[cell].setText(label);
+        View.OnClickListener pick = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Drums.this.openVoiceDialog(voice);
+                Drums.this.openVoicePicker(cell);
+            }
+        };
+        View.OnLongClickListener mixer = new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                Drums.this.openVoiceDialog(cell);
+                return true;
+            }
+        };
+        root.setClickable(true);
+        root.setOnClickListener(pick);
+        root.setOnLongClickListener(mixer);
+        this.cellImg[cell].setOnClickListener(pick);
+        this.cellImg[cell].setOnLongClickListener(mixer);
+        this.cellName[cell].setOnClickListener(pick);
+        this.cellName[cell].setOnLongClickListener(mixer);
+        this.cellTag[cell].setOnClickListener(pick);
+        this.cellTag[cell].setOnLongClickListener(mixer);
+        // tocar el nombre "Right1 / Right2 / Right3 / Left" enciende o apaga la voz (blanco = activa)
+        this.cellLabel[cell].setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Drums.this.toggleCell(cell);
             }
         });
-        this.voiceToggles[voice - 1].setOnClickListener(new View.OnClickListener() {
+        this.cellLabel[cell].setOnLongClickListener(new View.OnLongClickListener() {
             @Override
-            public void onClick(View v) {
-                boolean on = !Drums.this.rightHand.isVoiceEnabled(voice);
-                Drums.this.rightHand.setVoiceEnabled(voice, on);
-                PreferenceManager.getDefaultSharedPreferences(Drums.this).edit().putBoolean(voice == 1 ? PREF_VOICE1 : PREF_VOICE2, on).apply();
+            public boolean onLongClick(View v) {
+                if (cell == 0) {
+                    Drums.this.showLeftOptions();
+                } else if (cell == 3) {
+                    Drums.this.showR3Options();
+                } else {
+                    Drums.this.openVoiceDialog(cell);
+                }
+                return true;
+            }
+        });
+    }
+
+    private void toggleCell(int cell) {
+        boolean on = !cellOn(cell);
+        SharedPreferences.Editor ed = PreferenceManager.getDefaultSharedPreferences(this).edit();
+        if (cell == 0) {
+            this.rightHand.setLeftEnabled(on);
+            ed.putBoolean(PREF_LEFT_ON, on);
+            if (on) {
+                Toast.makeText(this, "LEFT activo: las teclas por debajo de " + noteName(this.rightHand.getLeftSplit())
+                        + " suenan con la voz Left. Mantén pulsado \"Left\" para cambiar el punto de división o activar Left Hold.", Toast.LENGTH_LONG).show();
+            }
+        } else {
+            this.rightHand.setVoiceEnabled(cell, on);
+            ed.putBoolean(cell == 1 ? PREF_VOICE1 : cell == 2 ? PREF_VOICE2 : PREF_VOICE3, on);
+        }
+        ed.apply();
+        updateVoiceUi();
+    }
+
+    private static final String[] NOTE_NAMES = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+
+    /** Nombre de la nota como en las teclas del piano de la app (C4 = nota 60). */
+    private static String noteName(int note) {
+        return NOTE_NAMES[((note % 12) + 12) % 12] + (note / 12 - 1);
+    }
+
+    /** Toca una voz: abre el selector con los banners (categorias). */
+    private void openVoicePicker(final int cell) {
+        final int chan = cellChan(cell);
+        final DialogProgram d = new DialogProgram(this, this.synth);
+        final String[] kitNames = this.synth.drumKitNames(this.drums);
+        d.setDrumKits(kitNames);
+        d.setOnClickListener(new DialogProgram.OnClickListener() {
+            @Override
+            public boolean onClick(int id) {
+                if (Drums.this.synth.getBank(chan) == Synth.DRUMS_BANK) {
+                    Drums.this.synth.setBank(chan, 0);
+                }
+                Drums.this.synth.setPreset(chan, id);
+                Drums.this.afterVoicePick(cell);
+                d.dismiss();
+                return true;
+            }
+        });
+        d.setOnDrumListener(new DialogProgram.OnDrumListener() {
+            @Override
+            public void onDrumKit(int pos, String name) {
+                Drums.this.synth.setBank(chan, Synth.DRUMS_BANK);
+                Drums.this.synth.setDrumKit(chan, Drums.this.synth.drumKitPreset(pos, 8));
+                Drums.this.afterVoicePick(cell);
+                d.dismiss();
+            }
+        });
+        d.show();
+        if (this.synth.getBank(chan) == Synth.DRUMS_BANK) {
+            String label = this.synth.drumLabel(this.synth.getPreset(chan), this.drums);
+            int kp = -1;
+            for (int i = 0; i < kitNames.length; i++) {
+                if (kitNames[i].equals(label)) {
+                    kp = i;
+                }
+            }
+            d.setDrumSelected(kp);
+        } else {
+            d.setSelected(this.synth.getPreset(chan));
+        }
+    }
+
+    private void afterVoicePick(int cell) {
+        if (!cellOn(cell)) {
+            toggleCell(cell); // elegir una voz enciende esa parte
+        }
+        saveSession();
+        updateVoiceUi();
+        updateKeyboardUi();
+    }
+
+    private void openVoiceDialog(final int cell) {
+        int chan = cellChan(cell);
+        DialogPreset d = this.voiceDialogs[cell];
+        if (d == null) {
+            d = new DialogPreset(this, this.synth);
+            d.setAbsoluteVolume(true);
+            d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                @Override
+                public void onDismiss(DialogInterface dialog) {
+                    Drums.this.saveSession();
+                    Drums.this.updateVoiceUi();
+                    Drums.this.updateKeyboardUi();
+                }
+            });
+            this.voiceDialogs[cell] = d;
+        }
+        d.setChannel(chan);
+        d.show();
+    }
+
+    // ---- LEFT: punto de division, Left Hold ----
+    private void showLeftOptions() {
+        final boolean hold = this.rightHand.isLeftHold();
+        final String[] items = {
+                "Punto de división: " + noteName(this.rightHand.getLeftSplit()) + "  (tocar una tecla del piano)",
+                "Left Hold: " + (hold ? "ACTIVADO  (tocar para apagar)" : "apagado  (tocar para activar)"),
+                "Punto de división de fábrica (" + noteName(RightHand.DEFAULT_SPLIT) + ", el F#2 de los Yamaha)",
+                "Elegir la voz Left...",
+                "Volumen / reverb de la voz Left..."};
+        new AlertDialog.Builder(this).setTitle("LEFT").setItems(items, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                if (which == 0) {
+                    Drums.this.splitLearn = 1;
+                    Toast.makeText(Drums.this, "Toca en el piano la tecla donde empieza la mano derecha (las de abajo serán Left).", Toast.LENGTH_LONG).show();
+                } else if (which == 1) {
+                    Drums.this.rightHand.setLeftHold(!hold);
+                    PreferenceManager.getDefaultSharedPreferences(Drums.this).edit().putBoolean(PREF_LEFT_HOLD, !hold).apply();
+                    Toast.makeText(Drums.this, hold ? "Left Hold apagado" : "Left Hold activado: la voz Left sigue sonando hasta el siguiente acorde o hasta parar el ritmo", Toast.LENGTH_LONG).show();
+                    Drums.this.updateVoiceUi();
+                } else if (which == 2) {
+                    Drums.this.rightHand.setLeftSplit(RightHand.DEFAULT_SPLIT);
+                    PreferenceManager.getDefaultSharedPreferences(Drums.this).edit().putInt(PREF_LEFT_SPLIT, RightHand.DEFAULT_SPLIT).apply();
+                    Drums.this.updatePianoSplit();
+                } else if (which == 3) {
+                    Drums.this.openVoicePicker(0);
+                } else {
+                    Drums.this.openVoiceDialog(0);
+                }
+            }
+        }).show();
+    }
+
+    private void showR3Options() {
+        final boolean has = this.rightHand.getR3Split() >= 0;
+        final String[] items = {
+                "Punto de división de Right 3" + (has ? ": " + noteName(this.rightHand.getR3Split()) : ": sin división") + "  (tocar una tecla)",
+                "Quitar la división (Right 3 suena en todo el teclado derecho)",
+                "Elegir la voz Right 3...",
+                "Volumen / reverb de Right 3..."};
+        new AlertDialog.Builder(this).setTitle("RIGHT 3").setItems(items, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                if (which == 0) {
+                    Drums.this.splitLearn = 2;
+                    Toast.makeText(Drums.this, "Toca en el piano la tecla desde la que sonará solo Right 3 (más arriba).", Toast.LENGTH_LONG).show();
+                } else if (which == 1) {
+                    Drums.this.rightHand.setR3Split(-1);
+                    PreferenceManager.getDefaultSharedPreferences(Drums.this).edit().putInt(PREF_R3_SPLIT, -1).apply();
+                    Drums.this.updatePianoSplit();
+                } else if (which == 2) {
+                    Drums.this.openVoicePicker(3);
+                } else {
+                    Drums.this.openVoiceDialog(3);
+                }
+            }
+        }).show();
+    }
+
+    private void applyLearnedSplit(int note) {
+        int mode = this.splitLearn;
+        this.splitLearn = 0;
+        SharedPreferences.Editor ed = PreferenceManager.getDefaultSharedPreferences(this).edit();
+        if (mode == 1) {
+            this.rightHand.setLeftSplit(note);
+            ed.putInt(PREF_LEFT_SPLIT, note);
+            if (!this.rightHand.isLeftEnabled()) {
+                this.rightHand.setLeftEnabled(true);
+                ed.putBoolean(PREF_LEFT_ON, true);
+            }
+        } else {
+            this.rightHand.setR3Split(note);
+            ed.putInt(PREF_R3_SPLIT, note);
+            if (!this.rightHand.isVoiceEnabled(3)) {
+                this.rightHand.setVoiceEnabled(3, true);
+                ed.putBoolean(PREF_VOICE3, true);
+            }
+        }
+        ed.apply();
+        final String msg = (mode == 1 ? "Left: las teclas por debajo de " : "Right 3: solo suena desde ") + noteName(note);
+        this.handler.post(new Runnable() {
+            @Override
+            public void run() {
+                Toast.makeText(Drums.this, msg, Toast.LENGTH_SHORT).show();
                 Drums.this.updateVoiceUi();
             }
         });
+    }
+
+    private void updatePianoSplit() {
+        if (this.piano == null) {
+            return;
+        }
+        int l = this.rightHand.isLeftEnabled() ? this.rightHand.getLeftSplit() : -1;
+        int r = (this.rightHand.isVoiceEnabled(3) && this.rightHand.getR3Split() >= 0) ? this.rightHand.getR3Split() : -1;
+        this.piano.setSplitMarks(l, r);
+    }
+
+    // ---- LEFT con los acordes del ritmo (ACMP): el acorde tambien suena con la voz Left ----
+    private int[] leftChordNotes = null;
+
+    private void leftChordDown(Button b) {
+        if (!this.rightHand.isLeftEnabled()) {
+            return;
+        }
+        Object tag = b.getTag();
+        if (!(tag instanceof Chords.Chord)) {
+            return;
+        }
+        Chords.Chord c = (Chords.Chord) tag;
+        int[] iv = STOP_FAMILIES[Math.max(0, Math.min(3, c.id / 12))];
+        if (c.type >= 0 && c.chords != null) {
+            iv = new int[Math.min(5, c.chords.length)];
+            for (int q = 0; q < iv.length; q++) {
+                iv[q] = c.chords[q];
+            }
+        }
+        int base = 52 + ((c.root - 4 + 12) % 12);
+        this.rightHand.recycleLeftHold();
+        this.leftChordNotes = new int[iv.length + 1];
+        for (int i = 0; i < iv.length; i++) {
+            this.leftChordNotes[i] = base + iv[i];
+        }
+        this.leftChordNotes[iv.length] = base + 12;
+        for (int n : this.leftChordNotes) {
+            this.synth.keyOn(RightHand.LEFT_CHAN, n, 80);
+        }
+    }
+
+    private void leftChordRelease() {
+        if (this.leftChordNotes != null) {
+            for (int n : this.leftChordNotes) {
+                this.synth.keyOff(RightHand.LEFT_CHAN, n);
+            }
+            this.leftChordNotes = null;
+        }
+    }
+
+    // =====================================================================
+    //  Partes del ritmo: azul = suena, rojo = silenciada
+    // =====================================================================
+    private static final int[] PART_ICON = {R.drawable.ic_part_drums, R.drawable.ic_part_drums, R.drawable.ic_part_bass,
+            R.drawable.ic_part_chords, R.drawable.ic_part_pad, R.drawable.ic_part_phrase};
+    private static final String[] PART_NAME = {"KIT 1", "KIT 2", "BASS", "CHORDS", "PAD", "FRASES"};
+    /** Canales del ritmo (0-based): 8 ritmo 1, 9 ritmo 2, 10 bajo, 11-12 acordes, 13 pad, 14-15 frases. */
+    private static final int[][] PART_CHANS = {{8}, {9}, {10}, {11, 12}, {13}, {14, 15}};
+    private final View[] partCell = new View[6];
+    private final View[] partDot = new View[6];
+    private final boolean[] partShownOn = {true, true, true, true, true, true};
+
+    private void setupParts() {
+        int[] ids = {R.id.drums_part0, R.id.drums_part1, R.id.drums_part2, R.id.drums_part3, R.id.drums_part4, R.id.drums_part5};
+        for (int i = 0; i < 6; i++) {
+            final int part = i;
+            View cell = findViewById(ids[i]);
+            this.partCell[i] = cell;
+            ((ImageView) cell.findViewById(R.id.pc_icon)).setImageResource(PART_ICON[i]);
+            ((TextView) cell.findViewById(R.id.pc_text)).setText(PART_NAME[i]);
+            this.partDot[i] = cell.findViewById(R.id.pc_dot);
+            cell.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Drums.this.togglePart(part);
+                }
+            });
+        }
+        updatePartsUi();
+    }
+
+    private boolean partMuted(int part) {
+        return this.synth.isMute(PART_CHANS[part][0]);
+    }
+
+    private void togglePart(int part) {
+        boolean mute = !partMuted(part);
+        for (int ch : PART_CHANS[part]) {
+            this.synth.setMute(ch, mute);
+            if (mute) {
+                this.synth.keysOff(ch); // se calla ya, tambien lo que estaba sonando
+            }
+        }
+        updatePartsUi();
+    }
+
+    /** Al cambiar de ritmo todas las partes vuelven a sonar (como en un Yamaha). */
+    private void resetParts() {
+        for (int ch = 8; ch < 16; ch++) {
+            this.synth.setMute(ch, false);
+        }
+        updatePartsUi();
+    }
+
+    private void updatePartsUi() {
+        for (int i = 0; i < 6; i++) {
+            if (this.partDot[i] == null) {
+                continue;
+            }
+            boolean on = !partMuted(i);
+            if (on != this.partShownOn[i] || this.partDot[i].getTag() == null) {
+                this.partDot[i].setBackgroundResource(on ? R.drawable.dot_blue : R.drawable.dot_red);
+                this.partDot[i].setTag(Boolean.TRUE);
+                this.partShownOn[i] = on;
+            }
+            this.partCell[i].setAlpha(on ? 1.0f : 0.78f);
+        }
+    }
+
+    // =====================================================================
+    //  Recordings (cuadro gris) y panel AUDIO
+    // =====================================================================
+    private AudioPanelView audioPanel;
+    private TextView recName;
+    private TextView recCount;
+    private TextView styleBpmTv;
+    private TextView styleSecTv;
+    private TextView styleMeterTv;
+
+    private final RecPlayer.Listener recListener = new RecPlayer.Listener() {
+        @Override
+        public void onChanged() {
+            Drums.this.handler.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (!Drums.this.destroyed) {
+                        Drums.this.updateRecUi();
+                    }
+                }
+            });
+        }
+    };
+
+    private final Runnable recTick = new Runnable() {
+        @Override
+        public void run() {
+            if (Drums.this.destroyed) {
+                return;
+            }
+            Drums.this.updateRecTime();
+            if (RecPlayer.get(Drums.this).isPlaying()) {
+                Drums.this.handler.postDelayed(this, 400L);
+            }
+        }
+    };
+
+    private void setupRecPanel() {
+        this.recName = (TextView) findViewById(R.id.drums_rec_name);
+        this.recCount = (TextView) findViewById(R.id.drums_rec_count);
+        ((TextView) findViewById(R.id.drums_rec_label)).setText("Recordings");
+        View panel = findViewById(R.id.drums_rec_panel);
+        panel.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                DialogRec d = new DialogRec(Drums.this);
+                d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(DialogInterface dialog) {
+                        Drums.this.updateRecUi();
+                    }
+                });
+                d.show();
+            }
+        });
+        this.styleBpmTv = (TextView) findViewById(R.id.drums_style_bpm);
+        this.styleSecTv = (TextView) findViewById(R.id.drums_style_sec);
+        this.styleMeterTv = (TextView) findViewById(R.id.drums_style_meter);
+    }
+
+    private void setupAudioPanel() {
+        FrameLayout box = (FrameLayout) findViewById(R.id.drums_audio_box);
+        this.audioPanel = new AudioPanelView(this);
+        box.addView(this.audioPanel, new FrameLayout.LayoutParams(-1, -1));
+        this.audioPanel.setListener(new AudioPanelView.Listener() {
+            @Override
+            public void onPlayPause() {
+                if (!RecPlayer.get(Drums.this).toggle()) {
+                    Toast.makeText(Drums.this, "Todavía no hay grabaciones", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onPrevious() {
+                if (!RecPlayer.get(Drums.this).previous()) {
+                    Toast.makeText(Drums.this, "Todavía no hay grabaciones", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onNext() {
+                if (!RecPlayer.get(Drums.this).next()) {
+                    Toast.makeText(Drums.this, "Todavía no hay grabaciones", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onVolumeDown() {
+                RecPlayer.get(Drums.this).volumeDown();
+            }
+
+            @Override
+            public void onVolumeUp() {
+                RecPlayer.get(Drums.this).volumeUp();
+            }
+        });
+    }
+
+    private void updateRecUi() {
+        RecPlayer rp = RecPlayer.get(this);
+        File cur = rp.getCurrent();
+        if (this.recName != null) {
+            this.recName.setText(cur != null ? RecPlayer.baseName(cur) : "recordings");
+            this.recName.setAlpha(cur != null ? 1.0f : 0.7f);
+        }
+        if (this.recCount != null) {
+            this.recCount.setText("=" + rp.countInFolder());
+        }
+        updateRecTime();
+        if (rp.isPlaying()) {
+            this.handler.removeCallbacks(this.recTick);
+            this.handler.postDelayed(this.recTick, 400L);
+        }
+    }
+
+    private void updateRecTime() {
+        if (this.audioPanel == null) {
+            return;
+        }
+        RecPlayer rp = RecPlayer.get(this);
+        int dur = rp.getDuration();
+        String t = RecPlayer.fmtTime(rp.getPosition()) + (dur > 0 ? " / " + RecPlayer.fmtTime(dur) : "");
+        this.audioPanel.setState(rp.isPlaying(), t, rp.getLevel(), RecPlayer.VOL_MAX);
+    }
+
+    /** Panel naranja del ritmo: compas, tempo y seccion. */
+    private void updateStylePanel(int bpm) {
+        if (this.styleBpmTv == null) {
+            return;
+        }
+        if (bpm < 0) {
+            bpm = currentBpm();
+        }
+        String a = "♪= " + bpm;
+        if (!a.contentEquals(this.styleBpmTv.getText())) {
+            this.styleBpmTv.setText(a);
+        }
+        String sec = this.curSec != null ? this.curSec : (this.armed != null ? this.armed : "");
+        if (!sec.contentEquals(this.styleSecTv.getText())) {
+            this.styleSecTv.setText(sec);
+        }
+        String meter = "4/4";
+        try {
+            if (this.styFile != null) {
+                int num = this.styFile.getTimeSignature().getNumerator();
+                int den = 1 << Math.max(0, Math.min(5, this.styFile.getTimeSignature().getDenominator()));
+                meter = num + "/" + den;
+            }
+        } catch (RuntimeException ignored) {
+            meter = "4/4";
+        }
+        if (!meter.contentEquals(this.styleMeterTv.getText())) {
+            this.styleMeterTv.setText(meter);
+        }
     }
 
     private void setupSliders() {
@@ -865,9 +1429,11 @@ public class Drums extends BaseApp {
         int v = on ? 127 : 0;
         this.synth.setSustain(RightHand.VOICE1_CHAN, v);
         this.synth.setSustain(RightHand.VOICE2_CHAN, v);
+        this.synth.setSustain(RightHand.VOICE3_CHAN, v);
         if (!on) {
             this.synth.keysOff(RightHand.VOICE1_CHAN);
             this.synth.keysOff(RightHand.VOICE2_CHAN);
+            this.synth.keysOff(RightHand.VOICE3_CHAN);
         }
         updateKeyboardUi();
     }
@@ -904,48 +1470,45 @@ public class Drums extends BaseApp {
         return this.instruments[i2];
     }
 
-    private void updateVoiceUi() {
-        for (int v = 1; v <= 2; v++) {
-            int chan = v == 1 ? RightHand.VOICE1_CHAN : RightHand.VOICE2_CHAN;
-            if (this.voiceNames[v - 1] == null) {
-                continue;
-            }
-            this.voiceNames[v - 1].setText(voicePresetName(chan));
-            if (this.voiceIcons[v - 1] != null) {
-                boolean dr = this.synth.getBank(chan) == Synth.DRUMS_BANK;
-                int pr = this.synth.getPreset(chan);
-                int[] vc = dr ? new int[]{0xffff7a7a, 0xffa01818} : Fx.voiceColors(pr);
-                String em = dr ? Fx.DRUM_EMOJI : Fx.voiceEmoji(pr);
-                if (!em.contentEquals(this.voiceIcons[v - 1].getText())) {
-                    Fx.setBadgeColors(this, this.voiceIcons[v - 1], vc[0], vc[1]);
-                    this.voiceIcons[v - 1].setText(em);
-                    pulse(this.voiceIcons[v - 1], 1.25f);
-                }
-            }
-            int d = this.synth.getBaseVolume(chan) - 100;
-            this.voiceVols[v - 1].setText("VOL: " + (d > 0 ? "+" : "") + d);
-            this.voiceToggles[v - 1].setImageLevel(this.rightHand.isVoiceEnabled(v) ? 1 : 0);
+    private String voicePresetName(int chan) {
+        int p = this.synth.getPreset(chan);
+        if (this.synth.getBank(chan) == Synth.DRUMS_BANK) {
+            return this.synth.drumLabel(p, this.drums);
         }
+        int i2 = Math.max(0, Math.min(this.instruments.length - 1, p));
+        return this.instruments[i2];
     }
 
-    private void openVoiceDialog(final int voice) {
-        int chan = voice == 1 ? RightHand.VOICE1_CHAN : RightHand.VOICE2_CHAN;
-        DialogPreset d = this.voiceDialogs[voice - 1];
-        if (d == null) {
-            d = new DialogPreset(this, this.synth);
-            d.setAbsoluteVolume(true);
-            d.setOnDismissListener(new DialogInterface.OnDismissListener() {
-                @Override
-                public void onDismiss(DialogInterface dialog) {
-                    Drums.this.saveSession();
-                    Drums.this.updateVoiceUi();
-                    Drums.this.updateKeyboardUi();
-                }
-            });
-            this.voiceDialogs[voice - 1] = d;
+    private void updateVoiceUi() {
+        for (int cell = 0; cell < 4; cell++) {
+            if (this.cellName[cell] == null) {
+                continue;
+            }
+            int chan = cellChan(cell);
+            boolean dr = this.synth.getBank(chan) == Synth.DRUMS_BANK;
+            int pr = this.synth.getPreset(chan);
+            int cat = dr ? Banners.DRUMKIT : Banners.ofProgram(pr);
+            String nm = voicePresetName(chan);
+            if (!nm.contentEquals(this.cellName[cell].getText())) {
+                this.cellName[cell].setText(nm);
+            }
+            this.cellTag[cell].setText(Banners.name(cat));
+            if (this.cellCat[cell] != cat) {
+                this.cellImg[cell].setImageResource(Banners.res(cat));
+                this.cellCat[cell] = cat;
+            }
+            boolean on = cellOn(cell);
+            this.cellImg[cell].setAlpha(on ? 1.0f : 0.4f);
+            this.cellName[cell].setAlpha(on ? 1.0f : 0.55f);
+            this.cellTag[cell].setAlpha(on ? 1.0f : 0.55f);
+            this.cellLabel[cell].setBackgroundResource(on ? R.drawable.bg_vlabel_on : R.drawable.bg_vlabel_off);
+            this.cellLabel[cell].setTextColor(on ? 0xff0a1a60 : 0xff7f98ff);
+            if (cell == 0) {
+                this.cellLabel[cell].setText(this.rightHand.isLeftHold() ? "Left HOLD" : "Left");
+            }
         }
-        d.setChannel(chan);
-        d.show();
+        updatePartsUi();
+        updatePianoSplit();
     }
 
     private void chooseHarmony() {
@@ -1021,9 +1584,9 @@ public class Drums extends BaseApp {
             return;
         }
         SharedPreferences.Editor ed = PreferenceManager.getDefaultSharedPreferences(this).edit();
-        for (int v = 1; v <= 2; v++) {
-            int chan = v == 1 ? RightHand.VOICE1_CHAN : RightHand.VOICE2_CHAN;
-            String k = PREF_VOICE_STATE + v + "_";
+        for (int cell = 0; cell < 4; cell++) {
+            int chan = cellChan(cell);
+            String k = PREF_VOICE_STATE + stateIdx(cell) + "_";
             File sf = null;
             try {
                 sf = this.synth.getSFonts().get(this.synth.getSFont(chan));
@@ -1040,6 +1603,11 @@ public class Drums extends BaseApp {
         }
         ed.putBoolean(PREF_VOICE1, this.rightHand.isVoiceEnabled(1));
         ed.putBoolean(PREF_VOICE2, this.rightHand.isVoiceEnabled(2));
+        ed.putBoolean(PREF_VOICE3, this.rightHand.isVoiceEnabled(3));
+        ed.putBoolean(PREF_LEFT_ON, this.rightHand.isLeftEnabled());
+        ed.putBoolean(PREF_LEFT_HOLD, this.rightHand.isLeftHold());
+        ed.putInt(PREF_LEFT_SPLIT, this.rightHand.getLeftSplit());
+        ed.putInt(PREF_R3_SPLIT, this.rightHand.getR3Split());
         ed.putBoolean(PREF_HARM_ON, this.rightHand.isEnabled());
         ed.putInt(PREF_HARM_TYPE, this.rightHand.getType());
         ed.putBoolean(PREF_AUTO_FILL, this.autoFill);
@@ -1063,9 +1631,9 @@ public class Drums extends BaseApp {
 
     private void restoreSession(SharedPreferences pref) {
         // voces
-        for (int v = 1; v <= 2; v++) {
-            int chan = v == 1 ? RightHand.VOICE1_CHAN : RightHand.VOICE2_CHAN;
-            String k = PREF_VOICE_STATE + v + "_";
+        for (int cell = 0; cell < 4; cell++) {
+            int chan = cellChan(cell);
+            String k = PREF_VOICE_STATE + stateIdx(cell) + "_";
             if (!pref.getBoolean(k + "saved", false)) {
                 continue;
             }
@@ -1095,6 +1663,7 @@ public class Drums extends BaseApp {
             }
         }
         // mano derecha
+        applyLeftPrefs(pref);
         this.rightHand.setEnabled(pref.getBoolean(PREF_HARM_ON, false));
         // volumen del estilo
         int vol = Math.max(0, Math.min(200, pref.getInt(PREF_STYLE_VOL, 100)));
@@ -1236,14 +1805,6 @@ public class Drums extends BaseApp {
                 this.sectionTouched = false;
                 PreferenceManager.getDefaultSharedPreferences(this).edit().putString(PREF_STY, f.getAbsolutePath()).apply();
                 this.btnFile.setText(f.getName());
-                if (this.lcdTitle != null) {
-                    this.lcdTitle.setText(f.getName());
-                }
-                if (this.lcdGenre != null) {
-                    File par = f.getParentFile();
-                    String g = par != null ? par.getName() : "";
-                    this.lcdGenre.setText(g.length() == 0 || g.equalsIgnoreCase("sty") ? "Style" : g);
-                }
                 this.btnFile.setAlpha(0.0f);
                 this.btnFile.animate().alpha(1.0f).setDuration(380).start();
                 if (this.lcdArt != null) {
@@ -1252,15 +1813,13 @@ public class Drums extends BaseApp {
                     this.lcdArt.setBackgroundResource(Fx.seriesRes(ser));
                     this.lcdArt.setRotationY(90f);
                     this.lcdArt.animate().rotationY(0f).setDuration(420).start();
-                    if (this.lcdGenre != null) {
-                        this.lcdGenre.setText(this.lcdGenre.getText() + "  \u2022  " + Fx.seriesLabel(ser));
-                    }
                 }
                 ExtraTools.pushRecent(this, f);
                 if (!extraFlag(ExtraTools.K_TEMPOLOCK, false)) {
                     this.synth.getMidiFile().getTempo().setMpqn(this.styFile.getTempo().getMpqn());
                 }
                 applyStyleSetup();
+                resetParts();
                 SoundStudio.adaptToStyle(this, this.synth, this.styFile);
                 String firstMain = null;
                 for (String key : sf.getSections().keySet()) {
@@ -1460,6 +2019,7 @@ public class Drums extends BaseApp {
     }
 
     private void refreshLeds() {
+        updateStylePanel(-1);
         if (this.padByName.isEmpty()) {
             return;
         }
@@ -1560,9 +2120,6 @@ public class Drums extends BaseApp {
         pulse(this.lcdArt, 1.1f);
         this.btnFile.setTextColor(glow);
         this.btnFile.setShadowLayer(14.0f, 0.0f, 0.0f, glow);
-        if (this.lcdTitle != null) {
-            this.lcdTitle.setTextColor(glow);
-        }
         if (this.padStart != null) {
             this.padStart.setLed(KeyPad.LED_ORANGE);
         }
@@ -1598,9 +2155,6 @@ public class Drums extends BaseApp {
         this.drumIcon.setColorFilter(COLOR_GOLD, PorterDuff.Mode.SRC_IN);
         this.btnFile.setTextColor(0xffffffff);
         this.btnFile.setShadowLayer(0.0f, 0.0f, 0.0f, 0);
-        if (this.lcdTitle != null) {
-            this.lcdTitle.setTextColor(0xffffffff);
-        }
         if (this.padStart != null) {
             this.padStart.setLed(KeyPad.LED_BLUE);
         }
@@ -1750,6 +2304,7 @@ public class Drums extends BaseApp {
         this.tempoValue.setText(String.valueOf(bpm));
         pulse(this.tempoValue, 1.25f);
         updateTempoQuick(bpm);
+        updateStylePanel(bpm);
         this.updatingUi = false;
     }
 
@@ -1873,12 +2428,8 @@ public class Drums extends BaseApp {
             this.synth.setBank(STOP_BASS_CHAN, 0);
             this.synth.setPreset(STOP_BASS_CHAN, 33);
             this.synth.setKeyVolume(STOP_BASS_CHAN, 115);
-            this.synth.setBank(STOP_STR_CHAN, 0);
-            this.synth.setPreset(STOP_STR_CHAN, 48);
-            this.synth.setKeyVolume(STOP_STR_CHAN, 95);
-            this.synth.setReverb(STOP_STR_CHAN, 100);
             this.synth.setReverb(STOP_BASS_CHAN, 45);
-            this.synth.setChorus(STOP_STR_CHAN, 40);
+            // la voz de las cuerdas del stop chord es la voz LEFT (canal 3): se prepara en prepareKeyVoices()
             this.stopVoicesReady = true;
         } catch (RuntimeException ignored) {
         }
@@ -1887,9 +2438,15 @@ public class Drums extends BaseApp {
     /** Suena el acorde pulsado: nota grave en el Bajo y el acorde completo en Cuerdas. */
     private void stopChordDown(Button b) {
         stopChordRelease();
-        if (!this.acmpOn || this.playing || this.syncStart || this.destroyed) {
+        leftChordRelease();
+        if (!this.acmpOn || this.destroyed) {
             return;
         }
+        if (this.playing || this.syncStart) {
+            leftChordDown(b); // LEFT encendido: el acorde tambien suena con la voz Left (como en un Yamaha con ACMP)
+            return;
+        }
+        this.rightHand.recycleLeftHold();
         Object tag = b.getTag();
         if (!(tag instanceof Chords.Chord)) {
             return;
@@ -2387,6 +2944,7 @@ public class Drums extends BaseApp {
         SharedPreferences pref = PreferenceManager.getDefaultSharedPreferences(this);
         this.rightHand.setVoiceEnabled(1, pref.getBoolean(PREF_VOICE1, true));
         this.rightHand.setVoiceEnabled(2, pref.getBoolean(PREF_VOICE2, false));
+        applyLeftPrefs(pref);
         this.rightHand.setType(pref.getInt(PREF_HARM_TYPE, this.rightHand.getType()));
         this.autoFill = pref.getBoolean(PREF_AUTO_FILL, this.autoFill);
         if (this.engine != null) {
@@ -2602,6 +3160,10 @@ public class Drums extends BaseApp {
         }
         this.playing = false;
         this.synth.silenceChannels(8, 15);
+        if (this.rightHand != null) {
+            this.rightHand.stopLeft(); // Left Hold se corta al parar el ritmo
+        }
+        leftChordRelease();
         if (this.metroOn) {
             this.synth.setBeating(true);
         }

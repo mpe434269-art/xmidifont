@@ -21,7 +21,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="240">
+            android:layout_weight="258">
 
             <LinearLayout
                 android:orientation="vertical"
@@ -29,7 +29,7 @@
                 android:padding="5dp"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="722">
+                android:layout_weight="45">
             <LinearLayout
                 android:id="@+id/drums_layout_chord0"
                 android:layout_width="match_parent"
@@ -158,127 +158,265 @@
             </LinearLayout>
             </LinearLayout>
 
-            <!-- Pantalla LCD del estilo (como el SX600) -->
+            <!-- Zona central: 4 voces (Left, Right 1-3), ritmo (naranja), Recordings (gris) y partes del ritmo -->
             <LinearLayout
                 android:orientation="vertical"
+                android:id="@+id/drums_layout_mid"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="503"
-                android:padding="5dp">
+                android:layout_weight="36"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:paddingRight="3dp">
+
+                <!-- Voces: Left + Right 1 + Right 2 + Right 3 -->
                 <LinearLayout
-                    android:id="@+id/drums_lcd"
-                    android:orientation="vertical"
-                    android:background="@drawable/bg_lcd"
-                    android:clickable="true"
-                    android:padding="6dp"
+                    android:id="@+id/drums_voice_strip"
+                    android:orientation="horizontal"
+                    android:background="@drawable/bg_vstrip"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent">
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="30dp"
-                        android:gravity="center_vertical">
+                    android:layout_height="0dp"
+                    android:layout_weight="150">
+                    <include
+                        android:id="@+id/drums_vcell0"
+                        layout="@layout/voice_cell"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"/>
+                    <include
+                        android:id="@+id/drums_vcell1"
+                        layout="@layout/voice_cell"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"/>
+                    <include
+                        android:id="@+id/drums_vcell2"
+                        layout="@layout/voice_cell"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"/>
+                    <include
+                        android:id="@+id/drums_vcell3"
+                        layout="@layout/voice_cell"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"/>
+                </LinearLayout>
+
+                <!-- Ritmo (naranja) + Recordings (gris) -->
+                <LinearLayout
+                    android:orientation="horizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="88"
+                    android:layout_marginTop="3dp">
+
+                    <RelativeLayout
+                        android:id="@+id/drums_lcd"
+                        android:background="@drawable/bg_style_panel"
+                        android:clickable="true"
+                        android:padding="4dp"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="63">
                         <TextView
-                            android:layout_width="28dp"
-                            android:layout_height="28dp"
-                            android:gravity="center"
-                            android:text="&#127932;"
-                            android:textSize="18sp"/>
-                        <TextView
-                            android:id="@+id/drums_lcd_title"
-                            android:layout_width="0dp"
+                            android:id="@+id/drums_lcd_label"
+                            android:layout_alignParentTop="true"
+                            android:layout_alignParentLeft="true"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:singleLine="true"
-                            android:ellipsize="end"
-                            android:text="STYLE"
+                            android:includeFontPadding="false"
+                            android:text="Style"
+                            android:textColor="#ffe9d2"
+                            android:textSize="8sp"/>
+                        <TextView
+                            android:id="@+id/drums_style_sec"
+                            android:layout_alignParentTop="true"
+                            android:layout_alignParentRight="true"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:text="Main A"
+                            android:textColor="#ffffff"
+                            android:textSize="8sp"/>
+                        <TextView
+                            android:id="@+id/drums_style_bpm"
+                            android:layout_alignParentTop="true"
+                            android:layout_toLeftOf="@id/drums_style_sec"
+                            android:layout_marginRight="10dp"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:text="&#9834;= 120"
                             android:textColor="#ffffff"
                             android:textStyle="bold"
-                            android:textSize="16sp"/>
+                            android:textSize="9sp"/>
                         <TextView
-                            android:layout_width="30dp"
-                            android:layout_height="28dp"
-                            android:gravity="center"
-                            android:text="&#128194;"
-                            android:textSize="18sp"/>
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="2dp"
-                        android:background="#805eead4"/>
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1"
-                        android:gravity="center_vertical"
-                        android:paddingTop="4dp">
+                            android:id="@+id/drums_style_meter"
+                            android:layout_alignParentTop="true"
+                            android:layout_toLeftOf="@id/drums_style_bpm"
+                            android:layout_marginRight="10dp"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:text="4/4"
+                            android:textColor="#ffffff"
+                            android:textSize="8sp"/>
                         <TextView
                             android:id="@+id/drums_lcd_art"
-                            android:layout_width="78dp"
-                            android:layout_height="78dp"
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:layout_alignParentLeft="true"
+                            android:layout_centerVertical="true"
+                            android:layout_marginTop="6dp"
                             android:background="@drawable/badge_note"
                             android:gravity="center"
                             android:text="&#9835;"
                             android:textColor="#ffffff"
                             android:textStyle="bold"
-                            android:textSize="36sp"/>
-                        <LinearLayout
-                            android:orientation="vertical"
-                            android:layout_width="0dp"
+                            android:textSize="20sp"/>
+                        <Button
+                            android:id="@+id/drums_styfile"
+                            android:layout_toRightOf="@id/drums_lcd_art"
+                            android:layout_alignParentRight="true"
+                            android:layout_centerVertical="true"
+                            android:layout_marginLeft="8dp"
+                            android:layout_marginTop="6dp"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:paddingLeft="14dp">
-                            <Button
-                                android:id="@+id/drums_styfile"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="File"
-                                android:gravity="center_vertical|left"
-                                android:padding="0dp"
-                                android:textSize="22sp"
-                                android:textStyle="bold"
-                                android:singleLine="true"
-                                android:ellipsize="end"
-                                android:minHeight="0dp"
-                                android:minWidth="0dp"
-                                android:textColor="#ffffff"
-                                android:background="@android:color/transparent"/>
-                            <TextView
-                                android:id="@+id/drums_genre"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:singleLine="true"
-                                android:text="Pop"
-                                android:textColor="#5eead4"
-                                android:textStyle="bold"
-                                android:textSize="16sp"/>
-                        </LinearLayout>
-                    </LinearLayout>
+                            android:text="File"
+                            android:gravity="center_vertical|left"
+                            android:padding="0dp"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:minHeight="0dp"
+                            android:minWidth="0dp"
+                            android:textColor="#ffffff"
+                            android:textAllCaps="true"
+                            android:background="@android:color/transparent"/>
+                    </RelativeLayout>
+
+                    <RelativeLayout
+                        android:id="@+id/drums_rec_panel"
+                        android:background="@drawable/bg_rec_panel"
+                        android:clickable="true"
+                        android:padding="4dp"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="37"
+                        android:layout_marginLeft="3dp">
+                        <TextView
+                            android:id="@+id/drums_rec_label"
+                            android:layout_alignParentTop="true"
+                            android:layout_alignParentLeft="true"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:text="List"
+                            android:textColor="#e6edf3"
+                            android:textSize="8sp"/>
+                        <TextView
+                            android:id="@+id/drums_rec_count"
+                            android:layout_alignParentTop="true"
+                            android:layout_alignParentRight="true"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:text="=0"
+                            android:textColor="#e6edf3"
+                            android:textSize="8sp"/>
+                        <ImageView
+                            android:id="@+id/drums_rec_icon"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_alignParentLeft="true"
+                            android:layout_centerVertical="true"
+                            android:layout_marginTop="6dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_rec_mic"/>
+                        <TextView
+                            android:id="@+id/drums_rec_name"
+                            android:layout_toRightOf="@id/drums_rec_icon"
+                            android:layout_alignParentRight="true"
+                            android:layout_centerVertical="true"
+                            android:layout_marginLeft="6dp"
+                            android:layout_marginTop="6dp"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:maxLines="2"
+                            android:ellipsize="end"
+                            android:text="recordings"
+                            android:textColor="#ffffff"
+                            android:textStyle="bold"
+                            android:textSize="11sp"/>
+                    </RelativeLayout>
+                </LinearLayout>
+
+                <!-- Partes del ritmo: azul = suena, rojo = silenciada -->
+                <LinearLayout
+                    android:id="@+id/drums_parts"
+                    android:orientation="horizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="46"
+                    android:layout_marginTop="3dp">
+                    <include
+                        android:id="@+id/drums_part0"
+                        layout="@layout/part_cell"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"/>
+                    <include
+                        android:id="@+id/drums_part1"
+                        layout="@layout/part_cell"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:layout_marginLeft="2dp"/>
+                    <include
+                        android:id="@+id/drums_part2"
+                        layout="@layout/part_cell"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:layout_marginLeft="2dp"/>
+                    <include
+                        android:id="@+id/drums_part3"
+                        layout="@layout/part_cell"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:layout_marginLeft="2dp"/>
+                    <include
+                        android:id="@+id/drums_part4"
+                        layout="@layout/part_cell"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:layout_marginLeft="2dp"/>
+                    <include
+                        android:id="@+id/drums_part5"
+                        layout="@layout/part_cell"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:layout_marginLeft="2dp"/>
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- VOICE RIGHT 1 y 2 apiladas -->
-            <LinearLayout
-                android:orientation="vertical"
+            <!-- Panel AUDIO: reproduce las grabaciones (play/pausa, anterior, siguiente, volumen) -->
+            <FrameLayout
+                android:id="@+id/drums_audio_box"
+                android:background="@drawable/bg_audio_panel"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="299">
-                <include
-                    android:id="@+id/drums_voice1"
-                    layout="@layout/voice_panel"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:layout_marginTop="2dp"/>
-                <include
-                    android:id="@+id/drums_voice2"
-                    layout="@layout/voice_panel"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:layout_marginTop="2dp"/>
-            </LinearLayout>
+                android:layout_weight="19"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="4dp"
+                android:layout_marginRight="4dp"
+                android:padding="2dp"/>
 
             <!-- Controles heredados (ocultos; el codigo los sigue usando) -->
             <LinearLayout
@@ -327,7 +465,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="125">
+            android:layout_weight="107">
             <LinearLayout
                 android:id="@+id/drums_panel_sections"
                 android:background="@drawable/bg_sections"

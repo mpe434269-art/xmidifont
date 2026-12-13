@@ -10,13 +10,21 @@ import net.duceng.xsynth.Synth;
 
 /**
  * Mano derecha del teclado estilo Yamaha:
- *  - VOICE RIGHT 1 (canal 0) y VOICE RIGHT 2 (canal 1) que suenan a la vez.
+ *  - VOICE RIGHT 1 (canal 0), RIGHT 2 (canal 1) y RIGHT 3 (canal 4) que suenan a la vez.
+ *  - VOICE LEFT (canal 3): con LEFT encendido las teclas por debajo del punto de division (Split Point,
+ *    F#2 = nota 54 por defecto en los Yamaha) suenan con la voz Left y las voces Right solo suenan por encima.
+ *    LEFT HOLD mantiene la voz Left sonando al soltar las teclas (como con el pedal de sustain pisado).
+ *  - Punto de division de RIGHT 3 (opcional): por encima solo suena Right 3, por debajo Right 1 y 2.
  *  - HARMONY: añade notas de armonía bajo la melodía según el acorde seleccionado.
  *  - ARPEGGIO: arpegia las teclas mantenidas al tempo del ritmo.
  */
 public final class RightHand {
     public static final int VOICE1_CHAN = 0;
     public static final int VOICE2_CHAN = 1;
+    public static final int LEFT_CHAN = 3;
+    public static final int VOICE3_CHAN = 4;
+    /** Punto de division por defecto de los Yamaha: F#2 (nota MIDI 54). */
+    public static final int DEFAULT_SPLIT = 54;
 
     /** Tipos: 0..4 = HARMONY, 5..9 = ARPEGGIO. */
     public static final String[] TYPE_NAMES = {
@@ -37,6 +45,12 @@ public final class RightHand {
 
     private boolean voice1 = true;
     private boolean voice2 = false;
+    private boolean voice3 = false;
+    private boolean leftOn = false;
+    private boolean leftHold = false;
+    private int leftSplit = DEFAULT_SPLIT;
+    private int r3Split = -1; // -1 = Right 3 suena en todo el teclado derecho
+    private final java.util.HashSet<Integer> leftHeld = new java.util.HashSet<Integer>();
     private boolean enabled = false;
     private int type = 0;
     private Chords.Chord chord = null;
@@ -108,19 +122,105 @@ public final class RightHand {
     }
 
     // ---------------------------------------------------------------- voces
+    private static int chanOfVoice(int voice) {
+        return voice == 1 ? VOICE1_CHAN : voice == 2 ? VOICE2_CHAN : VOICE3_CHAN;
+    }
+
+    /** voice 1..3 = Right 1..3. */
     public void setVoiceEnabled(int voice, boolean on) {
         if (voice == 1) {
             this.voice1 = on;
-        } else {
+        } else if (voice == 2) {
             this.voice2 = on;
+        } else {
+            this.voice3 = on;
         }
         if (!on) {
-            this.synth.keysOff(voice == 1 ? VOICE1_CHAN : VOICE2_CHAN);
+            this.synth.keysOff(chanOfVoice(voice));
         }
     }
 
     public boolean isVoiceEnabled(int voice) {
-        return voice == 1 ? this.voice1 : this.voice2;
+        return voice == 1 ? this.voice1 : voice == 2 ? this.voice2 : this.voice3;
+    }
+
+    // ------------------------------------------------------- LEFT (Yamaha)
+    public void setLeftEnabled(boolean on) {
+        if (this.leftOn == on) {
+            return;
+        }
+        this.leftOn = on;
+        releaseLeftKeys();
+        // al cambiar la zona se sueltan las notas de la mano derecha que quedaron colgadas
+        this.synth.keysOff(VOICE1_CHAN);
+        this.synth.keysOff(VOICE2_CHAN);
+        this.synth.keysOff(VOICE3_CHAN);
+        this.harmonyOf.clear();
+        if (!on) {
+            this.synth.setSustain(LEFT_CHAN, 0);
+        } else if (this.leftHold) {
+            this.synth.setSustain(LEFT_CHAN, 127);
+        }
+    }
+
+    public boolean isLeftEnabled() {
+        return this.leftOn;
+    }
+
+    public void setLeftHold(boolean on) {
+        this.leftHold = on;
+        if (on && this.leftOn) {
+            this.synth.setSustain(LEFT_CHAN, 127);
+        } else {
+            this.synth.setSustain(LEFT_CHAN, 0);
+        }
+    }
+
+    public boolean isLeftHold() {
+        return this.leftHold;
+    }
+
+    /** Vuelve a pisar el pedal de Left Hold: corta lo que sonaba (p. ej. al cambiar de acorde). */
+    public void recycleLeftHold() {
+        if (this.leftHold && this.leftOn) {
+            this.synth.setSustain(LEFT_CHAN, 0);
+            this.synth.setSustain(LEFT_CHAN, 127);
+        }
+    }
+
+    public void setLeftSplit(int note) {
+        this.leftSplit = Math.max(24, Math.min(107, note));
+        releaseLeftKeys();
+    }
+
+    public int getLeftSplit() {
+        return this.leftSplit;
+    }
+
+    /** -1 desactiva el punto de division de Right 3. */
+    public void setR3Split(int note) {
+        this.r3Split = note < 0 ? -1 : Math.max(24, Math.min(107, note));
+    }
+
+    public int getR3Split() {
+        return this.r3Split;
+    }
+
+    private void releaseLeftKeys() {
+        for (Integer n : new ArrayList<Integer>(this.leftHeld)) {
+            this.synth.keyOff(LEFT_CHAN, n.intValue());
+        }
+        this.leftHeld.clear();
+    }
+
+    /** Suelta todo lo de la voz Left (para el pedal tambien) - al parar el ritmo o apagar LEFT HOLD. */
+    public void stopLeft() {
+        releaseLeftKeys();
+        this.synth.setSustain(LEFT_CHAN, 0);
+        this.synth.keysOff(LEFT_CHAN);
+        if (this.leftHold && this.leftOn) {
+            this.synth.setSustain(LEFT_CHAN, 127);
+        }
     }
 
     // ------------------------------------------------- harmony / arpeggio
@@ -171,6 +271,14 @@ public final class RightHand {
 
     // ----------------------------------------------------------- teclado
     public void noteOn(int note, int vel) {
+        if (this.leftOn && note < this.leftSplit) {
+            // zona LEFT: solo suena la voz Left (sin harmony ni arpegio)
+            if (note >= 0 && note <= 127) {
+                this.leftHeld.add(Integer.valueOf(note));
+                this.synth.keyOn(LEFT_CHAN, note, vel);
+            }
+            return;
+        }
         if (this.enabled && isArpeggio()) {
             this.held.put(Integer.valueOf(note), Integer.valueOf(vel));
             if (!this.arpRunning) {
@@ -194,6 +302,10 @@ public final class RightHand {
     }
 
     public void noteOff(int note) {
+        if (this.leftHeld.remove(Integer.valueOf(note))) {
+            this.synth.keyOff(LEFT_CHAN, note);
+            return;
+        }
         if (this.held.remove(Integer.valueOf(note)) != null) {
             return; // el arpegio apaga sus notas en cada paso
         }
@@ -209,8 +321,10 @@ public final class RightHand {
     public void releaseAll() {
         stopArpeggio();
         this.harmonyOf.clear();
+        releaseLeftKeys();
         this.synth.keysOff(VOICE1_CHAN);
         this.synth.keysOff(VOICE2_CHAN);
+        this.synth.keysOff(VOICE3_CHAN);
     }
 
     // ------------------------------------------------------------ interno
@@ -237,11 +351,17 @@ public final class RightHand {
         if (note < 0 || note > 127) {
             return;
         }
-        if (this.voice1) {
+        // Right 3 con punto de division propio: por encima solo Right 3, por debajo Right 1 y 2
+        boolean r3Zone = this.voice3 && this.r3Split >= 0 && note >= this.r3Split;
+        boolean lowerZone = this.voice3 && this.r3Split >= 0 && note < this.r3Split;
+        if (this.voice1 && !r3Zone) {
             this.synth.keyOn(VOICE1_CHAN, note, vel);
         }
-        if (this.voice2) {
+        if (this.voice2 && !r3Zone) {
             this.synth.keyOn(VOICE2_CHAN, note, vel);
+        }
+        if (this.voice3 && !lowerZone) {
+            this.synth.keyOn(VOICE3_CHAN, note, vel);
         }
     }
 
@@ -251,6 +371,7 @@ public final class RightHand {
         }
         this.synth.keyOff(VOICE1_CHAN, note);
         this.synth.keyOff(VOICE2_CHAN, note);
+        this.synth.keyOff(VOICE3_CHAN, note);
     }
 
     private int[] harmonyNotes(int note) {

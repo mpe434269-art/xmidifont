@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fondo oscuro del panel AUDIO -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="270" android:startColor="#23262c" android:endColor="#0e0f12"/>
+    <stroke android:width="2dp" android:color="#3a3f4a"/>
+    <corners android:radius="10dp"/>
+</shape>
