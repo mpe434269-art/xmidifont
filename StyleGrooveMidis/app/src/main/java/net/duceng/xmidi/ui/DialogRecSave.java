@@ -135,7 +135,7 @@ public class DialogRecSave extends Dialog {
         this.nameEdit.setHintTextColor(0xff6c7280);
         this.nameEdit.setHint("Nombre de la grabacion");
         this.nameEdit.setTextSize(16);
-        this.nameEdit.setBackground(Fx.grad(0xff0d0f13, 0xff15181e, 14, 0xff4a4130, 1.2f, c));
+        this.nameEdit.setBackground(Fx.grad(0xff0d0f13, 0xff15181e, 14, 0xff444850, 1.2f, c));
         this.nameEdit.setPadding(dp(14), 0, dp(14), 0);
         this.nameEdit.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         this.nameEdit.selectAll();
@@ -144,7 +144,7 @@ public class DialogRecSave extends Dialog {
         p.addView(this.nameEdit, nlp);
 
         this.folderBtn = new TextView(c);
-        this.folderBtn.setTextColor(0xffffcf5a);
+        this.folderBtn.setTextColor(0xffd5d9de);
         this.folderBtn.setTextSize(13);
         this.folderBtn.setTypeface(Typeface.DEFAULT_BOLD);
         this.folderBtn.setGravity(Gravity.CENTER_VERTICAL);

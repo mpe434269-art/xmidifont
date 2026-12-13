@@ -190,7 +190,7 @@ public class DialogSty extends Dialog {
         // ---- buscador
         LinearLayout sb = new LinearLayout(c);
         sb.setGravity(Gravity.CENTER_VERTICAL);
-        sb.setBackground(Fx.grad(0xff0d0f13, 0xff15181e, 24, 0xff4a4130, 1.2f, c));
+        sb.setBackground(Fx.grad(0xff0d0f13, 0xff15181e, 24, 0xff444850, 1.2f, c));
         sb.setPadding(dp(14), 0, dp(8), 0);
         TextView mag = new TextView(c);
         mag.setText("🔍");
@@ -302,13 +302,13 @@ public class DialogSty extends Dialog {
         } else {
             actions.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
         }
-        TextView newFolder = pill("📁+ CARPETA", 0xffffcf5a, 0xffc97a00, new View.OnClickListener() {
+        TextView newFolder = pill("📁+ CARPETA", 0xffd5d9de, 0xff8f949b, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 askNewFolder();
             }
         });
-        newFolder.setTextColor(0xff2a1a00);
+        newFolder.setTextColor(0xff15181c);
         LinearLayout.LayoutParams nflp = new LinearLayout.LayoutParams(-2, dp(34));
         nflp.rightMargin = dp(6);
         actions.addView(newFolder, nflp);
@@ -383,9 +383,9 @@ public class DialogSty extends Dialog {
         int[] f = {-1, 1, 2};
         for (int i = 0; i < 3; i++) {
             boolean on = filter == f[i];
-            this.chips[i].setBackground(on ? Fx.grad(0xffffe29a, 0xffc9a55c, 22, 0xffffffff, 1f, getContext())
+            this.chips[i].setBackground(on ? Fx.grad(0xffe1e4e8, 0xffa3a7ad, 22, 0xffffffff, 1f, getContext())
                     : Fx.grad(0xff333844, 0xff1b1e26, 22, 0x55ffffff, 1f, getContext()));
-            this.chips[i].setTextColor(on ? 0xff2a1a00 : Color.WHITE);
+            this.chips[i].setTextColor(on ? 0xff15181c : Color.WHITE);
         }
     }
 
@@ -623,7 +623,7 @@ public class DialogSty extends Dialog {
                 sub = it.file.getName();
             } else if (it.file.isDirectory()) {
                 badge = Fx.imageBadge(c, R.drawable.folder_art, 46);
-                subColor = 0xffffcf5a;
+                subColor = 0xffd5d9de;
             } else {
                 int[] col = Fx.seriesColors(it.series);
                 badge = Fx.imageBadge(c, Fx.seriesRes(it.series), 46);
@@ -631,7 +631,7 @@ public class DialogSty extends Dialog {
                 subColor = col[0];
                 if (isSel) {
                     sub = "▶ EN USO  •  " + sub;
-                    subColor = 0xffffcf5a;
+                    subColor = 0xffd5d9de;
                 }
             }
             row.addView(badge);

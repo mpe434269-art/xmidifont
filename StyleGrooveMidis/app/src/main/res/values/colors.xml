@@ -4,18 +4,18 @@
     <color name="bg_action">#00000000</color>
     <color name="bg_btn">#e02a2a2a</color>
     <color name="bg_menu">#f0141414</color>
-    <color name="border_action">#c9a55c</color>
-    <color name="border_btn">#c9a55c</color>
+    <color name="border_action">#a3a7ad</color>
+    <color name="border_btn">#a3a7ad</color>
     <color name="disabled">#f0444444</color>
-    <color name="divider">#3d352a</color>
-    <color name="focused">#e0403a30</color>
-    <color name="pressed">#f0c9a55c</color>
-    <color name="pressed_action">#80c9a55c</color>
+    <color name="divider">#34373b</color>
+    <color name="focused">#e0383b3f</color>
+    <color name="pressed">#f0a3a7ad</color>
+    <color name="pressed_action">#80a3a7ad</color>
     <color name="selected">#f0f59e0b</color>
     <color name="transparent">#00000000</color>
 
-    <color name="gold">#c9a55c</color>
-    <color name="gold_dim">#8f7440</color>
+    <color name="gold">#a3a7ad</color>
+    <color name="gold_dim">#6d7076</color>
     <color name="orange">#f59e0b</color>
     <color name="led_orange">#ffa21a</color>
     <color name="led_blue">#29b6f6</color>

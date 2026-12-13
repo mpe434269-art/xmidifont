@@ -198,7 +198,7 @@ public class DialogRec extends Dialog {
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout sb = new LinearLayout(c);
         sb.setGravity(Gravity.CENTER_VERTICAL);
-        sb.setBackground(Fx.grad(0xff0d0f13, 0xff15181e, 24, 0xff4a4130, 1.2f, c));
+        sb.setBackground(Fx.grad(0xff0d0f13, 0xff15181e, 24, 0xff444850, 1.2f, c));
         sb.setPadding(dp(14), 0, dp(8), 0);
         TextView mag = new TextView(c);
         mag.setText("🔍");
@@ -228,13 +228,13 @@ public class DialogRec extends Dialog {
         });
         sb.addView(clr);
         row.addView(sb, new LinearLayout.LayoutParams(0, dp(44), 1f));
-        TextView newFolder = pill("📁+ CARPETA", 0xffffcf5a, 0xffc97a00, new View.OnClickListener() {
+        TextView newFolder = pill("📁+ CARPETA", 0xffd5d9de, 0xff8f949b, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 askNewFolder();
             }
         });
-        newFolder.setTextColor(0xff2a1a00);
+        newFolder.setTextColor(0xff15181c);
         LinearLayout.LayoutParams nflp = new LinearLayout.LayoutParams(-2, dp(40));
         nflp.leftMargin = dp(8);
         row.addView(newFolder, nflp);
@@ -699,7 +699,7 @@ public class DialogRec extends Dialog {
                 sub = it.file.getName();
             } else if (it.file.isDirectory()) {
                 badge = Fx.imageBadge(c, R.drawable.folder_art, 46);
-                subColor = 0xffffcf5a;
+                subColor = 0xffd5d9de;
             } else {
                 ImageView iv = new ImageView(c);
                 iv.setImageResource(R.drawable.ic_rec_mic);

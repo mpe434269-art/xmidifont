@@ -124,7 +124,7 @@ public class AudioPanelView extends View {
         this.paint.setTextSize(11f * this.scale);
         canvas.drawText("VOLUMEN", sx(124), sy(240), this.paint);
         this.paint.setTextAlign(Paint.Align.LEFT);
-        this.paint.setColor(0xffffcf5a);
+        this.paint.setColor(0xffd5d9de);
         this.paint.setTextSize(12f * this.scale);
         canvas.drawText(this.level + "/" + this.levelMax, sx(372), sy(240), this.paint);
         this.paint.setTextAlign(Paint.Align.CENTER);

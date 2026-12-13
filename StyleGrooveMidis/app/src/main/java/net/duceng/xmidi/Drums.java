@@ -48,6 +48,7 @@ import net.duceng.xmidi.util.RightHand;
 import net.duceng.xmidi.util.StyleEngine;
 import net.duceng.xmidi.widgets.AudioPanelView;
 import net.duceng.xmidi.widgets.KeyPad;
+import net.duceng.xmidi.widgets.MoldPanel;
 import net.duceng.xmidi.widgets.PianoBoard;
 import net.duceng.xmidi.widgets.TempoKnob;
 import net.duceng.xsynth.R;
@@ -82,7 +83,7 @@ public class Drums extends BaseApp {
 
     private static final int COLOR_ORANGE = 0xFFFFA21A;
     private static final int COLOR_BLUE = 0xFF29B6F6;
-    private static final int COLOR_GOLD = 0xFFC9A55C;
+    private static final int COLOR_GOLD = 0xffa3a7ad;
 
     private static final String BREAK = "BREAK";
     private static final String[] INTRO = {"Intro A", "Intro B", "Intro C"};
@@ -115,12 +116,7 @@ public class Drums extends BaseApp {
     private DialogPreset rhythmPreset;
     // celdas de voz: 0 = Left, 1..3 = Right 1..3
     private final DialogPreset[] voiceDialogs = new DialogPreset[4];
-    private final View[] cellRoot = new View[4];
-    private final TextView[] cellTag = new TextView[4];
-    private final TextView[] cellName = new TextView[4];
-    private final ImageView[] cellImg = new ImageView[4];
-    private final TextView[] cellLabel = new TextView[4];
-    private final int[] cellCat = {-1, -1, -1, -1};
+    private MoldPanel mold;
     private int splitLearn = 0; // 1 = esperando una tecla para el punto de division de Left, 2 = el de Right 3
     private SeekBar seekTempo;
     private SeekBar seekStyleVol;
@@ -557,20 +553,8 @@ public class Drums extends BaseApp {
     // =====================================================================
     //  Construcción de la interfaz
     // =====================================================================
-    private TextView lcdArt;
-
     private void setupStyleHeader() {
         this.btnFile = (Button) findViewById(R.id.drums_styfile);
-        this.lcdArt = (TextView) findViewById(R.id.drums_lcd_art);
-        View lcd = findViewById(R.id.drums_lcd);
-        if (lcd != null) {
-            lcd.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    Drums.this.btnFile.performClick();
-                }
-            });
-        }
         this.btnFile.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -692,13 +676,20 @@ public class Drums extends BaseApp {
         }
     }
 
-    private KeyPad addPad(int containerId, String label, float labelSp) {
+    private KeyPad addPad(int containerId, String label, int style) {
         LinearLayout parent = (LinearLayout) findViewById(containerId);
         KeyPad k = new KeyPad(this);
+        k.setStyle(style);
         k.setLabel(label);
-        k.setLabelSize(labelSp);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f);
-        int m = dpTopx(2);
+        LinearLayout.LayoutParams lp;
+        if (style == KeyPad.STYLE_PILL) {
+            // pastilla ovalada centrada en vertical (como Sync Start / Start-Stop de la referencia)
+            lp = new LinearLayout.LayoutParams(0, dpTopx(34), 1.0f);
+            parent.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        } else {
+            lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f);
+        }
+        int m = dpTopx(1);
         lp.setMargins(m, m, m, m);
         parent.addView(k, lp);
         return k;
@@ -732,17 +723,19 @@ public class Drums extends BaseApp {
 
     private void setupSectionPads() {
         for (int i = 0; i < INTRO.length; i++) {
-            bindSection(addPad(R.id.drums_pads_intro, ROMAN[i], 14), INTRO[i]);
+            bindSection(addPad(R.id.drums_pads_intro, ROMAN[i], KeyPad.STYLE_TALL), INTRO[i]);
         }
         for (int i = 0; i < MAIN.length; i++) {
-            bindSection(addPad(R.id.drums_pads_main, LETTER[i], 15), MAIN[i]);
+            bindSection(addPad(R.id.drums_pads_main, LETTER[i], KeyPad.STYLE_TALL), MAIN[i]);
         }
-        bindSection(addPad(R.id.drums_pads_break, "| |", 14), BREAK);
+        KeyPad breakPad = addPad(R.id.drums_pads_break, "", KeyPad.STYLE_TALL);
+        breakPad.setIcon(KeyPad.ICON_BREAK);
+        bindSection(breakPad, BREAK);
         for (int i = 0; i < ENDING.length; i++) {
-            bindSection(addPad(R.id.drums_pads_ending, ROMAN[i], 14), ENDING[i]);
+            bindSection(addPad(R.id.drums_pads_ending, ROMAN[i], KeyPad.STYLE_TALL), ENDING[i]);
         }
 
-        this.padSync = addPad(R.id.drums_pads_sync, "SYNC\nSTART", 11);
+        this.padSync = addPad(R.id.drums_pads_sync, "", KeyPad.STYLE_PILL);
         this.padSync.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -751,7 +744,7 @@ public class Drums extends BaseApp {
                 Drums.this.pulse(v, 0.92f);
             }
         });
-        this.padStart = addPad(R.id.drums_pads_startstop, "\u25b6\u2759\u2759", 18);
+        this.padStart = addPad(R.id.drums_pads_startstop, "", KeyPad.STYLE_PILL);
         this.padStart.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -759,7 +752,7 @@ public class Drums extends BaseApp {
                 Drums.this.pulse(v, 0.92f);
             }
         });
-        this.padAutoFill = addPad(R.id.drums_pads_autofill, "", 10);
+        this.padAutoFill = addPad(R.id.drums_pads_autofill, "", KeyPad.STYLE_WIDE);
         this.padAutoFill.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -771,7 +764,7 @@ public class Drums extends BaseApp {
                 Drums.this.updateToggleLeds();
             }
         });
-        this.padFade = addPad(R.id.drums_pads_fade, "", 10);
+        this.padFade = addPad(R.id.drums_pads_fade, "", KeyPad.STYLE_WIDE);
         this.padFade.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -779,14 +772,14 @@ public class Drums extends BaseApp {
             }
         });
 
-        this.padSustain = addPad(R.id.drums_pads_effect, "SUSTAIN", 8);
+        this.padSustain = addPad(R.id.drums_pads_effect, "SUSTAIN", KeyPad.STYLE_TALL);
         this.padSustain.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Drums.this.applySustain(!Drums.this.sustainOn);
             }
         });
-        this.padHarmony = addPad(R.id.drums_pads_effect, "HARMONY\nARPEGGIO", 7);
+        this.padHarmony = addPad(R.id.drums_pads_effect, "HARMONY\nARPEGGIO", KeyPad.STYLE_TALL);
         this.padHarmony.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -850,55 +843,25 @@ public class Drums extends BaseApp {
     }
 
     private void setupVoicePanels() {
-        int[] ids = {R.id.drums_vcell0, R.id.drums_vcell1, R.id.drums_vcell2, R.id.drums_vcell3};
-        String[] labels = {"Left", "Right1", "Right2", "Right3"};
-        for (int i = 0; i < 4; i++) {
-            setupVoice(i, findViewById(ids[i]), labels[i]);
-        }
-        setupParts();
-        setupRecPanel();
-        setupAudioPanel();
-    }
-
-    private void setupVoice(final int cell, View root, String label) {
-        this.cellRoot[cell] = root;
-        this.cellTag[cell] = (TextView) root.findViewById(R.id.vc_tag);
-        this.cellName[cell] = (TextView) root.findViewById(R.id.vc_name);
-        this.cellImg[cell] = (ImageView) root.findViewById(R.id.vc_img);
-        this.cellLabel[cell] = (TextView) root.findViewById(R.id.vc_label);
-        this.cellLabel[cell].setText(label);
-        View.OnClickListener pick = new View.OnClickListener() {
+        this.mold = (MoldPanel) findViewById(R.id.drums_mold);
+        this.mold.setListener(new MoldPanel.Listener() {
             @Override
-            public void onClick(View v) {
+            public void onVoicePick(int cell) {
                 Drums.this.openVoicePicker(cell);
             }
-        };
-        View.OnLongClickListener mixer = new View.OnLongClickListener() {
+
             @Override
-            public boolean onLongClick(View v) {
+            public void onVoiceMixer(int cell) {
                 Drums.this.openVoiceDialog(cell);
-                return true;
             }
-        };
-        root.setClickable(true);
-        root.setOnClickListener(pick);
-        root.setOnLongClickListener(mixer);
-        this.cellImg[cell].setOnClickListener(pick);
-        this.cellImg[cell].setOnLongClickListener(mixer);
-        this.cellName[cell].setOnClickListener(pick);
-        this.cellName[cell].setOnLongClickListener(mixer);
-        this.cellTag[cell].setOnClickListener(pick);
-        this.cellTag[cell].setOnLongClickListener(mixer);
-        // tocar el nombre "Right1 / Right2 / Right3 / Left" enciende o apaga la voz (blanco = activa)
-        this.cellLabel[cell].setOnClickListener(new View.OnClickListener() {
+
             @Override
-            public void onClick(View v) {
+            public void onVoiceToggle(int cell) {
                 Drums.this.toggleCell(cell);
             }
-        });
-        this.cellLabel[cell].setOnLongClickListener(new View.OnLongClickListener() {
+
             @Override
-            public boolean onLongClick(View v) {
+            public void onVoiceOptions(int cell) {
                 if (cell == 0) {
                     Drums.this.showLeftOptions();
                 } else if (cell == 3) {
@@ -906,9 +869,34 @@ public class Drums extends BaseApp {
                 } else {
                     Drums.this.openVoiceDialog(cell);
                 }
-                return true;
+            }
+
+            @Override
+            public void onStyle() {
+                if (Drums.this.btnFile.isEnabled()) {
+                    Drums.this.btnFile.performClick();
+                }
+            }
+
+            @Override
+            public void onRec() {
+                DialogRec d = new DialogRec(Drums.this);
+                d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+                    @Override
+                    public void onDismiss(DialogInterface dialog) {
+                        Drums.this.updateRecUi();
+                    }
+                });
+                d.show();
+            }
+
+            @Override
+            public void onPart(int part) {
+                Drums.this.togglePart(part);
             }
         });
+        setupAudioPanel();
+        updatePartsUi();
     }
 
     private void toggleCell(int cell) {
@@ -1148,33 +1136,8 @@ public class Drums extends BaseApp {
     // =====================================================================
     //  Partes del ritmo: azul = suena, rojo = silenciada
     // =====================================================================
-    private static final int[] PART_ICON = {R.drawable.ic_part_drums, R.drawable.ic_part_drums, R.drawable.ic_part_bass,
-            R.drawable.ic_part_chords, R.drawable.ic_part_pad, R.drawable.ic_part_phrase};
-    private static final String[] PART_NAME = {"KIT 1", "KIT 2", "BASS", "CHORDS", "PAD", "FRASES"};
     /** Canales del ritmo (0-based): 8 ritmo 1, 9 ritmo 2, 10 bajo, 11-12 acordes, 13 pad, 14-15 frases. */
     private static final int[][] PART_CHANS = {{8}, {9}, {10}, {11, 12}, {13}, {14, 15}};
-    private final View[] partCell = new View[6];
-    private final View[] partDot = new View[6];
-    private final boolean[] partShownOn = {true, true, true, true, true, true};
-
-    private void setupParts() {
-        int[] ids = {R.id.drums_part0, R.id.drums_part1, R.id.drums_part2, R.id.drums_part3, R.id.drums_part4, R.id.drums_part5};
-        for (int i = 0; i < 6; i++) {
-            final int part = i;
-            View cell = findViewById(ids[i]);
-            this.partCell[i] = cell;
-            ((ImageView) cell.findViewById(R.id.pc_icon)).setImageResource(PART_ICON[i]);
-            ((TextView) cell.findViewById(R.id.pc_text)).setText(PART_NAME[i]);
-            this.partDot[i] = cell.findViewById(R.id.pc_dot);
-            cell.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    Drums.this.togglePart(part);
-                }
-            });
-        }
-        updatePartsUi();
-    }
 
     private boolean partMuted(int part) {
         return this.synth.isMute(PART_CHANS[part][0]);
@@ -1200,17 +1163,11 @@ public class Drums extends BaseApp {
     }
 
     private void updatePartsUi() {
+        if (this.mold == null) {
+            return;
+        }
         for (int i = 0; i < 6; i++) {
-            if (this.partDot[i] == null) {
-                continue;
-            }
-            boolean on = !partMuted(i);
-            if (on != this.partShownOn[i] || this.partDot[i].getTag() == null) {
-                this.partDot[i].setBackgroundResource(on ? R.drawable.dot_blue : R.drawable.dot_red);
-                this.partDot[i].setTag(Boolean.TRUE);
-                this.partShownOn[i] = on;
-            }
-            this.partCell[i].setAlpha(on ? 1.0f : 0.78f);
+            this.mold.setPartOn(i, !partMuted(i));
         }
     }
 
@@ -1218,11 +1175,6 @@ public class Drums extends BaseApp {
     //  Recordings (cuadro gris) y panel AUDIO
     // =====================================================================
     private AudioPanelView audioPanel;
-    private TextView recName;
-    private TextView recCount;
-    private TextView styleBpmTv;
-    private TextView styleSecTv;
-    private TextView styleMeterTv;
 
     private final RecPlayer.Listener recListener = new RecPlayer.Listener() {
         @Override
@@ -1250,29 +1202,6 @@ public class Drums extends BaseApp {
             }
         }
     };
-
-    private void setupRecPanel() {
-        this.recName = (TextView) findViewById(R.id.drums_rec_name);
-        this.recCount = (TextView) findViewById(R.id.drums_rec_count);
-        ((TextView) findViewById(R.id.drums_rec_label)).setText("Recordings");
-        View panel = findViewById(R.id.drums_rec_panel);
-        panel.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                DialogRec d = new DialogRec(Drums.this);
-                d.setOnDismissListener(new DialogInterface.OnDismissListener() {
-                    @Override
-                    public void onDismiss(DialogInterface dialog) {
-                        Drums.this.updateRecUi();
-                    }
-                });
-                d.show();
-            }
-        });
-        this.styleBpmTv = (TextView) findViewById(R.id.drums_style_bpm);
-        this.styleSecTv = (TextView) findViewById(R.id.drums_style_sec);
-        this.styleMeterTv = (TextView) findViewById(R.id.drums_style_meter);
-    }
 
     private void setupAudioPanel() {
         FrameLayout box = (FrameLayout) findViewById(R.id.drums_audio_box);
@@ -1315,12 +1244,8 @@ public class Drums extends BaseApp {
     private void updateRecUi() {
         RecPlayer rp = RecPlayer.get(this);
         File cur = rp.getCurrent();
-        if (this.recName != null) {
-            this.recName.setText(cur != null ? RecPlayer.baseName(cur) : "recordings");
-            this.recName.setAlpha(cur != null ? 1.0f : 0.7f);
-        }
-        if (this.recCount != null) {
-            this.recCount.setText("=" + rp.countInFolder());
+        if (this.mold != null) {
+            this.mold.setRec(cur != null ? RecPlayer.baseName(cur) : null, rp.countInFolder());
         }
         updateRecTime();
         if (rp.isPlaying()) {
@@ -1341,20 +1266,13 @@ public class Drums extends BaseApp {
 
     /** Panel naranja del ritmo: compas, tempo y seccion. */
     private void updateStylePanel(int bpm) {
-        if (this.styleBpmTv == null) {
+        if (this.mold == null) {
             return;
         }
         if (bpm < 0) {
             bpm = currentBpm();
         }
-        String a = "♪= " + bpm;
-        if (!a.contentEquals(this.styleBpmTv.getText())) {
-            this.styleBpmTv.setText(a);
-        }
         String sec = this.curSec != null ? this.curSec : (this.armed != null ? this.armed : "");
-        if (!sec.contentEquals(this.styleSecTv.getText())) {
-            this.styleSecTv.setText(sec);
-        }
         String meter = "4/4";
         try {
             if (this.styFile != null) {
@@ -1365,9 +1283,7 @@ public class Drums extends BaseApp {
         } catch (RuntimeException ignored) {
             meter = "4/4";
         }
-        if (!meter.contentEquals(this.styleMeterTv.getText())) {
-            this.styleMeterTv.setText(meter);
-        }
+        this.mold.setStyleInfo(meter, String.valueOf(bpm), sec);
     }
 
     private void setupSliders() {
@@ -1471,32 +1387,17 @@ public class Drums extends BaseApp {
     }
 
     private void updateVoiceUi() {
+        if (this.mold == null) {
+            return;
+        }
+        String[] labels = {"Left", "Right1", "Right2", "Right3"};
         for (int cell = 0; cell < 4; cell++) {
-            if (this.cellName[cell] == null) {
-                continue;
-            }
             int chan = cellChan(cell);
             boolean dr = this.synth.getBank(chan) == Synth.DRUMS_BANK;
             int pr = this.synth.getPreset(chan);
             int cat = dr ? Banners.DRUMKIT : Banners.ofProgram(pr);
-            String nm = voicePresetName(chan);
-            if (!nm.contentEquals(this.cellName[cell].getText())) {
-                this.cellName[cell].setText(nm);
-            }
-            this.cellTag[cell].setText(Banners.name(cat));
-            if (this.cellCat[cell] != cat) {
-                this.cellImg[cell].setImageResource(Banners.res(cat));
-                this.cellCat[cell] = cat;
-            }
-            boolean on = cellOn(cell);
-            this.cellImg[cell].setAlpha(on ? 1.0f : 0.4f);
-            this.cellName[cell].setAlpha(on ? 1.0f : 0.55f);
-            this.cellTag[cell].setAlpha(on ? 1.0f : 0.55f);
-            this.cellLabel[cell].setBackgroundResource(on ? R.drawable.bg_vlabel_on : R.drawable.bg_vlabel_off);
-            this.cellLabel[cell].setTextColor(on ? 0xff0a1a60 : 0xff7f98ff);
-            if (cell == 0) {
-                this.cellLabel[cell].setText(this.rightHand.isLeftHold() ? "Left HOLD" : "Left");
-            }
+            String label = (cell == 0 && this.rightHand.isLeftHold()) ? "Left HOLD" : labels[cell];
+            this.mold.setVoice(cell, Banners.name(cat), voicePresetName(chan), Banners.res(cat), cellOn(cell), label);
         }
         updatePartsUi();
         updatePianoSplit();
@@ -1796,14 +1697,8 @@ public class Drums extends BaseApp {
                 this.sectionTouched = false;
                 PreferenceManager.getDefaultSharedPreferences(this).edit().putString(PREF_STY, f.getAbsolutePath()).apply();
                 this.btnFile.setText(f.getName());
-                this.btnFile.setAlpha(0.0f);
-                this.btnFile.animate().alpha(1.0f).setDuration(380).start();
-                if (this.lcdArt != null) {
-                    int ser = Fx.seriesOf(f);
-                    this.lcdArt.setText("");
-                    this.lcdArt.setBackgroundResource(Fx.seriesRes(ser));
-                    this.lcdArt.setRotationY(90f);
-                    this.lcdArt.animate().rotationY(0f).setDuration(420).start();
+                if (this.mold != null) {
+                    this.mold.setStyle(f.getName(), Fx.seriesRes(Fx.seriesOf(f)));
                 }
                 ExtraTools.pushRecent(this, f);
                 if (!extraFlag(ExtraTools.K_TEMPOLOCK, false)) {
@@ -2107,10 +2002,11 @@ public class Drums extends BaseApp {
             }
         }
         this.drumIcon.setColorFilter((beat % 2 == 0) ? COLOR_ORANGE : COLOR_BLUE, PorterDuff.Mode.SRC_IN);
-        int glow = (beat % 2 == 0) ? 0xffffe29a : 0xff5eead4;
-        pulse(this.lcdArt, 1.1f);
-        this.btnFile.setTextColor(glow);
-        this.btnFile.setShadowLayer(14.0f, 0.0f, 0.0f, glow);
+        int glow = (beat % 2 == 0) ? 0xffe9ebed : 0xff5eead4;
+        if (this.mold != null) {
+            this.mold.pulseBadge();
+            this.mold.setGlow(glow);
+        }
         if (this.padStart != null) {
             this.padStart.setLed(KeyPad.LED_ORANGE);
         }
@@ -2144,8 +2040,9 @@ public class Drums extends BaseApp {
         this.blinkOn = false;
         this.handler.removeCallbacks(this.blinkOff);
         this.drumIcon.setColorFilter(COLOR_GOLD, PorterDuff.Mode.SRC_IN);
-        this.btnFile.setTextColor(0xffffffff);
-        this.btnFile.setShadowLayer(0.0f, 0.0f, 0.0f, 0);
+        if (this.mold != null) {
+            this.mold.setGlow(0xffffffff);
+        }
         if (this.padStart != null) {
             this.padStart.setLed(KeyPad.LED_BLUE);
         }
@@ -2704,21 +2601,24 @@ public class Drums extends BaseApp {
         Button b = new Button(this);
         b.setText(text);
         b.setAllCaps(false);
-        b.setTextSize(10);
+        b.setTextSize(9);
+        b.setIncludeFontPadding(false);
         b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        b.setTextColor(0xffefe6c8);
+        b.setTextColor(0xffe3e5e8);
         b.setBackgroundResource(R.drawable.bg_qbtn);
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setMinHeight(0);
         b.setMinimumHeight(0);
-        b.setPadding(2, dpTopx(8), 2, 2);
+        b.setPadding(2, dpTopx(7), 2, 1);
         b.setSingleLine(false);
         b.setMaxLines(2);
         b.setGravity(android.view.Gravity.CENTER);
         if (iconRes != 0) {
-            b.setCompoundDrawablesWithIntrinsicBounds(0, iconRes, 0, 0);
-            b.setCompoundDrawablePadding(0);
+            android.graphics.drawable.Drawable ic = getResources().getDrawable(iconRes).mutate();
+            ic.setBounds(0, 0, dpTopx(13), dpTopx(13));
+            b.setCompoundDrawables(null, ic, null, null);
+            b.setCompoundDrawablePadding(dpTopx(1));
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1.0f);
         lp.setMargins(3, 4, 3, 4);
@@ -2788,14 +2688,15 @@ public class Drums extends BaseApp {
                 Drums.this.setBpmExtra(Drums.this.currentBpm() + d);
             }
         });
-        tempo.addView(this.tempoKnob, new LinearLayout.LayoutParams(dpTopx(42), dpTopx(42)));
+        tempo.addView(this.tempoKnob, new LinearLayout.LayoutParams(dpTopx(34), dpTopx(34)));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(android.view.Gravity.CENTER);
         col.setPadding(dpTopx(8), 0, 0, 0);
         this.quickTempoText = new TextView(this);
-        this.quickTempoText.setTextColor(0xffefe6c8);
-        this.quickTempoText.setTextSize(12);
+        this.quickTempoText.setTextColor(0xffe3e5e8);
+        this.quickTempoText.setTextSize(11);
+        this.quickTempoText.setIncludeFontPadding(false);
         this.quickTempoText.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         this.quickTempoText.setText("TEMPO");
         col.addView(this.quickTempoText);
@@ -2803,7 +2704,8 @@ public class Drums extends BaseApp {
         pm.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView minus = new TextView(this);
         minus.setText("\u2212");
-        minus.setTextSize(22);
+        minus.setTextSize(17);
+        minus.setIncludeFontPadding(false);
         minus.setTextColor(0xffffffff);
         minus.setGravity(android.view.Gravity.CENTER);
         minus.setPadding(dpTopx(8), 0, dpTopx(8), 0);
@@ -2822,7 +2724,8 @@ public class Drums extends BaseApp {
         });
         TextView plus = new TextView(this);
         plus.setText("+");
-        plus.setTextSize(22);
+        plus.setTextSize(17);
+        plus.setIncludeFontPadding(false);
         plus.setTextColor(0xffffffff);
         plus.setGravity(android.view.Gravity.CENTER);
         plus.setPadding(dpTopx(8), 0, dpTopx(8), 0);
@@ -2842,7 +2745,7 @@ public class Drums extends BaseApp {
         this.quickTempoBar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         this.quickTempoBar.setMax(200);
         pm.addView(minus);
-        pm.addView(this.quickTempoBar, new LinearLayout.LayoutParams(dpTopx(70), dpTopx(6)));
+        pm.addView(this.quickTempoBar, new LinearLayout.LayoutParams(dpTopx(70), dpTopx(5)));
         pm.addView(plus);
         col.addView(pm);
         tempo.addView(col, new LinearLayout.LayoutParams(0, -1, 1.0f));

@@ -22,8 +22,8 @@ import java.util.regex.Pattern;
 
 /** Utilidades visuales compartidas por los selectores (ritmos y voces). */
 public final class Fx {
-    public static final int GOLD = 0xffc9a55c;
-    public static final int GOLD_LIGHT = 0xffffe29a;
+    public static final int GOLD = 0xffa3a7ad;
+    public static final int GOLD_LIGHT = 0xffe1e4e8;
     public static final int BG_TOP = 0xff1c2028;
     public static final int BG_BOT = 0xff08090c;
     public static final int CARD_TOP = 0xff2a2f3a;
@@ -53,9 +53,9 @@ public final class Fx {
     /** Fondo de tarjeta con estado "pulsado" dorado. */
     public static Drawable cardBg(Context c, boolean selected) {
         StateListDrawable s = new StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_pressed}, grad(0xff6b5a2f, 0xff2e2714, 14, GOLD_LIGHT, 1.5f, c));
+        s.addState(new int[]{android.R.attr.state_pressed}, grad(0xff5d6065, 0xff26282b, 14, GOLD_LIGHT, 1.5f, c));
         if (selected) {
-            s.addState(new int[]{}, grad(0xff4a3d1c, 0xff22190a, 14, GOLD_LIGHT, 2f, c));
+            s.addState(new int[]{}, grad(0xff484b4f, 0xff1e1f21, 14, GOLD_LIGHT, 2f, c));
         } else {
             s.addState(new int[]{}, grad(CARD_TOP, CARD_BOT, 14, 0xff3a3f4c, 1f, c));
         }

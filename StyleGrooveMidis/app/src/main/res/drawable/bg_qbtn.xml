@@ -4,7 +4,7 @@
         <layer-list>
             <item>
                 <shape android:shape="rectangle">
-                    <gradient android:angle="270" android:startColor="#7a6a44" android:endColor="#3a3222"/>
+                    <gradient android:angle="270" android:startColor="#6f7378" android:endColor="#34373b"/>
                     <stroke android:width="1dp" android:color="@color/gold"/>
                     <corners android:radius="8dp"/>
                 </shape>
@@ -33,7 +33,7 @@
             <item>
                 <shape android:shape="rectangle">
                     <gradient android:angle="270" android:startColor="#46464a" android:centerColor="#26262a" android:endColor="#101012"/>
-                    <stroke android:width="1dp" android:color="#6b5f3e"/>
+                    <stroke android:width="1dp" android:color="#6a6e74"/>
                     <corners android:radius="8dp"/>
                 </shape>
             </item>

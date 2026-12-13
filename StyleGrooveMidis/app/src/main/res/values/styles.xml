@@ -80,7 +80,7 @@
     <!-- Nuevo diseño del panel de ritmos -->
     <style name="panel_title">
         <item name="android:textColor">@color/gold</item>
-        <item name="android:textSize">11sp</item>
+        <item name="android:textSize">10sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:gravity">center</item>
         <item name="android:singleLine">true</item>
@@ -92,7 +92,7 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">1dp</item>
         <item name="android:layout_marginTop">1dp</item>
-        <item name="android:layout_marginBottom">3dp</item>
+        <item name="android:layout_marginBottom">2dp</item>
     </style>
     <style name="slider_knob" parent="@android:style/Widget.SeekBar">
         <item name="android:progressDrawable">@drawable/seek_track</item>

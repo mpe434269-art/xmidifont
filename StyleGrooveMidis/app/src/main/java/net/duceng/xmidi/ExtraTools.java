@@ -872,7 +872,7 @@ public class ExtraTools {
     private void header(String s) {
         TextView t = new TextView(this.act);
         t.setText(s.toUpperCase());
-        t.setTextColor(0xffc9a55c);
+        t.setTextColor(0xffa3a7ad);
         t.setTextSize(13);
         t.setPadding(0, (int) (14 * this.act.getResources().getDisplayMetrics().density), 0, 4);
         this.box.addView(t);

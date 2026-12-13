@@ -3,7 +3,7 @@
     <item><bitmap android:src="@drawable/panel_metal" android:gravity="fill"/></item>
     <item><shape android:shape="rectangle">
         <solid android:color="#66000000"/>
-        <stroke android:width="1.5dp" android:color="#c9a55c"/>
+        <stroke android:width="1.5dp" android:color="#a3a7ad"/>
         <corners android:radius="22dp"/>
     </shape></item>
 </layer-list>

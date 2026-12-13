@@ -150,7 +150,7 @@ public class DialogProgram extends Dialog {
 
         LinearLayout sb = new LinearLayout(c);
         sb.setGravity(Gravity.CENTER_VERTICAL);
-        sb.setBackground(Fx.grad(0xff0d0f13, 0xff15181e, 24, 0xff4a4130, 1.2f, c));
+        sb.setBackground(Fx.grad(0xff0d0f13, 0xff15181e, 24, 0xff444850, 1.2f, c));
         sb.setPadding(dp(14), 0, dp(8), 0);
         TextView mag = new TextView(c);
         mag.setText("🔍");
@@ -199,9 +199,9 @@ public class DialogProgram extends Dialog {
         this.catChip.setTypeface(Typeface.DEFAULT_BOLD);
         this.catChip.setGravity(Gravity.CENTER);
         this.catChip.setSingleLine(true);
-        this.catChip.setTextColor(0xff2a1a00);
+        this.catChip.setTextColor(0xff15181c);
         this.catChip.setPadding(dp(14), 0, dp(14), 0);
-        this.catChip.setBackground(Fx.grad(0xffffcf5a, 0xffc97a00, 22, 0xffffffff, 1f, c));
+        this.catChip.setBackground(Fx.grad(0xffd5d9de, 0xff8f949b, 22, 0xffffffff, 1f, c));
         this.catChip.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -455,9 +455,9 @@ public class DialogProgram extends Dialog {
     private void paintChips() {
         for (int i = 0; i < this.chips.length; i++) {
             boolean on = (i - 1) == this.family;
-            this.chips[i].setBackground(on ? Fx.grad(0xffffe29a, 0xffc9a55c, 22, 0xffffffff, 1f, getContext())
+            this.chips[i].setBackground(on ? Fx.grad(0xffe1e4e8, 0xffa3a7ad, 22, 0xffffffff, 1f, getContext())
                     : Fx.grad(0xff333844, 0xff1b1e26, 22, 0x55ffffff, 1f, getContext()));
-            this.chips[i].setTextColor(on ? 0xff2a1a00 : Color.WHITE);
+            this.chips[i].setTextColor(on ? 0xff15181c : Color.WHITE);
         }
     }
 

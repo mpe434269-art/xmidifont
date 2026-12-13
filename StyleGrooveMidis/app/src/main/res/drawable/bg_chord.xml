@@ -2,8 +2,8 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_enabled="true" android:state_pressed="true">
         <shape android:shape="rectangle">
-            <gradient android:angle="270" android:startColor="#ffe29a" android:endColor="#c9a55c"/>
-            <stroke android:width="1dp" android:color="#fff3c4"/>
+            <gradient android:angle="270" android:startColor="#e1e4e8" android:endColor="#a3a7ad"/>
+            <stroke android:width="1dp" android:color="#f0f2f4"/>
             <corners android:radius="8dp"/>
         </shape>
     </item>
@@ -23,7 +23,7 @@
     <item>
         <shape android:shape="rectangle">
             <gradient android:angle="270" android:startColor="#46464c" android:endColor="#1f1f23"/>
-            <stroke android:width="1dp" android:color="#5b5444"/>
+            <stroke android:width="1dp" android:color="#5d6066"/>
             <corners android:radius="8dp"/>
         </shape>
     </item>

@@ -123,7 +123,7 @@ public class SoundfontSetup extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         float d = getResources().getDisplayMetrics().density;
-        int gold = 0xffc9a55c;
+        int gold = 0xffa3a7ad;
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(0xff12161a);
         LinearLayout root = new LinearLayout(this);
