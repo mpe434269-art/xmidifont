@@ -1470,15 +1470,6 @@ public class Drums extends BaseApp {
         return this.instruments[i2];
     }
 
-    private String voicePresetName(int chan) {
-        int p = this.synth.getPreset(chan);
-        if (this.synth.getBank(chan) == Synth.DRUMS_BANK) {
-            return this.synth.drumLabel(p, this.drums);
-        }
-        int i2 = Math.max(0, Math.min(this.instruments.length - 1, p));
-        return this.instruments[i2];
-    }
-
     private void updateVoiceUi() {
         for (int cell = 0; cell < 4; cell++) {
             if (this.cellName[cell] == null) {
