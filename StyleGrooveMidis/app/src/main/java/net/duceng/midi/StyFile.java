@@ -200,9 +200,33 @@ public class StyFile {
             }
         }
         Log.i("XMidi", "Load StyFile, resolution:" + getResolution() + " tempo:" + getTempo().getBpm() + " identifier:" + this.identifier + " sections:" + this.sections.size());
+        ArrayList<EventChannel> initList = getInitEvents();
         for (StySection ss3 : this.sections.values()) {
+            ss3.setInitEvents(initList);
             ss3.init(this);
         }
+    }
+
+    /** Configuracion inicial del estilo (cabecera + SInt): CC y cambios de programa de todos los canales fuente, en orden. */
+    public ArrayList<EventChannel> getInitEvents() {
+        ArrayList<EventChannel> out = new ArrayList<>();
+        for (MidiEvent e : this.head) {
+            if (e instanceof EventChannel) {
+                EventChannel ec = (EventChannel) e;
+                if (ec.getType() == 11 || ec.getType() == 12) {
+                    out.add(ec.clone());
+                }
+            }
+        }
+        for (MidiEvent e2 : this.sint) {
+            if (e2 instanceof EventChannel) {
+                EventChannel ec2 = (EventChannel) e2;
+                if (ec2.getType() == 11 || ec2.getType() == 12) {
+                    out.add(ec2.clone());
+                }
+            }
+        }
+        return out;
     }
 
     private void parseCasm(byte[] b, int start, int end) {

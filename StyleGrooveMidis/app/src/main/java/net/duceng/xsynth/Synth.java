@@ -332,6 +332,32 @@ public class Synth {
             out = classicKit();
         } else if (prog == 2 && msb != 126 && r[2] >= 0) {
             out = r[2];
+        } else if (msb == 127 && lsb == 0) {
+            // Kits propios de Yamaha (127/0/n, n = numero de la lista de voces - 1) que no existen en un soundfont GM:
+            // se acercan al kit mas parecido; los kits GM (8 Room, 16 Rock, 24 Electro, 25 Analog, 32 Jazz, 40 Brush, 48 Symphony)
+            // se piden tal cual y, si el soundfont no los trae, selectDrumKit cae al Standard.
+            switch (prog) {
+                case 4: // Hit Kit
+                case 80:
+                    out = classicKit();
+                    break;
+                case 27: // Dance Kit
+                case 56: // Hip Hop Kit
+                case 57: // Break Kit
+                    out = 24;
+                    break;
+                case 58: // Analog T8
+                case 59: // Analog T9
+                    out = 25;
+                    break;
+                case 86: // Studio Kit
+                case 87: // Power Kit 1
+                case 88: // Power Kit 2
+                    out = r[2] >= 0 ? r[2] : classicKit();
+                    break;
+                default:
+                    break;
+            }
         }
         logKit(msb, lsb, prog, out);
         return out;
@@ -418,9 +444,14 @@ public class Synth {
     }
 
 
+    /** Kits de percusion latina de Yamaha (banco 126/0): 40-41 = Cuban Kit, 43-44 = Pop Latin Kit -> se usa el Pop Latin Kit del soundfont. */
+    static boolean isLatinKitRequest(int msb, int lsb, int program) {
+        return msb == 126 && lsb == 0 && (program == 40 || program == 41 || program == 43 || program == 44);
+    }
+
     /** Programa pedido por el ritmo para el canal de percusion/bateria (Yamaha 127/0/n o 126/0/43..44 = Pop Latin Kit). */
     private void rhythmProgram(int chan, int program) {
-        if (this.bankMsb[chan] == 126 && this.bankLsb[chan] == 0 && (program == 43 || program == 44) && this.latinSf > 0 && latinEnabled) {
+        if (isLatinKitRequest(this.bankMsb[chan], this.bankLsb[chan], program) && this.latinSf > 0 && latinEnabled) {
             selectLatinKit(chan);
             return;
         }
@@ -1657,7 +1688,7 @@ public class Synth {
         if (chan >= 0 && chan < 16) {
             leaveWah(chan);
             leaveSingle(chan);
-            if (this.bankMsb[chan] == 126 && this.bankLsb[chan] == 0 && (program == 43 || program == 44) && this.latinSf > 0 && latinEnabled) {
+            if (isLatinKitRequest(this.bankMsb[chan], this.bankLsb[chan], program) && this.latinSf > 0 && latinEnabled) {
                 selectLatinKit(chan);
                 return;
             }

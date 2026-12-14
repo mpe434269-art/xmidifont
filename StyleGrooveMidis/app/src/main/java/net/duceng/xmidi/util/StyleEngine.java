@@ -583,7 +583,19 @@ public final class StyleEngine implements Runnable {
             }
         }
         this.ccTouched.clear();
+        // Si cambia el banco de un canal pero el programa es el mismo numero, el programa se vuelve a mandar
+        // (el cambio de banco solo se aplica con el siguiente cambio de programa).
+        HashSet<Integer> bankChanged = new HashSet<>();
+        for (Map.Entry<String, EventChannel> be : banks.entrySet()) {
+            Integer oldBank = this.lastSent.get(be.getKey());
+            if (oldBank == null || oldBank.intValue() != valueOf(be.getValue())) {
+                bankChanged.add(Integer.valueOf(be.getValue().getChannel() & 15));
+            }
+        }
         sendChanged(banks);
+        for (Integer bc : bankChanged) {
+            this.lastSent.remove("P" + bc.intValue());
+        }
         sendChanged(progs);
         sendChanged(ctrls);
     }

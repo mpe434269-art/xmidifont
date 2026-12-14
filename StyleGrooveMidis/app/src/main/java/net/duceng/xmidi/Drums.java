@@ -30,6 +30,7 @@ import java.util.Map;
 import net.duceng.midi.EventChannel;
 import net.duceng.midi.MidiEvent;
 import net.duceng.midi.StyFile;
+import net.duceng.midi.StySection;
 import net.duceng.xmidi.ui.DialogChannel;
 import net.duceng.xmidi.ui.DialogChord;
 import net.duceng.xmidi.ui.DialogPercussion;
@@ -1739,37 +1740,23 @@ public class Drums extends BaseApp {
         this.synth.clearOverrides(8, 15);
         this.synth.resetChannels(8, 15);
         this.synth.enableRhythmSub(true);
+        // Las voces iniciales (cabecera + SInt) ya no se mandan tal cual: cada seccion las traduce con su tabla CASM
+        // (pista fuente -> parte destino) y las voces propias de Yamaha a instrumentos GM (ver StySection.getSetupEvents).
         this.baseApplied = new ArrayList<EventChannel>();
-        ArrayList<EventChannel> init = new ArrayList<EventChannel>();
-        for (MidiEvent e : this.styFile.getHead()) {
-            if ((e instanceof EventChannel) && ((EventChannel) e).getChannel() >= 8) {
-                init.add((EventChannel) e);
+        StySection ref = null;
+        if (this.styFile.containsSection("Main A")) {
+            ref = this.styFile.getSection("Main A");
+        } else {
+            for (String key : this.styFile.getSections().keySet()) {
+                if (key.startsWith("Main")) {
+                    ref = this.styFile.getSection(key);
+                    break;
+                }
             }
         }
-        for (MidiEvent e2 : this.styFile.getSint()) {
-            if ((e2 instanceof EventChannel) && ((EventChannel) e2).getChannel() >= 8) {
-                init.add((EventChannel) e2);
-            }
-        }
-        for (EventChannel e3 : init) {
-            int ch = e3.getChannel();
-            if (e3.getType() == 11 && (((ch == 8 || ch == 9) && (e3.getValue1() == 0 || e3.getValue1() == 32)) || (ch != 8 && ch != 9 && ((e3.getValue1() == 0 && e3.getValue2() != 127) || e3.getValue1() == 32)))) {
-                this.synth.execEvent(e3);
-                this.baseApplied.add(e3);
-            }
-        }
-        for (EventChannel e4 : init) {
-            int ch2 = e4.getChannel();
-            if (e4.getType() == 12) {
-                this.synth.execEvent(e4);
-                this.baseApplied.add(e4);
-            }
-        }
-        for (EventChannel e5 : init) {
-            int ch3 = e5.getChannel();
-            if (e5.getType() == 11 && e5.getValue1() != 0 && e5.getValue1() != 32) {
-                this.synth.execEvent(e5);
-                this.baseApplied.add(e5);
+        if (ref != null) {
+            for (EventChannel e : ref.getSetupEvents()) {
+                this.synth.execEvent(e);
             }
         }
     }

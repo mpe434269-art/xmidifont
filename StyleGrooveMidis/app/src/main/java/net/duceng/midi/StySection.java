@@ -213,7 +213,17 @@ public class StySection {
     }
 
     public int getRetriggerRule(int channel) {
-        StyControl sc = this.controls.get(channel);
+        StyControl sc = null;
+        for (int i = 0; i < this.controls.size(); i++) {
+            StyControl c = this.controls.valueAt(i);
+            if (routeDest(this.controls.keyAt(i), c) == channel) {
+                sc = c; // el canal que llega al sintetizador es el DESTINO de la tabla CASM
+                break;
+            }
+        }
+        if (sc == null) {
+            sc = this.controls.get(channel);
+        }
         if (sc == null) {
             return 1;
         }
@@ -369,44 +379,160 @@ public class StySection {
         return (e.type == 11 || e.type == 12) && e.tick <= 2;
     }
 
+    private ArrayList<EventChannel> initEvents = new ArrayList<>();
+    private int[] srcNotes;
+
+    protected void setInitEvents(ArrayList<EventChannel> l) {
+        this.initEvents = l == null ? new ArrayList<EventChannel>() : l;
+    }
+
+    /** Canal destino (0-based) al que va una pista fuente segun la tabla CASM. Las fuentes 8/9 (ritmo) sin destino de ritmo conservan su canal. */
+    static int routeDest(int src, StyControl sc) {
+        int d = sc.destination;
+        if (isRhythmChannel(src)) {
+            return (d == 8 || d == 9) ? d : src;
+        }
+        return d;
+    }
+
+    /** true si la pista va a las partes de ritmo (Sub Rhythm 9 / Rhythm 10): suena sin acorde y sin transposicion. */
+    static boolean isRhythmRoute(int src, StyControl sc) {
+        int d = routeDest(src, sc);
+        return d == 8 || d == 9;
+    }
+
+    /** Estado de voz de un canal fuente: banco, programa y controladores. */
+    private static final class VoiceState {
+        int msb = -1;
+        int lsb = -1;
+        int prog = -1;
+        final java.util.TreeMap<Integer, Integer> cc = new java.util.TreeMap<>();
+
+        void apply(EventChannel e) {
+            if (e.type == 12) {
+                this.prog = e.value1 & 127;
+            } else if (e.type == 11) {
+                int c = e.value1 & 127;
+                int v = e.value2 & 127;
+                if (c == 0) {
+                    this.msb = v;
+                } else if (c == 32) {
+                    this.lsb = v;
+                } else {
+                    this.cc.put(Integer.valueOf(c), Integer.valueOf(v));
+                }
+            }
+        }
+    }
+
+    private int[] sourceNoteCounts() {
+        if (this.srcNotes == null) {
+            int[] n = new int[16];
+            for (TreeSet<EventChannel> bar : this.bars) {
+                for (EventChannel e : bar) {
+                    if (e.type == 9 && e.value2 > 0) {
+                        n[e.channel & 15]++;
+                    }
+                }
+            }
+            this.srcNotes = n;
+        }
+        return this.srcNotes;
+    }
+
+    /**
+     * Configuracion de voces de la seccion, ya traducida al canal DESTINO de la tabla CASM:
+     * la configuracion inicial del estilo (SInt) de cada pista fuente + los cambios propios de la seccion,
+     * y las voces propias de Yamaha (MegaVoice, etc.) traducidas a instrumentos GM.
+     * Orden de salida: bancos, programas y controladores.
+     */
     public ArrayList<EventChannel> getSetupEvents() {
-        StyControl sc;
         ArrayList<EventChannel> banks = new ArrayList<>();
         ArrayList<EventChannel> progs = new ArrayList<>();
         ArrayList<EventChannel> ctrls = new ArrayList<>();
         if (this.bars.isEmpty()) {
             return banks;
         }
+        VoiceState[] v = new VoiceState[16];
+        VoiceState[] base = new VoiceState[16];
+        for (int i = 0; i < 16; i++) {
+            v[i] = new VoiceState();
+            base[i] = new VoiceState();
+        }
+        for (EventChannel e : this.initEvents) {
+            v[e.channel & 15].apply(e);
+            base[e.channel & 15].apply(e);
+        }
         for (EventChannel e : this.bars.get(0)) {
-            if (isSetupEvent(e) && (sc = this.controls.get(e.channel)) != null) {
-                if (isRhythmChannel(e.channel)) {
-                    EventChannel d = e.clone();
-                    d.channel = e.channel;
-                    if (e.type == 12) {
-                        progs.add(d);
-                    } else if (e.value1 == 0 || e.value1 == 32) {
-                        banks.add(d);
-                    } else if (e.channel == 8) {
-                        ctrls.add(d);
-                    }
-                } else if (sc.destination == 9) {
-                    if (e.type == 12 && e.channel == 9) {
-                        EventChannel d2 = e.clone();
-                        d2.channel = (byte) 9;
-                        progs.add(d2);
-                    }
-                } else {
-                    EventChannel ec = e.clone();
-                    ec.channel = sc.destination;
-                    if (e.type == 12) {
-                        progs.add(ec);
-                    } else if (e.value1 == 0 || e.value1 == 32) {
-                        if (e.value1 != 0 || e.value2 != 127) {
-                            banks.add(ec);
-                        }
-                    } else {
-                        ctrls.add(ec);
-                    }
+            if (isSetupEvent(e)) {
+                v[e.channel & 15].apply(e);
+            }
+        }
+        int[] notes = sourceNoteCounts();
+        int[] pick = new int[16];
+        for (int i = 0; i < 16; i++) {
+            pick[i] = -1;
+        }
+        for (int s = 0; s < 16; s++) {
+            StyControl sc = this.controls.get(s);
+            if (sc == null) {
+                continue;
+            }
+            int d = routeDest(s, sc);
+            if (d < 8 || d > 15) {
+                continue;
+            }
+            if (pick[d] < 0 || (notes[s] > 0 && notes[pick[d]] == 0)) {
+                pick[d] = s;
+            }
+        }
+        for (int d = 8; d < 16; d++) {
+            if (pick[d] < 0) {
+                // sin pista fuente para este destino en la seccion: se conserva lo de siempre (la voz inicial del canal con el mismo numero)
+                StyControl own = this.controls.get(d);
+                if (own == null || routeDest(d, own) == d) {
+                    pick[d] = d;
+                }
+            }
+        }
+        for (int d = 8; d < 16; d++) {
+            int s = pick[d];
+            if (s < 0) {
+                continue;
+            }
+            VoiceState vs = v[s];
+            StyControl sc = this.controls.get(s);
+            boolean rhythm = d == 8 || d == 9;
+            int msb = vs.msb;
+            int lsb = vs.lsb;
+            int prog = vs.prog;
+            if (!rhythm) {
+                if (msb == 127) {
+                    msb = -1; // un kit de bateria en una parte melodica no se aplica (la parte conserva su instrumento)
+                    lsb = -1;
+                }
+                if (prog >= 0) {
+                    int[] r = YamahaVoices.toSynth(Math.max(0, msb), Math.max(0, lsb), prog, sc == null ? null : sc.name, d);
+                    msb = r[0];
+                    lsb = r[1];
+                    prog = r[2];
+                }
+            }
+            if (msb >= 0) {
+                banks.add(new EventChannel(0, (byte) 11, (byte) d, (byte) 0, (byte) msb));
+            }
+            if (lsb >= 0) {
+                banks.add(new EventChannel(0, (byte) 11, (byte) d, (byte) 32, (byte) lsb));
+            }
+            if (prog >= 0) {
+                progs.add(new EventChannel(0, (byte) 12, (byte) d, (byte) prog, (byte) 0));
+            }
+            {
+                // La bateria principal (parte 10) solo recibe los controladores iniciales del estilo (volumen, paneo, efectos);
+                // los cambios de CC de la propia seccion en ese canal los maneja la mezcla de la app, como antes.
+                VoiceState ccSrc = d == 9 ? base[s] : vs;
+                for (java.util.Map.Entry<Integer, Integer> en : ccSrc.cc.entrySet()) {
+                    ctrls.add(new EventChannel(0, (byte) 11, (byte) d, (byte) en.getKey().intValue(), (byte) en.getValue().intValue()));
                 }
             }
         }
@@ -582,7 +708,7 @@ public class StySection {
             java.util.HashMap<Integer, ArrayList<Integer>> chans = new java.util.HashMap<>();
             for (EventChannel e : this.bars.get(idx)) {
                 StyControl sc = this.controls.get(e.channel);
-                if (sc != null && (e.type == 9 && e.value2 > 0) && !isRhythmChannel(e.channel) && sc.destination != 9
+                if (sc != null && (e.type == 9 && e.value2 > 0) && !isRhythmRoute(e.channel, sc)
                         && usesChordFit(sc, e.value1) && xmPlays(e, sc, chord)) {
                     ArrayList<Integer> l = chans.get(Integer.valueOf(e.channel));
                     if (l == null) {
@@ -601,10 +727,10 @@ public class StySection {
         for (EventChannel e : this.bars.get(idx)) {
             StyControl sc = this.controls.get(e.channel);
             if (sc != null && (idx != 0 || !isSetupEvent(e))) {
-                if (isRhythmChannel(e.channel) || sc.destination == 9) {
+                if (isRhythmRoute(e.channel, sc)) {
                     if (e.type == 8 || e.type == 9) {
                         EventChannel ec = e.clone();
-                        ec.channel = (byte) (e.channel == 8 ? 8 : 9);
+                        ec.channel = (byte) routeDest(e.channel, sc);
                         bar.add(ec);
                     }
                 } else if (chord != null && xmPlays(e, sc, chord)) {
