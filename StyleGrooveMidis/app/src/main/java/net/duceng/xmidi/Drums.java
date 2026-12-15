@@ -505,6 +505,7 @@ public class Drums extends BaseApp {
         cancelCountIn();
         ExtraTools.cancelTimers();
         SoundStudio.release();
+        net.duceng.xsynth.FxEngine.stop();
         for (int mc = 8; mc < 16; mc++) {
             this.synth.setMute(mc, false);
         }
@@ -2661,6 +2662,7 @@ public class Drums extends BaseApp {
         this.progressBar.setPivotX(0.0f);
         this.progressBar.setScaleX(0.0f);
         this.regTools = new ExtraTools(this, this.synth, makeHost());
+        net.duceng.xsynth.FxEngine.load(this);
         // TAP
         this.quickBar.addView(quickButton("TAP", R.drawable.ic_q_tap, new View.OnClickListener() {
             @Override

@@ -303,6 +303,15 @@ public class ExtraTools {
                 new VoiceRoutingUi(act, synth).show();
             }
         }));
+        header("Efectos");
+        row(button("Efectos (reverb, chorus, rotary, eco)", new Runnable() {
+            public void run() {
+                if (dialog != null) {
+                    dialog.dismiss();
+                }
+                new FxUi(act, host.getBpm()).show();
+            }
+        }));
         header("Mezcla r\u00e1pida");
         row(button("Solo bater\u00eda", mix(true, false, false)), button("Bater\u00eda+bajo", mix(true, true, false)));
         row(button("Sin bater\u00eda", mix(false, true, true)), button("Todo activo", mix(true, true, true)));
@@ -616,6 +625,7 @@ public class ExtraTools {
             }
         }
         ed.commit();
+        net.duceng.xsynth.FxEngine.load(this.act);
         File cur = this.host.currentStyle();
         if (style != null && new File(style).exists() && (cur == null || !cur.getAbsolutePath().equals(style))) {
             this.host.loadStyle(new File(style));

@@ -129,6 +129,16 @@ Revisados 9 ritmos reales (Salsa, Jubilo, Gpo, Banda S815, Cumbia, Balada, Bacha
 - Archivos nuevos: `xsynth/VoiceRouting.java` (modelo, Java puro salvo la persistencia), `xmidi/VoiceRoutingUi.java`. Tocados: `Synth` (routeRest, carga/descarga perezosa, refreshRouting, prueba), `ExtraTools` (boton en FUNC).
 - No probado en dispositivo; compilado solo por CI. El modelo de reglas (prioridades, importar/exportar, rangos) se probo en escritorio con un arnes Java.
 
+## Version 3.14 (efectos por voz)
+
+FUNC -> "Efectos". Todo en Java sobre lo que ofrece el motor; los valores por defecto (Original / Ninguno) no cambian el sonido.
+- Interruptor "Efectos activados": apagado = reverb y chorus originales y ningun efecto por parte.
+- Reverb por tipo: Original, Room, Hall, Plate, Stage, Catedral (presets de `midiPlayerReverb`). Chorus: Original, Suave, Celeste, Flanger (presets de `midiPlayerChorus`). Son GLOBALES: el motor no tiene reverb/chorus distinto por voz (solo envio CC91/CC93).
+- Por parte (Right 1-3, Left, Bajo, Acordes, Pad, Frases): Ninguno, Rotary lento, Rotary rapido (paneo oscilante tipo Leslie, cada 45 ms) o Eco (2 repeticiones mas suaves; tiempo = corchea con puntillo segun el tempo al abrir la pantalla).
+- Se guarda en preferencias con claves `drums_fx_*`, asi que REG 1-4 las guardan y recuperan solas.
+- NO hecho: overdrive para guitarras. `libxmaster.so` es precompilada (el CI no compila `cpp`) y el motor no tiene distorsion; no se invento nada. Alternativa real: recompilar libxmaster con NDK en el PC y subir la .so nueva.
+- Valores de reverb/chorus puestos por criterio, sin oirlos en el telefono.
+
 ## Registro de turnos
 
 ### Turno 2 - mpe6447@gmail.com - 2026-12-15
@@ -145,4 +155,12 @@ Archivos tocados (y por que): xsynth/Synth.java (routeRest consulta primero la t
 Decisiones de diseno: `restSfFor` y las voces libres no se tocaron (son el valor predeterminado); la regla del usuario se prueba antes y, si no aplica, todo sigue igual. Se guarda el programa GM pedido por canal (`reqProg`) para poder re-aplicar la tabla aunque la regla cambie el preset.
 Pendiente / problemas conocidos: sin regla por canal en la pantalla (el modelo la soporta); no se verifica que el preset exista dentro del .sf2; el Turno 1 no estaba en la rama al empezar (ultimo commit 88ad098), version 3.13 por si el Turno 1 usa otro numero.
 CI: run 49641775655, commit 8136538, D y M en verde (un solo job compila ambas variantes).
+No probado en dispositivo.
+
+### Turno 4 - leoquinoquino@gmail.com - 2026-12-15
+Tarea: efectos por voz.
+Archivos nuevos: xsynth/FxEngine.java, xmidi/FxUi.java.
+Archivos tocados (y por que): xsynth/Synth.java (FxEngine.load en loadRest y un gancho FxEngine.onNote al inicio de noteOn), xmidi/ExtraTools.java (boton "Efectos" en FUNC y FxEngine.load tras recuperar un REG), xmidi/Drums.java (FxEngine.load al crear y FxEngine.stop en onDestroy).
+Decisiones de diseno: reverb/chorus globales por presets; rotary y eco hechos en Java (hilo propio, ligero); sin overdrive porque libxmaster.so no se recompila por CI.
+Pendiente / problemas conocidos: overdrive; el paneo del rotary pisa el paneo del estilo mientras esta activo (se restaura al quitarlo); el eco no se corta con PANICO hasta que terminan sus 2 repeticiones; los numeros de los presets hay que afinarlos de oido.
 No probado en dispositivo.

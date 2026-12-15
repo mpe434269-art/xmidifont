@@ -707,6 +707,7 @@ public class Synth {
     private void loadRest(Context content) {
         this.restCtx = content.getApplicationContext();
         VoiceRouting.load(this.restCtx);
+        FxEngine.load(this.restCtx);
         if (restEnabled) {
             if (rest2Sf <= 0) {
                 rest2Sf = loadRestFile(content, REST_FILE_2);
@@ -1586,6 +1587,7 @@ public class Synth {
         if (vel == 0) {
             noteOff(chan, key);
         } else {
+            FxEngine.onNote(chan, key, vel);
             if (chan >= 0 && chan < 16 && this.styleMix && hatChan[chan] && hatPrepared) {
                 if (key == 46) {
                     XSynth.midiPlayerNoteon(HAT_CHAN, 46, Math.max(1, Math.min(127, vel)));
