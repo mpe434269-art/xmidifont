@@ -118,6 +118,17 @@ Revisados 9 ritmos reales (Salsa, Jubilo, Gpo, Banda S815, Cumbia, Balada, Bacha
 - Archivos nuevos: `midi/OtsReader.java` (Java puro), `xmidi/util/OtsApplier.java`, `tools/ots_dump.py`. Tocados: `StyFile` (lee OTSc), `Drums` (3 enlaces), `ExtraTools` (menu).
 - No probado en dispositivo; compilado solo por CI. La lectura se probo en escritorio con datos sinteticos (running status, sysex, archivos truncados y basura).
 
+## Version 3.13 (ruteo de voces por soundfont, editable)
+- Nueva tabla **FUNC -> Ruteo de voces por soundfont**: eliges de que `.sf2` (carpeta `sf2`) sale cada familia GM (Piano, Organ, Guitar, Bass, Strings, Brass...) y, con **Agregar ajuste por programa**, un programa concreto (con banco y preset del soundfont). El boton \u25B6 toca una nota de prueba con la regla elegida (canal 3 del teclado, que se restaura despues).
+- Orden de busqueda: canal+programa, programa, canal+familia, familia. El modelo ya admite regla por canal (`VoiceRouting.set(..., chan, ...)`); la pantalla solo ofrece familia y programa.
+- **Sin reglas el sonido es identico al anterior:** las reglas de siempre (Vibraphone, Synth Strings, FX y Finger Bass de respaldo en `Synth.restSfFor`) siguen siendo el valor predeterminado; una regla del usuario solo gana sobre ellas si su soundfont existe y la voz queda seleccionada. Si falla (archivo borrado, tope de memoria) se usa la voz de siempre.
+- Funciona igual para voces de ritmos, mano derecha, Left y SoundStudio porque se engancha en `Synth.routeRest` (lo usan `programChange0` y `setPreset`). No afecta a baterias/kits ni al canal de percusion.
+- Persistencia en preferencias (`voice_routing_rules`, `voice_routing_on`), texto simple `F|familia|canal|archivo|banco|preset;P|programa|...`. **Exportar/Importar** copia y pega esa tabla por el portapapeles. **Restaurar valores originales** la borra.
+- **Limites:** como maximo `Synth.MAX_USER_SF` = 4 soundfonts extra cargados a la vez (RAM; cada .sf2 tarda en cargar la primera vez). Al pasar el tope se descarta uno que ningun canal use; si todos estan en uso, esa voz suena como siempre. Soundfonts internos de la app (RestoLibre, OpenHat, kits, guitarras) no aparecen en la lista.
+- No se puede saber desde Java si el banco/preset pedido existe dentro del .sf2: si no existe, la voz puede quedar muda; usar \u25B6 para comprobarlo.
+- Archivos nuevos: `xsynth/VoiceRouting.java` (modelo, Java puro salvo la persistencia), `xmidi/VoiceRoutingUi.java`. Tocados: `Synth` (routeRest, carga/descarga perezosa, refreshRouting, prueba), `ExtraTools` (boton en FUNC).
+- No probado en dispositivo; compilado solo por CI. El modelo de reglas (prioridades, importar/exportar, rangos) se probo en escritorio con un arnes Java.
+
 ## Registro de turnos
 
 ### Turno 2 - mpe6447@gmail.com - 2026-12-15
@@ -126,3 +137,12 @@ Archivos nuevos: midi/OtsReader.java, xmidi/util/OtsApplier.java, tools/ots_dump
 Archivos tocados (y por que): midi/StyFile.java (rama OTSc + getOts/getOtsFor), xmidi/Drums.java (applyOts al elegir Main y al cargar estilo; liberar en onDestroy), xmidi/ExtraTools.java (OTS Link + Volver a mis voces).
 Decisiones de diseno: solo se tocan las 4 voces del teclado; ON/OFF de partes sin tocar hasta confirmar el formato con un .STY real; `OtsApplier` guarda las voces del usuario antes del primer OTS.
 Pendiente / problemas conocidos: confirmar canal->parte y ON/OFF con un .STY real; no existia "Registro de turnos" ni un Turno 1 en la rama al empezar (ultimo commit 9d64ca5), asi que el numero de version puede chocar con el del Turno 1.
+
+### Turno 3 - isaiasquinonez912@gmail.com - 2026-12-15
+Tarea: ruteo de voces por soundfont editable por el usuario.
+Archivos nuevos: xsynth/VoiceRouting.java, xmidi/VoiceRoutingUi.java.
+Archivos tocados (y por que): xsynth/Synth.java (routeRest consulta primero la tabla del usuario; carga perezosa con tope de 4 soundfonts; refreshRouting y playRouteTest; loadRest carga las reglas), xmidi/ExtraTools.java (boton "Ruteo de voces" en FUNC).
+Decisiones de diseno: `restSfFor` y las voces libres no se tocaron (son el valor predeterminado); la regla del usuario se prueba antes y, si no aplica, todo sigue igual. Se guarda el programa GM pedido por canal (`reqProg`) para poder re-aplicar la tabla aunque la regla cambie el preset.
+Pendiente / problemas conocidos: sin regla por canal en la pantalla (el modelo la soporta); no se verifica que el preset exista dentro del .sf2; el Turno 1 no estaba en la rama al empezar (ultimo commit 88ad098), version 3.13 por si el Turno 1 usa otro numero.
+CI: ver abajo.
+No probado en dispositivo.

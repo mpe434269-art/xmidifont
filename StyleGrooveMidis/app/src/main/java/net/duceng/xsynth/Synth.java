@@ -706,6 +706,7 @@ public class Synth {
 
     private void loadRest(Context content) {
         this.restCtx = content.getApplicationContext();
+        VoiceRouting.load(this.restCtx);
         if (restEnabled) {
             if (rest2Sf <= 0) {
                 rest2Sf = loadRestFile(content, REST_FILE_2);
@@ -755,6 +756,184 @@ public class Synth {
         return sf > 0 && (sf == rest2Sf || sf == rest8Sf || sf == bassSf);
     }
 
+    // ---- Ruteo de voces elegido por el usuario (Turno 3, VoiceRouting) ----
+    /** Maximo de soundfonts extra que el ruteo del usuario mantiene cargados a la vez (cada uno ocupa RAM). */
+    public static final int MAX_USER_SF = 4;
+    private final ArrayList<Integer> userSfIds = new ArrayList<>(); // los que cargo el ruteo, el mas antiguo primero
+    private final boolean[] userChan = new boolean[16];            // canal ruteado por una regla del usuario
+    private final int[] reqProg = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // programa GM pedido por canal
+
+    private boolean sfInUse(int id) {
+        for (int c = 0; c < 16; c++) {
+            if (XSynth.midiPlayerGetSFont(c) == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Id del soundfont (carpeta sf2) que pide una regla; lo carga si hace falta y descarta uno libre si se pasa del limite. -1 si no se puede. */
+    private int userSfId(String name) {
+        try {
+            synchronized (userSfIds) {
+                File f = new File(PATH_FONT, name);
+                if (!f.exists()) {
+                    return -1;
+                }
+                int idx = this.sfonts.indexOfValue(f);
+                if (idx >= 0) {
+                    return this.sfonts.keyAt(idx);
+                }
+                while (userSfIds.size() >= MAX_USER_SF) {
+                    int victim = -1;
+                    for (int i = 0; i < userSfIds.size(); i++) {
+                        if (!sfInUse(userSfIds.get(i))) {
+                            victim = userSfIds.get(i);
+                            break;
+                        }
+                    }
+                    if (victim < 0) {
+                        return -1; // todos en uso: se queda con la voz de siempre
+                    }
+                    userSfIds.remove(Integer.valueOf(victim));
+                    File vf = this.sfonts.get(victim);
+                    if (vf != null) {
+                        unloadSFont(vf);
+                    }
+                }
+                int id = loadSFont(f);
+                if (id > 0) {
+                    userSfIds.add(id);
+                }
+                return id;
+            }
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    /** Aplica la regla del usuario a un canal. true si la voz quedo seleccionada en el soundfont de la regla. */
+    private boolean routeUser(int chan, int prog) {
+        try {
+            if (!VoiceRouting.isEnabled()) {
+                return false;
+            }
+            VoiceRouting.Rule r = VoiceRouting.find(chan, prog);
+            if (r == null) {
+                return false;
+            }
+            int sf = userSfId(r.sf);
+            if (sf <= 0) {
+                return false;
+            }
+            XSynth.midiPlayerProgramSelect(chan, sf, r.bank, r.preset < 0 ? prog : r.preset);
+            if (XSynth.midiPlayerGetSFont(chan) != sf) {
+                return false;
+            }
+            userChan[chan] = true;
+            if (this.styleMix && chan >= 8) {
+                try {
+                    XSynth.midiPlayerSetGen(chan, 8, 0);
+                } catch (Throwable ignored) {
+                }
+                refreshVolume(chan);
+            }
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Un canal que salio de una regla del usuario vuelve al banco que se habia pedido y al soundfont principal. */
+    private void leaveUser(int chan) {
+        if (!userChan[chan]) {
+            return;
+        }
+        userChan[chan] = false;
+        try {
+            XSynth.midiPlayerCC(chan, XSynth.BANK_SELECT_MSB, this.bankMsb[chan]);
+            XSynth.midiPlayerCC(chan, XSynth.BANK_SELECT_LSB, this.bankLsb[chan]);
+            if (primarySf > 0) {
+                setSFont(chan, primarySf);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Soundfonts .sf2 instalados que el usuario puede elegir (sin los internos de la app). */
+    public static ArrayList<String> userSoundfonts() {
+        ArrayList<String> out = new ArrayList<>();
+        try {
+            String[] skip = {REST_FILE_2, REST_FILE_8, BASS_FILE, HAT_FILE, LATIN_FILE, SINGLE_FILE, WAH_FILE};
+            File[] fs = new File(PATH_FONT).listFiles();
+            if (fs != null) {
+                for (File f : fs) {
+                    String n = f.getName();
+                    boolean internal = false;
+                    for (String k : skip) {
+                        if (k.equalsIgnoreCase(n)) {
+                            internal = true;
+                        }
+                    }
+                    if (f.isFile() && n.toLowerCase().endsWith(".sf2") && !internal && n.indexOf('|') < 0 && n.indexOf(';') < 0) {
+                        out.add(n);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        Collections.sort(out, String.CASE_INSENSITIVE_ORDER);
+        return out;
+    }
+
+    /** Vuelve a aplicar la tabla a las voces que suenan ahora (despues de editarla). */
+    public void refreshRouting(Context c) {
+        try {
+            VoiceRouting.load(c);
+            loadRest(c);
+            for (int chan = 0; chan < 16; chan++) {
+                if (chan == DRUMS_CHAN || chan == RHYTHM_SUB || XSynth.midiPlayerGetBank(chan) == DRUMS_BANK) {
+                    continue;
+                }
+                int prog = reqProg[chan] >= 0 ? reqProg[chan] : XSynth.midiPlayerGetPreset(chan);
+                if (prog >= 0 && prog < 128) {
+                    setPreset(chan, prog);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static final int TEST_CHAN = 2; // canal libre del teclado (0, 1, 3 y 4 son Right 1, Right 2, Left y Right 3)
+
+    /** Toca una nota de prueba con la tabla actual y deja el canal como estaba. */
+    public void playRouteTest(final int prog, final int note) {
+        try {
+            final int ch = TEST_CHAN;
+            final int oSf = XSynth.midiPlayerGetSFont(ch);
+            final int oBank = XSynth.midiPlayerGetBank(ch);
+            final int oPre = XSynth.midiPlayerGetPreset(ch);
+            final int oReq = reqProg[ch];
+            setPreset(ch, prog);
+            XSynth.midiPlayerCC(ch, XSynth.VOLUME_MSB, 110);
+            keyOn(ch, note, 100);
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+                public void run() {
+                    try {
+                        keyOff(ch, note);
+                        if (oSf > 0) {
+                            XSynth.midiPlayerProgramSelect(ch, oSf, oBank, oPre);
+                        }
+                        userChan[ch] = false;
+                        reqProg[ch] = oReq;
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }, 1100L);
+        } catch (Throwable ignored) {
+        }
+    }
+
     /**
      * Voces GM del banco 0 que trae el proyecto libre: el canal usa ese soundfont. Si el canal estaba en uno de ellos y
      * ahora pide otra cosa, vuelve al soundfont principal. Devuelve true si la voz ya quedo seleccionada.
@@ -764,6 +943,11 @@ public class Synth {
             return false;
         }
         try {
+            reqProg[chan] = gmBank ? prog : -1;
+            if (gmBank && routeUser(chan, prog)) {
+                return true;
+            }
+            leaveUser(chan);
             int want = gmBank ? restSfFor(prog) : -1;
             if (want > 0) {
                 XSynth.midiPlayerProgramSelect(chan, want, 0, prog);

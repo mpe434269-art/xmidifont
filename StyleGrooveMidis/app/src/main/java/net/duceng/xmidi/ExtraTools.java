@@ -294,6 +294,15 @@ public class ExtraTools {
             }
         }));
 
+        header("Ruteo de voces");
+        row(button("Ruteo de voces por soundfont", new Runnable() {
+            public void run() {
+                if (dialog != null) {
+                    dialog.dismiss();
+                }
+                new VoiceRoutingUi(act, synth).show();
+            }
+        }));
         header("Mezcla r\u00e1pida");
         row(button("Solo bater\u00eda", mix(true, false, false)), button("Bater\u00eda+bajo", mix(true, true, false)));
         row(button("Sin bater\u00eda", mix(false, true, true)), button("Todo activo", mix(true, true, true)));
