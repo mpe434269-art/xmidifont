@@ -188,6 +188,6 @@ Archivos nuevos: xmidi/KeyboardConnected.java, xmidi/MidiKeyboard.java, midi/Mid
 Archivos tocados (y por que): xmidi/Drums.java (ciclo de 3 estados de M, visibilidad, kbHost, stopChordDown/leftChordDown con Chord, pulsacion larga en M, destroy), xmidi/util/Chords.java (campo `bass`), res/drawable/btn_auto.xml (nivel 2), AndroidManifest.xml (uses-feature midi/usb/ble + BLUETOOTH_CONNECT).
 Decisiones de diseno: la capa de estado se agrega al contenedor del contenido (`wapper`), asi la barra superior con M queda fuera y tocable (no hizo falta envolver el layout). El modo se implementa como `kbMode` con `auto=true`; asi no cambia ninguna de las comprobaciones existentes de `auto`. El punto de division es el de Left. El MIDI sigue abierto con la app en segundo plano hasta salir del modo.
 Pendiente / problemas conocidos: el Turno 1 no estaba en la rama (ultimo commit e03b5b2): si agrega `bass` a Chords.Chord, es la misma linea (al unir, dejar una sola). `StySection.transposeNote` aun no usa `chord.bass`. No se muestra el nombre del acorde detectado en pantalla. Bluetooth: solo dispositivos ya emparejados en Android; no hay escaneo BLE. CBASES[18] (dim7) esta mal en la tabla.
-CI: ver resultado abajo.
+CI: run 49645472953, commit af51970, D y M en verde (un solo job compila ambas variantes).
 No probado en dispositivo.
 
