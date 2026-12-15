@@ -26,6 +26,7 @@ public class StyFile {
     private ArrayList<MidiEvent> head = new ArrayList<>();
     private ArrayList<MidiEvent> sint = new ArrayList<>();
     private Map<String, StySection> sections = new TreeMap(new CompratorSection(null));
+    private java.util.List<OtsReader.Ots> ots = new ArrayList<OtsReader.Ots>();
 
     private static class CompratorSection implements Comparator<String> {
         private CompratorSection() {
@@ -177,6 +178,8 @@ public class StyFile {
                 }
                 if (chunkTag.equals("CASM")) {
                     parseCasm(all, p + 8, p + 8 + size);
+                } else if (chunkTag.equals("OTSc")) {
+                    this.ots = OtsReader.parse(all, p + 8, p + 8 + size);
                 }
                 p += size + 8;
             } catch (RuntimeException ex) {
@@ -306,6 +309,20 @@ public class StyFile {
                 s.getControls().put(map.keyAt(i), map.valueAt(i));
             }
         }
+    }
+
+    /** One Touch Settings del estilo (0 = Main A ... 3 = Main D). Lista vacia si el .STY no trae OTS. */
+    public java.util.List<OtsReader.Ots> getOts() {
+        return this.ots;
+    }
+
+    /** OTS que corresponde a una seccion Main ("Main A".."Main D"), o null si no hay. */
+    public OtsReader.Ots getOtsFor(String section) {
+        if (section == null || !section.startsWith("Main") || section.length() < 6) {
+            return null;
+        }
+        int i = section.charAt(5) - 'A';
+        return (i >= 0 && i < this.ots.size()) ? this.ots.get(i) : null;
     }
 
     public int getBarTicks() {

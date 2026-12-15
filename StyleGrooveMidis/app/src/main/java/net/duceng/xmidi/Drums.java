@@ -43,6 +43,7 @@ import net.duceng.xmidi.ui.Fx;
 import net.duceng.xmidi.ui.DialogTonality;
 import net.duceng.xmidi.util.Chords;
 import net.duceng.xmidi.util.Importer;
+import net.duceng.xmidi.util.OtsApplier;
 import net.duceng.xmidi.util.MyArray;
 import net.duceng.xmidi.util.RecPlayer;
 import net.duceng.xmidi.util.RightHand;
@@ -349,6 +350,12 @@ public class Drums extends BaseApp {
         setContentView(R.layout.drums);
         this.synth.setStyleMix(true);
         this.rightHand = new RightHand(this.synth);
+        this.otsApplier = new OtsApplier(this.synth, new OtsApplier.Callback() {
+            @Override
+            public void voicesChanged() {
+                Drums.this.updateVoiceUi();
+            }
+        });
         this.title.setText(R.string.drums);
         this.bPreset = this.title;
         this.title.setOnLongClickListener(new View.OnLongClickListener() {
@@ -490,6 +497,7 @@ public class Drums extends BaseApp {
     @Override // net.duceng.xmidi.BaseApp, android.app.Activity
     protected void onDestroy() {
         this.destroyed = true;
+        OtsApplier.release(this.otsApplier);
         this.playing = false;
         this.handler.removeCallbacks(this.fadeTick);
         this.handler.removeCallbacks(this.blinkOff);
@@ -1722,6 +1730,7 @@ public class Drums extends BaseApp {
                 this.nextSec = null;
                 this.lastMainUi = this.armed;
                 this.breakFlag = false;
+                applyOts(this.armed);
                 buildEngine();
                 syncTempoUi();
                 applyStyleGain();
@@ -1733,6 +1742,16 @@ public class Drums extends BaseApp {
         } catch (Exception e1) {
             e1.printStackTrace();
         }
+    }
+
+    private OtsApplier otsApplier;
+
+    /** One Touch Settings del .STY: al elegir Main A-D (y al cargar el estilo) cambia las voces Right 1-3 / Left. */
+    private void applyOts(String main) {
+        if (this.otsApplier == null || this.styFile == null || main == null || !extraFlag(OtsApplier.K_LINK, true)) {
+            return;
+        }
+        this.otsApplier.apply(this.styFile.getOtsFor(main));
     }
 
     private void applyStyleSetup() {
@@ -2044,6 +2063,9 @@ public class Drums extends BaseApp {
             return;
         }
         this.sectionTouched = true;
+        if (name.startsWith("Main")) {
+            applyOts(name);
+        }
         if (this.engine != null && this.engine.isRunning()) {
             this.engine.requestSection(name);
             return;

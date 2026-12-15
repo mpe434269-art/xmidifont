@@ -106,3 +106,23 @@ Revisados 9 ritmos reales (Salsa, Jubilo, Gpo, Banda S815, Cumbia, Balada, Bacha
 - El retrigger al cambiar de acorde usa la regla de la pista cuyo DESTINO es ese canal.
 - Esto es una aproximacion con un soundfont GM: no suena identico al teclado Yamaha (no existen las voces Live!/Cool!/S.Art), pero cada parte lleva ya el instrumento que el ritmo pide.
 - No probado en dispositivo; compilado solo por CI.
+
+## Version 3.12 (One Touch Settings: voces del .STY al elegir Main A-D)
+- Los .STY de Yamaha guardan hasta 4 OTS en el chunk `OTSc` (pistas MIDI estandar, OTS 1..4 = Main A..D). Ahora se leen y, con **OTS Link** activado (por defecto), al pulsar Main A/B/C/D (y al cargar un estilo) se aplican a Right 1, Right 2, Right 3 y Left: voz, volumen, paneo, reverb y chorus.
+- Los .STY sin OTS cargan igual que antes y no cambia nada.
+- FUNC -> Interpretacion: interruptor **OTS Link** y boton **Volver a mis voces (sin OTS)** (restaura las voces que habia antes del primer OTS).
+- Las voces MegaVoice (MSB 8/9/109) se traducen con `YamahaVoices.toSynth`; el resto va con banco GM 0 y el mismo programa (como el selector de voces), asi que valen los respaldos de `Synth`.
+- Un kit de bateria (MSB 126/127) dentro de un OTS no se aplica a una voz del teclado.
+- NO cambia el ON/OFF de Right 1-3/Left, ni el ritmo, ni la bateria, ni los canales de estilo 9-16. Los registros REG 1-4 no se tocan.
+- **Sin confirmar (hace falta un .STY real con OTS):** la asignacion canal de la pista OTS -> parte (hoy Right1=canal 1, Right2=2, Left=3, Right3=4, constantes en `OtsReader`) y como guarda Yamaha el ON/OFF de cada parte. Para verificarlo: `python3 tools/ots_dump.py ritmo.sty`.
+- Archivos nuevos: `midi/OtsReader.java` (Java puro), `xmidi/util/OtsApplier.java`, `tools/ots_dump.py`. Tocados: `StyFile` (lee OTSc), `Drums` (3 enlaces), `ExtraTools` (menu).
+- No probado en dispositivo; compilado solo por CI. La lectura se probo en escritorio con datos sinteticos (running status, sysex, archivos truncados y basura).
+
+## Registro de turnos
+
+### Turno 2 - mpe6447@gmail.com - 2026-12-15
+Tarea: One Touch Settings (OTS) leidos del .STY.
+Archivos nuevos: midi/OtsReader.java, xmidi/util/OtsApplier.java, tools/ots_dump.py.
+Archivos tocados (y por que): midi/StyFile.java (rama OTSc + getOts/getOtsFor), xmidi/Drums.java (applyOts al elegir Main y al cargar estilo; liberar en onDestroy), xmidi/ExtraTools.java (OTS Link + Volver a mis voces).
+Decisiones de diseno: solo se tocan las 4 voces del teclado; ON/OFF de partes sin tocar hasta confirmar el formato con un .STY real; `OtsApplier` guarda las voces del usuario antes del primer OTS.
+Pendiente / problemas conocidos: confirmar canal->parte y ON/OFF con un .STY real; no existia "Registro de turnos" ni un Turno 1 en la rama al empezar (ultimo commit 9d64ca5), asi que el numero de version puede chocar con el del Turno 1.

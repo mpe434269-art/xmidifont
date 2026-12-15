@@ -316,6 +316,12 @@ public class ExtraTools {
         toggle("Vibracion al tocar los pads", K_HAPTIC, false);
         toggle("Animacion al pulsar los pads", K_ANIM, true);
         toggle("Destello en el tiempo 1", K_FLASH, false);
+        toggle("OTS Link: al elegir Main A-D se aplican las voces del estilo (One Touch Setting)", net.duceng.xmidi.util.OtsApplier.K_LINK, true);
+        row(button("Volver a mis voces (sin OTS)", new Runnable() {
+            public void run() {
+                toast(net.duceng.xmidi.util.OtsApplier.restoreCurrent() ? "Voces restauradas" : "No hay voces anteriores que restaurar");
+            }
+        }));
         row(button("Temporizador de apagado", new Runnable() {
             public void run() {
                 sleepTimer();
