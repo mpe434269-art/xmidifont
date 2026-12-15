@@ -164,3 +164,4 @@ Archivos tocados (y por que): xsynth/Synth.java (FxEngine.load en loadRest y un 
 Decisiones de diseno: reverb/chorus globales por presets; rotary y eco hechos en Java (hilo propio, ligero); sin overdrive porque libxmaster.so no se recompila por CI.
 Pendiente / problemas conocidos: overdrive; el paneo del rotary pisa el paneo del estilo mientras esta activo (se restaura al quitarlo); el eco no se corta con PANICO hasta que terminan sus 2 repeticiones; los numeros de los presets hay que afinarlos de oido.
 No probado en dispositivo.
+CI: run 49643291447, commit 61f8f08, D y M en verde (un solo job compila ambas variantes).
