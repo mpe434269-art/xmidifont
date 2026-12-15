@@ -144,5 +144,5 @@ Archivos nuevos: xsynth/VoiceRouting.java, xmidi/VoiceRoutingUi.java.
 Archivos tocados (y por que): xsynth/Synth.java (routeRest consulta primero la tabla del usuario; carga perezosa con tope de 4 soundfonts; refreshRouting y playRouteTest; loadRest carga las reglas), xmidi/ExtraTools.java (boton "Ruteo de voces" en FUNC).
 Decisiones de diseno: `restSfFor` y las voces libres no se tocaron (son el valor predeterminado); la regla del usuario se prueba antes y, si no aplica, todo sigue igual. Se guarda el programa GM pedido por canal (`reqProg`) para poder re-aplicar la tabla aunque la regla cambie el preset.
 Pendiente / problemas conocidos: sin regla por canal en la pantalla (el modelo la soporta); no se verifica que el preset exista dentro del .sf2; el Turno 1 no estaba en la rama al empezar (ultimo commit 88ad098), version 3.13 por si el Turno 1 usa otro numero.
-CI: ver abajo.
+CI: run 49641775655, commit 8136538, D y M en verde (un solo job compila ambas variantes).
 No probado en dispositivo.
