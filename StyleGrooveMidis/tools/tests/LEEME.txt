@@ -1,0 +1,4 @@
+Pruebas en escritorio (JDK 21, sin Android) del Turno 5.
+Detector de acordes:  javac -d out -sourcepath STUBS:../../app/src/main/java ../../app/src/main/java/net/duceng/xmidi/util/ChordDetector.java ChordDetectorTest.java && java -cp out ChordDetectorTest
+STUBS = carpeta con android/util/Log, SparseArray y SparseIntArray vacios (Chords importa StySection).
+Analizador MIDI:      javac -d out ../../app/src/main/java/net/duceng/midi/MidiInParser.java MidiInParserTest.java && java -cp out MidiInParserTest

@@ -139,6 +139,22 @@ FUNC -> "Efectos". Todo en Java sobre lo que ofrece el motor; los valores por de
 - NO hecho: overdrive para guitarras. `libxmaster.so` es precompilada (el CI no compila `cpp`) y el motor no tiene distorsion; no se invento nada. Alternativa real: recompilar libxmaster con NDK en el PC y subir la .so nueva.
 - Valores de reverb/chorus puestos por criterio, sin oirlos en el telefono.
 
+## Version 3.15 (modo Keyboard Connected: teclado MIDI real y acordes con los dedos)
+
+El boton M ahora cicla **Auto -> Manual (pads) -> Keyboard Connected -> Auto** (icono "K" en el nivel 2). No se guarda en preferencias: la app arranca siempre en Auto.
+- **Pantalla:** en Keyboard Connected se ocultan el piano y los pads de acordes; el resto se estira. Una capa oscura dice "Piano not connected"; al conectar un teclado pone "Connected" en verde 1,5 s y se quita. Si se desconecta, vuelve la capa y se sueltan las notas. La barra superior (con M) sigue tocable.
+- **Entrada MIDI** (`xmidi/MidiKeyboard.java`, `midi/MidiInParser.java`): android.media.midi, teclados USB (OTG) y Bluetooth LE MIDI ya conocidos por Android. Analizador con running status, varios mensajes por paquete, tiempo real intercalado, SysEx ignorado y note-on con velocidad 0 = note-off. Soporta sustain (CC64), rueda de modulacion (CC1) y pitch bend. Los cambios de programa del teclado se ignoran. Todo defensivo: sin MIDI o sin dispositivo no falla.
+- **Detector de acordes** (`xmidi/util/ChordDetector.java`, Java puro): Single Finger, Fingered, Fingered on Bass, Multi Finger (por defecto) y Full Keyboard. Compara con los 34 tipos de `Chords.CBASES` probando cada nota como raiz; prefiere raiz = nota mas grave (C6 con C abajo, Am7 con A abajo), tipos simples en empates, admite quinta omitida y detecta inversiones. Fingered on Bass devuelve `chord.bass` (C/E). Single Finger: raiz = tecla mas aguda; negra a la izquierda = m, blanca = 7, ambas = m7.
+- **Zona de acordes:** con ACMP encendido, las teclas por debajo del punto de division (el mismo de Left, `rightHand.getLeftSplit()`) forman el acorde; solo suenan si Left esta encendido. Las de arriba tocan Right 1-3. Con ACMP apagado todo va a la mano derecha. En Full Keyboard no hay zona: se detecta con todo el teclado (hacen falta 3 notas) y todo suena como melodia.
+- **El acorde se mantiene** al soltar las teclas mientras suena el ritmo. Con el ritmo parado y ACMP: stop chord (bajo + cuerdas) solo mientras se mantiene. Si Left esta encendido en esa situacion solo suena el bajo (las cuerdas del stop chord usan el canal de Left, que ya suena con tus teclas). Sync Start arranca con el primer acorde, como con los pads.
+- **Configuracion:** pulsacion larga en M (solo en Keyboard Connected): tipo de digitacion, aprender punto de division tocando una tecla (se guarda como el de Left) y lista de dispositivos Bluetooth ya emparejados para abrirlos como BLE MIDI (pide permiso BLUETOOTH_CONNECT en Android 12+). Digitacion guardada en `drums_kb_fingering`.
+- **Refactor pequeno en Drums:** `stopChordDown`/`leftChordDown` aceptan un `Chords.Chord` (los de boton siguen igual). `Chords.Chord` gana el campo `bass` (-1 = ninguno).
+- **Aviso sobre la tabla de acordes:** `Chords.CBASES[18]` (dim7) trae {0,3,6,8}; un dim7 real es {0,3,6,9}. No se toco (es del Turno 1 y cambia el sonido del ritmo); el detector lo reconoce con {0,3,6,9}.
+- **Bajo distinto en el ritmo:** el campo `bass` ya se rellena, pero el motor de estilo (`StySection.transposeNote`) todavia usa la raiz. Solo el stop chord usa el bajo distinto. Queda para el Turno 1.
+- Pruebas de escritorio en `tools/tests/` (detector: C, Cm, C7, Cm7, Cmaj7, Csus4, Cdim, Caug, Cdim7, C6 vs Am7, inversiones, quinta omitida, C/E, C/G, Single/Multi/Full; analizador MIDI: 13 casos). Todas pasan.
+- Manifiesto: `uses-feature` midi, usb.host y bluetooth_le (todos opcionales) y permiso BLUETOOTH_CONNECT.
+- No probado en dispositivo; compilado solo por CI. El usuario no tenia teclado MIDI para probar.
+
 ## Registro de turnos
 
 ### Turno 2 - mpe6447@gmail.com - 2026-12-15
@@ -165,3 +181,13 @@ Decisiones de diseno: reverb/chorus globales por presets; rotary y eco hechos en
 Pendiente / problemas conocidos: overdrive; el paneo del rotary pisa el paneo del estilo mientras esta activo (se restaura al quitarlo); el eco no se corta con PANICO hasta que terminan sus 2 repeticiones; los numeros de los presets hay que afinarlos de oido.
 No probado en dispositivo.
 CI: run 49643291447, commit 61f8f08, D y M en verde (un solo job compila ambas variantes).
+
+### Turno 5 - rookieleonel@gmail.com - 2026-12-15
+Tarea: modo "Keyboard Connected" (boton M) con teclado MIDI por USB/Bluetooth y deteccion de acordes de mano izquierda.
+Archivos nuevos: xmidi/KeyboardConnected.java, xmidi/MidiKeyboard.java, midi/MidiInParser.java, xmidi/util/ChordDetector.java, res/drawable-hdpi/ic_keyboard_mode.png, tools/tests/*.
+Archivos tocados (y por que): xmidi/Drums.java (ciclo de 3 estados de M, visibilidad, kbHost, stopChordDown/leftChordDown con Chord, pulsacion larga en M, destroy), xmidi/util/Chords.java (campo `bass`), res/drawable/btn_auto.xml (nivel 2), AndroidManifest.xml (uses-feature midi/usb/ble + BLUETOOTH_CONNECT).
+Decisiones de diseno: la capa de estado se agrega al contenedor del contenido (`wapper`), asi la barra superior con M queda fuera y tocable (no hizo falta envolver el layout). El modo se implementa como `kbMode` con `auto=true`; asi no cambia ninguna de las comprobaciones existentes de `auto`. El punto de division es el de Left. El MIDI sigue abierto con la app en segundo plano hasta salir del modo.
+Pendiente / problemas conocidos: el Turno 1 no estaba en la rama (ultimo commit e03b5b2): si agrega `bass` a Chords.Chord, es la misma linea (al unir, dejar una sola). `StySection.transposeNote` aun no usa `chord.bass`. No se muestra el nombre del acorde detectado en pantalla. Bluetooth: solo dispositivos ya emparejados en Android; no hay escaneo BLE. CBASES[18] (dim7) esta mal en la tabla.
+CI: ver resultado abajo.
+No probado en dispositivo.
+

@@ -403,6 +403,18 @@ public class Drums extends BaseApp {
             }
         }
         this.handler = new Handler();
+        if (this.bAuto != null) {
+            this.bAuto.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    if (Drums.this.kbMode && Drums.this.kb != null) {
+                        Drums.this.kb.showConfig();
+                        return true;
+                    }
+                    return false;
+                }
+            });
+        }
         applyScreenPrefs();
         setupQuickBar();
         SoundStudio.init(this, this.synth);
@@ -498,6 +510,9 @@ public class Drums extends BaseApp {
     protected void onDestroy() {
         this.destroyed = true;
         OtsApplier.release(this.otsApplier);
+        if (this.kb != null) {
+            this.kb.destroy();
+        }
         this.playing = false;
         this.handler.removeCallbacks(this.fadeTick);
         this.handler.removeCallbacks(this.blinkOff);
@@ -1107,14 +1122,14 @@ public class Drums extends BaseApp {
     private int[] leftChordNotes = null;
 
     private void leftChordDown(Button b) {
-        if (!this.rightHand.isLeftEnabled()) {
-            return;
-        }
         Object tag = b.getTag();
-        if (!(tag instanceof Chords.Chord)) {
+        leftChordDown(tag instanceof Chords.Chord ? (Chords.Chord) tag : null);
+    }
+
+    private void leftChordDown(Chords.Chord c) {
+        if (!this.rightHand.isLeftEnabled() || c == null) {
             return;
         }
-        Chords.Chord c = (Chords.Chord) tag;
         int[] iv = STOP_FAMILIES[Math.max(0, Math.min(3, c.id / 12))];
         if (c.type >= 0 && c.chords != null) {
             iv = new int[Math.min(5, c.chords.length)];
@@ -1444,6 +1459,103 @@ public class Drums extends BaseApp {
         this.rightHand.setChord(c);
     }
 
+    // =====================================================================
+    //  Modo "Keyboard Connected" (logica en KeyboardConnected / MidiKeyboard / ChordDetector)
+    // =====================================================================
+    private boolean kbMode = false;
+    private KeyboardConnected kb;
+
+    private final KeyboardConnected.Host kbHost = new KeyboardConnected.Host() {
+        @Override
+        public boolean acmpOn() {
+            return Drums.this.acmpOn;
+        }
+
+        @Override
+        public boolean playing() {
+            return Drums.this.playing;
+        }
+
+        @Override
+        public void chordDetected(Chords.Chord c) {
+            if (Drums.this.destroyed) {
+                return;
+            }
+            Drums.this.chord = c;
+            if (Drums.this.syncStart && !Drums.this.playing) {
+                Drums.this.handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (Drums.this.syncStart && !Drums.this.playing && Drums.this.chord != null) {
+                            Drums.this.play();
+                        }
+                    }
+                });
+            }
+            if (Drums.this.engine != null) {
+                Drums.this.engine.setChord(c);
+            }
+            Drums.this.applyHarmonyChord();
+            Drums.this.stopChordDown(c, true);
+        }
+
+        @Override
+        public void chordKeysReleased() {
+            Drums.this.stopChordRelease();
+            Drums.this.leftChordRelease();
+        }
+
+        @Override
+        public void sustain(boolean on) {
+            if (Drums.this.sustainOn) {
+                return; // el sustain de la pantalla ya esta fijo
+            }
+            int v = on ? 127 : 0;
+            Drums.this.synth.setSustain(RightHand.VOICE1_CHAN, v);
+            Drums.this.synth.setSustain(RightHand.VOICE2_CHAN, v);
+            Drums.this.synth.setSustain(RightHand.VOICE3_CHAN, v);
+        }
+
+        @Override
+        public void splitChanged() {
+            Drums.this.updateVoiceUi();
+        }
+    };
+
+    private void setKbMode(boolean on) {
+        if (on == this.kbMode) {
+            return;
+        }
+        this.kbMode = on;
+        if (on) {
+            if (this.piano != null) {
+                this.piano.releaseAll();
+            }
+            this.rightHand.releaseAll();
+            if (this.kb == null) {
+                this.kb = new KeyboardConnected(this, this.handler, this.gChords, this.rightHand, this.synth, this.kbHost);
+            }
+            for (int i = 0; i < this.btnChords.length; i++) {
+                this.btnChords[i].setSelected(false); // el acorde lo manda el teclado, no un pad
+            }
+            applyKeysVisibility();
+            this.kb.enter();
+        } else {
+            if (this.kb != null) {
+                this.kb.exit();
+            }
+            stopChordRelease();
+            leftChordRelease();
+            applyKeysVisibility();
+        }
+    }
+
+    private void updateAutoIcon() {
+        if (this.bAuto != null) {
+            this.bAuto.getDrawable().setLevel(this.kbMode ? 2 : (this.auto ? 1 : 0));
+        }
+    }
+
     private void applyKeysVisibility() {
         if (this.layoutKeys == null || this.layoutManual == null || this.layoutTop == null) {
             return;
@@ -1453,11 +1565,15 @@ public class Drums extends BaseApp {
             this.quickBar.setVisibility(qv);
             this.progressBar.setVisibility(qv);
         }
+        View kbChords = findViewById(R.id.drums_layout_chords);
+        if (kbChords != null) {
+            kbChords.setVisibility((this.auto && this.kbMode) ? 8 : 0); // Keyboard Connected: sin pads de acordes
+        }
         if (this.auto) {
             this.layoutTop.setVisibility(0);
-            this.layoutKeys.setVisibility(0);
+            this.layoutKeys.setVisibility(this.kbMode ? 8 : 0); // Keyboard Connected: sin piano en pantalla
             this.layoutManual.setVisibility(8);
-            this.divh.setVisibility(0);
+            this.divh.setVisibility(this.kbMode ? 8 : 0);
         } else {
             this.piano.releaseAll();
             this.rightHand.releaseAll();
@@ -2250,9 +2366,17 @@ public class Drums extends BaseApp {
                 }
                 break;
             case R.id.drums_auto /* M / A */:
-                this.auto = !this.auto;
-                applyKeysVisibility();
-                this.bAuto.getDrawable().setLevel(this.auto ? 1 : 0);
+                // Auto -> Manual (pads) -> Keyboard Connected -> Auto
+                if (this.kbMode) {
+                    setKbMode(false);
+                } else if (this.auto) {
+                    this.auto = false;
+                    applyKeysVisibility();
+                } else {
+                    this.auto = true;
+                    setKbMode(true);
+                }
+                updateAutoIcon();
                 return;
             case R.id.drums_keyboard:
                 if (this.keyboardPreset == null) {
@@ -2335,21 +2459,27 @@ public class Drums extends BaseApp {
 
     /** Suena el acorde pulsado: nota grave en el Bajo y el acorde completo en Cuerdas. */
     private void stopChordDown(Button b) {
+        Object tag = b.getTag();
+        stopChordDown(tag instanceof Chords.Chord ? (Chords.Chord) tag : null, false);
+    }
+
+    /** physical = el acorde viene de un teclado MIDI: ahi las teclas de la izquierda ya suenan con Left. */
+    private void stopChordDown(Chords.Chord c, boolean physical) {
         stopChordRelease();
         leftChordRelease();
         if (!this.acmpOn || this.destroyed) {
             return;
         }
         if (this.playing || this.syncStart) {
-            leftChordDown(b); // LEFT encendido: el acorde tambien suena con la voz Left (como en un Yamaha con ACMP)
+            if (!physical) {
+                leftChordDown(c); // LEFT encendido: el acorde tambien suena con la voz Left (como en un Yamaha con ACMP)
+            }
             return;
         }
         this.rightHand.recycleLeftHold();
-        Object tag = b.getTag();
-        if (!(tag instanceof Chords.Chord)) {
+        if (c == null) {
             return;
         }
-        Chords.Chord c = (Chords.Chord) tag;
         int[] iv = STOP_FAMILIES[Math.max(0, Math.min(3, c.id / 12))];
         if (c.type >= 0 && c.chords != null) {
             iv = new int[Math.min(5, c.chords.length)];
@@ -2359,14 +2489,17 @@ public class Drums extends BaseApp {
         }
         int root = c.root;
         prepareStopVoices();
-        this.stopBassNote = 36 + root;
+        this.stopBassNote = 36 + (c.bass >= 0 ? c.bass : root);
+        this.synth.keyOn(STOP_BASS_CHAN, this.stopBassNote, 105);
+        if (physical && this.rightHand.isLeftEnabled()) {
+            return; // las cuerdas del stop chord usan el canal Left, que ya suena con las teclas tocadas
+        }
         int base = 52 + ((root - 4 + 12) % 12);
         this.stopStrNotes = new int[iv.length + 1];
         for (int i = 0; i < iv.length; i++) {
             this.stopStrNotes[i] = base + iv[i];
         }
         this.stopStrNotes[iv.length] = base + 12;
-        this.synth.keyOn(STOP_BASS_CHAN, this.stopBassNote, 105);
         for (int n : this.stopStrNotes) {
             this.synth.keyOn(STOP_STR_CHAN, n, 85);
         }

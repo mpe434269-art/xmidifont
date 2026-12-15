@@ -47,6 +47,7 @@ public class Chords {
         public int id;
         public int type = -1; // tipo Yamaha 0..33 (indice de CNAMES); -1 = segun familia del id
         public String name;
+        public int bass = -1; // clase de nota 0-11 del bajo en acordes con bajo distinto (C/E); -1 = ninguno
         public byte root;
         public byte tonality;
 

@@ -6,4 +6,7 @@
     <item
         android:drawable="@drawable/ic_auto"
         android:maxLevel="1"/>
+    <item
+        android:drawable="@drawable/ic_keyboard_mode"
+        android:maxLevel="2"/>
 </level-list>
