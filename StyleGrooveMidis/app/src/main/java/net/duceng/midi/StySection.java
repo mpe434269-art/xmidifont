@@ -245,6 +245,13 @@ public class StySection {
 
     private static final byte[] SCALE_AEOLIAN = {0, 2, 3, 5, 7, 8, 10};
 
+    /**
+     * Turno 4: con NTR = Guitar y NTT = All Purpose (valor 0 en SFF2) las notas se llevan al acorde, como hace un teclado Yamaha.
+     * Por defecto esta apagado para no cambiar el sonido de los estilos que ya suenan en la pantalla de ritmos;
+     * el Style Creator lo enciende mientras esta abierto.
+     */
+    public static volatile boolean GUITAR_ALL_PURPOSE_FOLLOWS_CHORD = false;
+
     private static byte[] scaleFor(int ntt, boolean minorFamily, boolean dominant) {
         return scaleFor(ntt, minorFamily, dominant, false);
     }
@@ -291,7 +298,8 @@ public class StySection {
         if (sc.noteRule == 2 && note >= 84) {
             return note; // MegaVoice guitarra: las teclas altas son articulaciones/efectos, no se transponen
         }
-        if (sc.noteTable == 0 && sc.noteRule != 0) {
+        boolean guitarChord = GUITAR_ALL_PURPOSE_FOLLOWS_CHORD && sc.noteRule == 2 && sc.noteTable == 0;
+        if (sc.noteTable == 0 && sc.noteRule != 0 && !guitarChord) {
             return note; // Bypass + Root Fixed: el patron se usa tal cual (bateria, efectos). Bypass + Root Transposition (intros/endings) solo se desplaza por la tonica
         }
         int idx;
@@ -314,7 +322,7 @@ public class StySection {
             shift -= 12;
         }
         int delta = 0;
-        if (sc.noteTable != 0) {
+        if (sc.noteTable != 0 || guitarChord) {
             int rel = (((note - srcRoot) % 12) + 12) % 12;
             int idx2 = -1;
             int i2 = 0;

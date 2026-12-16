@@ -88,15 +88,16 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
             }
         });
         StyleCreatorPanels.register(StyleCreatorPanels.TAB_EDIT, "Assembly (canales de otros ritmos)", AssemblyUi::panel);
-        StyleCreatorPanels.comingSoon(StyleCreatorPanels.TAB_EDIT, "Channel Edit (Groove, Dynamics, Velocity)", "Turno 4");
-        StyleCreatorPanels.comingSoon(StyleCreatorPanels.TAB_EDIT, "SFF Edit (Source, NTR, NTT, RTR)", "Turno 4");
-        StyleCreatorPanels.comingSoon(StyleCreatorPanels.TAB_SETTINGS, "Drum Setup y One Touch Settings", "Turno 4");
+        StyleCreatorPanels.register(StyleCreatorPanels.TAB_EDIT, "Channel Edit (Groove, Dynamics, Velocity)", Turn4Ui::channelEditPanel);
+        StyleCreatorPanels.register(StyleCreatorPanels.TAB_EDIT, "SFF Edit (Source, NTR, NTT, RTR)", Turn4Ui::sffPanel);
+        StyleCreatorPanels.register(StyleCreatorPanels.TAB_SETTINGS, "Drum Setup y One Touch Settings", Turn4Ui::settingsPanel);
     }
 
     // ---------- ciclo de vida ----------
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         registerPanels();
+        net.duceng.midi.StySection.GUITAR_ALL_PURPOSE_FOLLOWS_CHORD = true;
         Synth.configurePaths(this);
         synth = Synth.getInstance();
         preview = new StylePreview(synth);
@@ -110,10 +111,12 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
         super.onPause();
         NoteEditor.pause();
         AssemblyUi.stop(synth);
+        Turn4Ui.stop(synth);
         stopPreview();
     }
 
     @Override protected void onDestroy() {
+        net.duceng.midi.StySection.GUITAR_ALL_PURPOSE_FOLLOWS_CHORD = false;
         NoteEditor.close();
         stopPreview();
         for (int c = 8; c < 16; c++) synth.setMute(c, false);
@@ -514,8 +517,8 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
     private void helpDialog() {
         String t;
         if (tab == StyleCreatorPanels.TAB_TRACKS) t = "Cada fila es un canal del estilo. Toca una fila para elegirla. M silencia, S deja solo ese canal. Vol y Pan ajustan el canal. \u25B6 toca la secci\u00F3n en bucle con el acorde de prueba (abajo a la derecha).";
-        else if (tab == StyleCreatorPanels.TAB_EDIT) t = "Aqu\u00ED van las herramientas de edici\u00F3n. Lo que a\u00FAn no est\u00E1 listo dice Pr\u00F3ximamente.";
-        else t = "Nuevo, Abrir y Guardar como. Tambi\u00E9n longitud, comp\u00E1s y tempo, copiar o borrar secci\u00F3n. Nunca se pisa el .STY original: se guarda una copia.";
+        else if (tab == StyleCreatorPanels.TAB_EDIT) t = "Herramientas de edici\u00F3n: grabar y editar notas, Assembly (canales de otros ritmos), Channel Edit (swing, acentos, velocidad, compases) y SFF Edit (c\u00F3mo sigue el canal a los acordes). En Channel Edit puedes Escuchar antes de Aplicar.";
+        else t = "Nuevo, Abrir y Guardar como. Tambi\u00E9n longitud, comp\u00E1s y tempo, copiar o borrar secci\u00F3n, Drum Setup, One Touch Settings y la gu\u00EDa r\u00E1pida. Nunca se pisa el .STY original: se guarda una copia.";
         new AlertDialog.Builder(this).setTitle("Ayuda").setMessage(t).setPositiveButton("OK", null).show();
     }
 
