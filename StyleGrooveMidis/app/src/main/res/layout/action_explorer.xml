@@ -10,6 +10,13 @@
         android:contentDescription="@string/keyboard"
         style="@style/btn_action"/>
     <ImageButton
+        android:id="@+id/explorer_style_creator"
+        android:src="@drawable/ic_style_creator"
+        android:layout_weight="1"
+        android:tint="@android:color/white"
+        android:contentDescription="@string/style_creator"
+        style="@style/btn_action"/>
+    <ImageButton
         android:id="@+id/explorer_guitar"
         android:src="@drawable/ic_guitar"
         android:layout_weight="1"

@@ -22,6 +22,7 @@
     <string name="instrument">Instrument</string>
     <string name="is_mute">Is mute</string>
     <string name="keyboard">Keyboard</string>
+    <string name="style_creator">Style Creator</string>
     <string name="metronome">Metronome</string>
     <string name="metronome_note">Metronome Note</string>
     <string name="metronome_velocity">Metronome Velocity</string>
