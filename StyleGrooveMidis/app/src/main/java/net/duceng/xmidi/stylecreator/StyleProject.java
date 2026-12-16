@@ -274,7 +274,7 @@ public final class StyleProject {
         return 1000;
     }
 
-    private void addSectionRaw(String name, int bars) {
+    void addSectionRaw(String name, int bars) {
         Segment s = new Segment();
         s.name = name;
         s.markerText = name.getBytes(StandardCharsets.ISO_8859_1);
@@ -295,7 +295,7 @@ public final class StyleProject {
         segs.add(pos, s);
     }
 
-    private void edit() {
+    void edit() {
         undo.add(snapshot());
         if (undo.size() > MAX_UNDO) undo.remove(0);
         redo.clear();
@@ -447,7 +447,7 @@ public final class StyleProject {
         return null;
     }
 
-    private Segment setupSegment() {
+    Segment setupSegment() {
         Segment s = find("SInt");
         if (s != null) return s;
         s = new Segment();

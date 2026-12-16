@@ -87,7 +87,7 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
                 return r;
             }
         });
-        StyleCreatorPanels.comingSoon(StyleCreatorPanels.TAB_EDIT, "Assembly (canales de otros ritmos)", "Turno 3");
+        StyleCreatorPanels.register(StyleCreatorPanels.TAB_EDIT, "Assembly (canales de otros ritmos)", AssemblyUi::panel);
         StyleCreatorPanels.comingSoon(StyleCreatorPanels.TAB_EDIT, "Channel Edit (Groove, Dynamics, Velocity)", "Turno 4");
         StyleCreatorPanels.comingSoon(StyleCreatorPanels.TAB_EDIT, "SFF Edit (Source, NTR, NTT, RTR)", "Turno 4");
         StyleCreatorPanels.comingSoon(StyleCreatorPanels.TAB_SETTINGS, "Drum Setup y One Touch Settings", "Turno 4");
@@ -109,6 +109,7 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
     @Override protected void onPause() {
         super.onPause();
         NoteEditor.pause();
+        AssemblyUi.stop(synth);
         stopPreview();
     }
 
@@ -285,17 +286,18 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
             l1.addView(nm, lp(0, dp(40), 1));
             l1.addView(small("M", mute[c], new View.OnClickListener() { @Override public void onClick(View v) { mute[c] = !mute[c]; applyMutes(); refreshAll(); } }), lp(dp(44), dp(44), 0));
             l1.addView(small("S", solo[c], new View.OnClickListener() { @Override public void onClick(View v) { solo[c] = !solo[c]; applyMutes(); refreshAll(); } }), lp(dp(44), dp(44), 0));
-            l1.addView(small("Fx", false, new View.OnClickListener() { @Override public void onClick(View v) { toast("Efectos por pista: Pr\u00F3ximamente (Turno 3)"); } }), lp(dp(44), dp(44), 0));
+            l1.addView(small("Fx", false, new View.OnClickListener() { @Override public void onClick(View v) { AssemblyUi.fx(StyleCreatorActivity.this, c); } }), lp(dp(44), dp(44), 0));
+            l1.addView(small("\u22EE", false, new View.OnClickListener() { @Override public void onClick(View v) { channel = c; AssemblyUi.menu(StyleCreatorActivity.this, c); } }), lp(dp(44), dp(44), 0));
             left.addView(l1);
-            TextView voice = label("Voz: banco " + cs.bankMsb + "/" + cs.bankLsb + " \u00B7 programa " + (cs.program + 1) + "  (cambiar: Pr\u00F3ximamente)", 11, DIM);
+            TextView voice = label("Voz: banco " + cs.bankMsb + "/" + cs.bankLsb + " \u00B7 programa " + (cs.program + 1) + "", 11, DIM);
             voice.setSingleLine(true);
             left.addView(voice);
             LinearLayout l2 = new LinearLayout(this);
             l2.setGravity(Gravity.CENTER_VERTICAL);
             l2.addView(label("Vol", 11, DIM));
-            l2.addView(slider(cs.volume, c, true), lp(0, dp(36), 2));
+            l2.addView(slider(Assembly.value(project, section, c, 7, cs.volume), c, true), lp(0, dp(36), 2));
             l2.addView(label("Pan", 11, DIM));
-            l2.addView(slider(cs.pan, c, false), lp(0, dp(36), 1));
+            l2.addView(slider(Assembly.value(project, section, c, 10, cs.pan), c, false), lp(0, dp(36), 1));
             left.addView(l2);
             row.addView(left, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3));
 
@@ -326,9 +328,7 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
             }
             @Override public void onStartTrackingTouch(SeekBar sb) { }
             @Override public void onStopTrackingTouch(SeekBar sb) {
-                StyleProject.ChannelSetup cs = project.getSetup(ch);
-                if (isVolume) cs.volume = sb.getProgress(); else cs.pan = sb.getProgress();
-                project.setSetup(ch, cs);
+                Assembly.mix(project, section, ch, isVolume ? 7 : 10, sb.getProgress());
                 changed();
             }
         });

@@ -237,6 +237,52 @@ public final class Casm {
         items.addAll(pos, add);
     }
 
+    private static boolean owns(Chunk c, int src) {
+        return (c.tag.equals("Ctab") || c.tag.equals("Ctb2") || c.tag.equals("Cntt")) && c.data.length > 0 && (c.data[0] & 255) == src;
+    }
+
+    /** Copias de la tabla (Ctab/Ctb2) y del Cntt de la pista fuente en la seccion; la tabla va primero. */
+    List<Chunk> tables(String section, int src) {
+        Chunk main = null, extra = null;
+        for (Item i : items) {
+            if (i.cseg == null || !i.cseg.names().contains(section)) continue;
+            Chunk k = i.cseg.control(src);
+            if (k != null) main = k;
+            for (Chunk c : i.cseg.chunks) if (c.tag.equals("Cntt") && owns(c, src)) extra = c;
+        }
+        List<Chunk> out = new ArrayList<>();
+        if (main != null) out.add(main.copy());
+        if (extra != null) out.add(extra.copy());
+        return out;
+    }
+
+    void removeTables(String section, int src) {
+        for (int idx = 0; idx < items.size(); idx++) {
+            Item i = items.get(idx);
+            if (i.cseg == null || !i.cseg.names().contains(section)) continue;
+            boolean found = false;
+            for (Chunk c : i.cseg.chunks) found |= owns(c, src);
+            if (!found) continue;
+            List<String> names = i.cseg.names();
+            if (names.size() > 1) {
+                Item n = i.copy();
+                n.cseg.setNames(new ArrayList<>(java.util.Collections.singletonList(section)));
+                names.remove(section);
+                i.cseg.setNames(names);
+                items.add(++idx, n);
+                i = n;
+            }
+            i.cseg.raw = null;
+            i.cseg.chunks.removeIf(c -> owns(c, src));
+        }
+    }
+
+    void addTables(String section, List<Chunk> add) {
+        Cseg cs = exclusive(section).cseg;
+        cs.raw = null;
+        cs.chunks.addAll(add);
+    }
+
     /** Tabla Ctab de 26 bytes por defecto (igual que StyControl.defaultFor, la que usa el motor). */
     public static byte[] defaultCtab(int ch) {
         byte[] d = new byte[26];

@@ -285,3 +285,16 @@ Pendiente para el siguiente: progresion de acordes para Intro/Ending; seleccion 
 CI: run 49921659394, commit ba08b8e, D y M verde (un solo job compila ambas variantes).
 No probado en dispositivo.
 
+
+## Version 3.20 (Style Creator - Turno 3: Assembly y mezclador, nucleo)
+- **Editar > Assembly:** ritmo -> seccion -> canales -> escuchar (solo o con mezcla) -> copiar. Copia notas, controles, voz, volumen, paneo, reverb, chorus y CASM; adapta ticks y repite/recorta.
+- **Pistas:** boton Fx (reverb y chorus) y menu (duplicar, copiar a seccion, vaciar).
+
+### Style Creator - Turno 3 - leoquinoquino@gmail.com - 2026-12-16
+Tarea: Assembly y mezclador (nucleo).
+Archivos nuevos: stylecreator/{Assembly, AssemblyUi}.java, tools/tests/AssemblyTest.java.
+Archivos tocados y por que: Casm.java (leer/quitar/anadir tablas por pista), StyleProject.java (3 metodos pasan a visibilidad de paquete), StyleCreatorActivity.java (panel, Fx, menu, volumen/paneo por seccion).
+Decisiones: la voz se guarda al inicio de la seccion; al copiar Ctb2 a un SFF1 se marca como SFF2 (sin probar en teclado Yamaha); Rhythm 2 comparte volumen/paneo en todo el estilo.
+Pendiente del Turno 3: selector de voces, tabla de origen, buscador, favoritos, rellenar secciones vacias, renombrar.
+CI: ver Actions. D y M.
+No probado en dispositivo.
