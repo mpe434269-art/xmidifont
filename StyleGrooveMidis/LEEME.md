@@ -305,3 +305,4 @@ No probado en dispositivo.
 - Nombres y origen se guardan en `<estilo>.sty.origen` (solo de la app).
 - Pendiente: progresion de acordes para Intro/Ending; seleccion por rectangulo; la vista previa principal no sigue los mutes del editor; editar en piano roll las capas extra.
 - No probado en dispositivo.
+- CI: run 49923671393, commit 75140db, D y M verde.
