@@ -46,6 +46,9 @@ public final class KeyboardConnected implements MidiKeyboard.Listener {
 
         /** Cambio el punto de division (aprendido desde el teclado). */
         void splitChanged();
+
+        /** Turno 1: semitonos de TRANSPOSE (con signo) que deben sumarse a las notas de la mano derecha/Left. */
+        int pianoShift();
     }
 
     public static final String PREF_MODE = "drums_kb_fingering";
@@ -64,6 +67,7 @@ public final class KeyboardConnected implements MidiKeyboard.Listener {
     private int fingering;
 
     private final TreeSet<Integer> zone = new TreeSet<>();      // teclas pulsadas que forman el acorde
+    private final net.duceng.xmidi.util.ChordShift.NoteMap noteMap = new net.duceng.xmidi.util.ChordShift.NoteMap();
     private final TreeSet<Integer> sounding = new TreeSet<>();  // teclas enviadas a la mano derecha/Left
     private ChordDetector.Result last = null;
 
@@ -201,12 +205,12 @@ public final class KeyboardConnected implements MidiKeyboard.Listener {
                 this.zone.add(Integer.valueOf(note));
                 if (this.rh.isLeftEnabled()) {
                     this.sounding.add(Integer.valueOf(note));
-                    this.rh.noteOn(note, vel);
+                    this.rh.noteOn(this.noteMap.on(note, this.host.pianoShift()), vel);
                 }
                 detect();
             } else {
                 this.sounding.add(Integer.valueOf(note));
-                this.rh.noteOn(note, vel);
+                this.rh.noteOn(this.noteMap.on(note, this.host.pianoShift()), vel);
                 if (acmp && full) {
                     this.zone.add(Integer.valueOf(note));
                     detect();
@@ -223,7 +227,7 @@ public final class KeyboardConnected implements MidiKeyboard.Listener {
         }
         try {
             if (this.sounding.remove(Integer.valueOf(note))) {
-                this.rh.noteOff(note);
+                this.rh.noteOff(this.noteMap.off(note));
             }
             if (this.zone.remove(Integer.valueOf(note)) && this.zone.isEmpty()) {
                 this.last = null;
@@ -303,7 +307,7 @@ public final class KeyboardConnected implements MidiKeyboard.Listener {
     public void releaseAllNotes() {
         try {
             for (Integer n : new ArrayList<Integer>(this.sounding)) {
-                this.rh.noteOff(n.intValue());
+                this.rh.noteOff(this.noteMap.off(n.intValue()));
             }
             this.rh.releaseAll();
             this.synth.setPitchBend(RightHand.VOICE1_CHAN, 8192);

@@ -155,6 +155,18 @@ El boton M ahora cicla **Auto -> Manual (pads) -> Keyboard Connected -> Auto** (
 - Manifiesto: `uses-feature` midi, usb.host y bluetooth_le (todos opcionales) y permiso BLUETOOTH_CONNECT.
 - No probado en dispositivo; compilado solo por CI. El usuario no tenia teclado MIDI para probar.
 
+## Version 3.16 (acordes con bajo, transporte que conserva acordes, piano que transpone)
+
+- **Transporte sin perder acordes:** los 18 pads guardan una "base" (lo que elegiste) y TRANSPOSE solo suma semitonos a la raiz; el tipo (m, 7, sus4...) y el bajo se conservan. Dm7 con +2 muestra Em7; al volver a 0 vuelve Dm7. Si editas un pad con transporte activo, la base se corrige restando el transporte. Se guarda en `drums_chords_base` (ademas de `drums_chords18`, los pads vistos, por compatibilidad); entra solo en los REG 1-4 porque empieza por `drums_`. Un REG viejo (sin base) se carga igual: la base se deduce de los pads vistos.
+- **Piano transpuesto:** con TRANSPOSE las teclas de la pantalla (Right 1-3, Left, armonia) suenan N semitonos mas arriba/abajo (C suena D con +2). Los valores 7-11 del boton se leen como -5..-1 para el piano. La bateria/percusion no se toca. El teclado MIDI del modo Keyboard Connected tambien transpone (notas y acordes detectados). La tecla suelta la nota con la que sono, aunque cambies el transporte con ella pulsada.
+- **Acordes con bajo (slash, C/E):** pulsacion larga en un pad -> eliges el acorde -> pregunta "Bajo (opcional)" (Sin bajo distinto, o C/C#, C/D...). El pad muestra `C/E`. Las pistas de bajo del ritmo (tabla Bass en SFF1, bit 7 "Bass on" de NTT en SFF2; campo nuevo `StyControl.bassOn`) cambian la fundamental por la nota del bajo; las demas notas de la linea no cambian. Las pistas de acordes no se tocan. El stop chord y la armonia ya usaban `chord.bass`.
+- **Revision del motor (punto 1 del plan):** la mascara `chordMute` (34 bits, bit n = tipo n) ya se evaluaba bien para los 34 tipos; `transposeNote` ya usaba `chord.chords` y las escalas de Ctb2 (melodica, armonica, natural, dorica): no se cambiaron. Si el ritmo no usa una escala, queda igual.
+- **Corregido:** `Chords.CBASES[18]` (dim7) era {0,3,6,8}; ahora {0,3,6,9}. Cambia un poco el sonido de dim7 en los ritmos que usen ese tipo.
+- Codificacion en preferencias: acorde con bajo = codigo + 10000*(bajo+1). Los codigos viejos se leen igual.
+- Cambio de la interfaz `KeyboardConnected.Host`: metodo nuevo `pianoShift()`.
+- Pruebas de escritorio en `tools/tests/` (`ChordShiftTest`: transporte, bajo, codificacion, piano; `pkg/.../BassSlashTest`: bajo distinto en transposeNote). Todas pasan; las del detector (Turno 5) siguen pasando.
+- No probado en dispositivo; compilado solo por CI.
+
 ## Registro de turnos
 
 ### Turno 2 - mpe6447@gmail.com - 2026-12-15
@@ -191,3 +203,10 @@ Pendiente / problemas conocidos: el Turno 1 no estaba en la rama (ultimo commit 
 CI: run 49645472953, commit af51970, D y M en verde (un solo job compila ambas variantes).
 No probado en dispositivo.
 
+### Turno 1 - mpe434269@gmail.com - 2026-12-16
+Tarea: acordes con bajo distinto (slash), transporte que conserva acordes, piano que transpone, stop chord con acordes transpuestos.
+Archivos nuevos: xmidi/util/ChordShift.java, tools/tests/ChordShiftTest.java, tools/tests/pkg/net/duceng/midi/BassSlashTest.java.
+Archivos tocados (y por que): xmidi/util/Chords.java (encode/decode con bajo; dim7 corregido), midi/StyControl.java y StyFile.java (campo bassOn), midi/StySection.java (transposeNote usa chord.bass en pistas de bajo), xmidi/Drums.java (base de 18 acordes, applyTonality/restoreChords/saveChords, dialogo "Bajo", piano transpuesto, acorde detectado transpuesto), xmidi/KeyboardConnected.java (Host.pianoShift y notas transpuestas).
+Decisiones de diseno: los pads = base transpuesta; la tonalidad sigue siendo 0..11 (el piano la ve como -5..+6). `Chords.Chord.bass` ya lo habia agregado el Turno 5; no se duplico. Con ACMP apagado o ritmo parado, el stop chord usa this.chord / el tag del pad, que ya estan transpuestos.
+Pendiente / problemas conocidos: el rango de TRANSPOSE es de una octava (0..11 en circulo), no -12..+12 como un Yamaha. En el modo Keyboard Connected las teclas de la zona de acordes se detectan tal cual y el acorde resultante es el que se transpone. No se muestra aparte la tonalidad con signo.
+No probado en dispositivo.

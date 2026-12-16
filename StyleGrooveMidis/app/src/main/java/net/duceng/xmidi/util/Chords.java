@@ -37,7 +37,7 @@ public class Chords {
         GCHORD_FINGERS = new byte[][]{new byte[]{0, 3, 3, 2, 0, 1, 0}, new byte[]{1, -1, 3, 2, 0, 1, 0}, new byte[]{0, -1, -1, 0, 2, 3, 2}, new byte[]{0, -1, -1, 1, 3, 4, 3}, new byte[]{0, 0, 2, 2, 1, 0, 0}, new byte[]{1, 0, 2, 2, 1, 0, 0}, new byte[]{2, 0, 2, 2, 1, 0, 0}, new byte[]{0, 3, 2, 0, 0, 0, 3}, new byte[]{1, 3, 2, 0, 0, 0, 3}, new byte[]{0, -1, 0, 2, 2, 2, 0}, new byte[]{1, -1, 0, 2, 2, 2, 0}, new byte[]{2, -1, 0, 2, 2, 2, 0}, new byte[]{3, -1, 0, 2, 2, 1, 0}, new byte[]{0, -1, 4, 2, 1, 2, -1}, new byte[]{0, -1, 0, 0, 2, 3, 1}, new byte[]{0, -1, -1, 1, 3, 4, 2}, bArr, new byte[]{1, 0, 2, 2, 0, 0, 0}, new byte[]{2, 0, 2, 2, 0, 0, 0}, new byte[]{3, 0, 2, 2, 0, 0, 0}, new byte[]{0, 4, 2, 1, 1, -1, -1}, new byte[]{0, 0, 0, 2, 2, 1, 0}, new byte[]{1, -1, 0, 2, 2, 1, 0}, new byte[]{2, -1, 0, 2, 2, 1, 0}, new byte[]{3, -1, 0, 2, 0, 2, 0}, new byte[]{0, -1, 4, 3, 4, 2, -1}, new byte[]{0, -1, -1, 0, 2, 1, 2}, new byte[]{0, -1, -1, 1, 3, 2, 3}, bArr2, new byte[]{1, 0, 2, 0, 1, 0, 0}, new byte[]{2, 0, 2, 0, 1, 0, 0}, new byte[]{0, 3, 2, 0, 0, 0, 1}, new byte[]{1, 3, -1, 0, 0, 0, 1}, new byte[]{0, -1, 0, 2, 0, 2, 0}, new byte[]{1, -1, 0, 2, 0, 2, 0}, new byte[]{2, -1, 0, 2, 0, 2, 0}, new byte[]{3, -1, 0, 2, 0, 1, 0}, new byte[]{4, -1, 0, 2, 0, 1, 0}, new byte[]{0, -1, -1, 0, 2, 1, 1}, new byte[]{0, -1, -1, 1, 3, 2, 2}, new byte[]{0, 0, 2, 2, 0, 3, 0}, bArr3, bArr4, bArr5, bArr6, new byte[]{0, -1, 0, 2, 0, 1, 0}, new byte[]{1, -1, 0, 2, 0, 1, 0}, new byte[]{2, -1, 0, 2, 0, 1, 0}};
         GCHORD_BASES = new byte[]{40, 45, 50, 55, 59, 64};
         CNAMES = new String[]{"Maj", "Maj6", "Maj7", "M7#11", "Madd9", "M7(9)", "M6(9)", "aug", "m", "m6", "m7", "m7b5", "m(9)", "m7(9)", "m7(11)", "mM7", "mM7(9)", "dim", "dim7", "7", "7sus", "7b5", "7(9)", "7(#11)", "7(13)", "7(b9)", "7(b13)", "7(#9)", "M7aug", "7aug", "1+8", "1+5", "sus4", "1+2+5"};
-        CBASES = new byte[][]{new byte[]{0, 4, 7}, new byte[]{0, 4, 7, 9}, new byte[]{0, 4, 7, 11}, new byte[]{0, 4, 7, 11, 18}, new byte[]{0, 4, 7, 14}, new byte[]{0, 4, 7, 11, 14}, new byte[]{0, 4, 7, 9, 14}, new byte[]{0, 4, 8}, new byte[]{0, 3, 7}, new byte[]{0, 3, 7, 9}, new byte[]{0, 3, 7, 10}, new byte[]{0, 3, 6, 10}, new byte[]{0, 3, 7, 14}, new byte[]{0, 3, 7, 10, 14}, new byte[]{0, 3, 7, 10, 17}, new byte[]{0, 3, 7, 11}, new byte[]{0, 3, 7, 11, 14}, new byte[]{0, 3, 6}, new byte[]{0, 3, 6, 8}, new byte[]{0, 4, 7, 10}, new byte[]{0, 5, 7, 10}, new byte[]{0, 4, 6, 10}, new byte[]{0, 4, 7, 10, 14}, new byte[]{0, 4, 7, 10, 18}, new byte[]{0, 4, 7, 10, 21}, new byte[]{0, 4, 7, 10, 13}, new byte[]{0, 4, 7, 10, 20}, new byte[]{0, 4, 7, 10, StySection.Phrase2}, new byte[]{0, 4, 8, 11}, new byte[]{0, 4, 8, 10}, new byte[]{0, 12}, new byte[]{0, 7}, new byte[]{0, 5, 7}, new byte[]{0, 2, 7}};
+        CBASES = new byte[][]{new byte[]{0, 4, 7}, new byte[]{0, 4, 7, 9}, new byte[]{0, 4, 7, 11}, new byte[]{0, 4, 7, 11, 18}, new byte[]{0, 4, 7, 14}, new byte[]{0, 4, 7, 11, 14}, new byte[]{0, 4, 7, 9, 14}, new byte[]{0, 4, 8}, new byte[]{0, 3, 7}, new byte[]{0, 3, 7, 9}, new byte[]{0, 3, 7, 10}, new byte[]{0, 3, 6, 10}, new byte[]{0, 3, 7, 14}, new byte[]{0, 3, 7, 10, 14}, new byte[]{0, 3, 7, 10, 17}, new byte[]{0, 3, 7, 11}, new byte[]{0, 3, 7, 11, 14}, new byte[]{0, 3, 6}, new byte[]{0, 3, 6, 9}, new byte[]{0, 4, 7, 10}, new byte[]{0, 5, 7, 10}, new byte[]{0, 4, 6, 10}, new byte[]{0, 4, 7, 10, 14}, new byte[]{0, 4, 7, 10, 18}, new byte[]{0, 4, 7, 10, 21}, new byte[]{0, 4, 7, 10, 13}, new byte[]{0, 4, 7, 10, 20}, new byte[]{0, 4, 7, 10, StySection.Phrase2}, new byte[]{0, 4, 8, 11}, new byte[]{0, 4, 8, 10}, new byte[]{0, 12}, new byte[]{0, 7}, new byte[]{0, 5, 7}, new byte[]{0, 2, 7}};
     }
 
     public class Chord {
@@ -110,14 +110,19 @@ public class Chords {
 
     /** Codigo para guardar en preferencias: id (+100*(tipo+1) si es un tipo extendido). */
     public static int encode(Chord c) {
-        return c.type >= 0 ? c.id % 12 + 100 * (c.type + 1) : c.id;
+        int base = c.type >= 0 ? c.id % 12 + 100 * (c.type + 1) : c.id;
+        return c.bass >= 0 ? base + 10000 * (c.bass + 1) : base; // +10000*(bajo+1) si es acorde con bajo (C/E)
     }
 
     public Chord decode(int code) {
-        if (code >= 100) {
-            return getChordTyped(code % 100, code / 100 - 1);
+        int bass = code >= 10000 ? code / 10000 - 1 : -1;
+        code %= 10000;
+        Chord c = code >= 100 ? getChordTyped(code % 100, code / 100 - 1) : getChord(code);
+        if (bass >= 0 && bass <= 11) {
+            c.bass = bass;
+            c.name = c.name + "/" + TONALITIES[bass];
         }
-        return getChord(code);
+        return c;
     }
 
     public Chord getChord(String name) {

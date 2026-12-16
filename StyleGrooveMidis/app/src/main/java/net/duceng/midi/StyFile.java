@@ -301,6 +301,7 @@ public class StyFile {
                 tgt.ntt = c[1];
                 if (!tgt.v2) {
                     tgt.noteTable = (byte) (c[1] & 0x7F);
+                    tgt.bassOn = (c[1] & 0x7F) == 3;
                 }
             }
         }

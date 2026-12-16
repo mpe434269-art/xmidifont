@@ -41,6 +41,7 @@ import net.duceng.xmidi.ui.Banners;
 import net.duceng.xmidi.ui.DialogSty;
 import net.duceng.xmidi.ui.Fx;
 import net.duceng.xmidi.ui.DialogTonality;
+import net.duceng.xmidi.util.ChordShift;
 import net.duceng.xmidi.util.Chords;
 import net.duceng.xmidi.util.Importer;
 import net.duceng.xmidi.util.OtsApplier;
@@ -66,6 +67,7 @@ import java.util.concurrent.ThreadFactory;
  */
 public class Drums extends BaseApp {
     private static final String PREF_CHORDS = "drums_chords18";
+    private static final String PREF_CHORDS_BASE = "drums_chords_base"; // acordes elegidos por el usuario (sin transporte)
     private static final String PREF_STY = "drums_sty_path";
     private static final String PREF_TONALITY = "drums_tonality";
     private static final String PREF_VOICE1 = "drums_voice1_on";
@@ -164,6 +166,8 @@ public class Drums extends BaseApp {
     private boolean autoFill = true;
     private boolean updatingUi = false;
     private int tonalityIndex = 0;
+    private final Chords.Chord[] baseChords = new Chords.Chord[18]; // Turno 1: acordes base; los pads = base transpuesta por tonalityIndex
+    private final ChordShift.NoteMap pianoMap = new ChordShift.NoteMap();
     private ArrayList<EventChannel> baseApplied = new ArrayList<EventChannel>();
 
     // ---- LEDs / parpadeo al compás
@@ -239,10 +243,10 @@ public class Drums extends BaseApp {
             Drums.this.lastKeyTime = android.os.SystemClock.uptimeMillis();
             if (val > 0) {
                 Drums.this.keysDown++;
-                Drums.this.rightHand.noteOn(note, val);
+                Drums.this.rightHand.noteOn(Drums.this.pianoMap.on(note, ChordShift.signed(Drums.this.tonalityIndex)), val);
             } else {
                 Drums.this.keysDown = Math.max(0, Drums.this.keysDown - 1);
-                Drums.this.rightHand.noteOff(note);
+                Drums.this.rightHand.noteOff(Drums.this.pianoMap.off(note));
             }
         }
     };
@@ -285,17 +289,8 @@ public class Drums extends BaseApp {
                             Drums.this.pickExtendedChord(Drums.this.chordLongBtn);
                             return true;
                         }
-                        Chords.Chord c = Drums.this.gChords.getChord(idx);
-                        Drums.this.setChordBtn(Drums.this.chordLongBtn, c);
-                        Drums.this.saveChords();
-                        if (Drums.this.chordLongBtn.isSelected()) {
-                            Drums.this.chord = c;
-                            if (Drums.this.engine != null) {
-                                Drums.this.engine.setChord(c);
-                            }
-                            Drums.this.applyHarmonyChord();
-                        }
                         Drums.this.dialogChordRef.dismiss();
+                        Drums.this.askBassThenApply(Drums.this.chordLongBtn, Drums.this.gChords.getChord(idx));
                         return true;
                     }
                 });
@@ -646,22 +641,7 @@ public class Drums extends BaseApp {
                     Drums.this.dialogTonalityRef.setOnSelectListener(new DialogTonality.OnSelectListener() {
                         @Override
                         public boolean onSelect(int id) {
-                            Chords.Chord[] chords = Drums.this.gChords.getGChords18(id);
-                            for (int i = 0; i < chords.length; i++) {
-                                Drums.this.setChordBtn(Drums.this.btnChords[i], chords[i]);
-                            }
-                            Drums.this.btnTonality.setText(chords[0].name);
-                            Drums.this.tonalityIndex = id;
-                            Drums.this.saveChords();
-                            for (int i = 0; i < Drums.this.btnChords.length; i++) {
-                                if (Drums.this.btnChords[i].isSelected()) {
-                                    Drums.this.chord = (Chords.Chord) Drums.this.btnChords[i].getTag();
-                                    if (Drums.this.engine != null) {
-                                        Drums.this.engine.setChord(Drums.this.chord);
-                                    }
-                                }
-                            }
-                            Drums.this.applyHarmonyChord();
+                            Drums.this.applyTonality(id);
                             Drums.this.dialogTonalityRef.dismiss();
                             return true;
                         }
@@ -1481,6 +1461,9 @@ public class Drums extends BaseApp {
             if (Drums.this.destroyed) {
                 return;
             }
+            if (Drums.this.tonalityIndex != 0) {
+                c = ChordShift.shift(Drums.this.gChords, c, Drums.this.tonalityIndex); // TRANSPOSE tambien mueve los acordes tocados
+            }
             Drums.this.chord = c;
             if (Drums.this.syncStart && !Drums.this.playing) {
                 Drums.this.handler.post(new Runnable() {
@@ -1497,6 +1480,11 @@ public class Drums extends BaseApp {
             }
             Drums.this.applyHarmonyChord();
             Drums.this.stopChordDown(c, true);
+        }
+
+        @Override
+        public int pianoShift() {
+            return ChordShift.signed(Drums.this.tonalityIndex);
         }
 
         @Override
@@ -1718,64 +1706,134 @@ public class Drums extends BaseApp {
                 new AlertDialog.Builder(Drums.this).setTitle("Tipo de acorde").setItems(Chords.CNAMES, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d2, int type) {
-                        Chords.Chord c = Drums.this.gChords.getChordTyped(r, type);
-                        Drums.this.setChordBtn(target, c);
-                        Drums.this.saveChords();
-                        if (target.isSelected()) {
-                            Drums.this.chord = c;
-                            if (Drums.this.engine != null) {
-                                Drums.this.engine.setChord(c);
-                            }
-                            Drums.this.applyHarmonyChord();
-                        }
+                        Drums.this.askBassThenApply(target, Drums.this.gChords.getChordTyped(r, type));
                     }
                 }).show();
             }
         }).show();
     }
 
+    /** Turno 1: el pad pasa a mostrar "c" (ya con el transporte actual); la base guarda c sin transporte. */
+    private void applyPadChord(Button target, Chords.Chord c) {
+        int idx = -1;
+        for (int i = 0; i < this.btnChords.length; i++) {
+            if (this.btnChords[i] == target) {
+                idx = i;
+            }
+        }
+        if (idx >= 0) {
+            this.baseChords[idx] = ChordShift.shift(this.gChords, c, -this.tonalityIndex);
+        }
+        setChordBtn(target, c);
+        saveChords();
+        if (target.isSelected()) {
+            this.chord = c;
+            if (this.engine != null) {
+                this.engine.setChord(c);
+            }
+            applyHarmonyChord();
+        }
+    }
+
+    /** Campo opcional "Bajo" (C/E): se pregunta despues de elegir el acorde; "Sin bajo distinto" lo deja normal. */
+    private void askBassThenApply(final Button target, final Chords.Chord c) {
+        final String[] items = new String[13];
+        items[0] = "Sin bajo distinto";
+        for (int i = 0; i < 12; i++) {
+            items[i + 1] = c.name + "/" + Chords.TONALITIES[i];
+        }
+        new AlertDialog.Builder(this).setTitle("Bajo (opcional)").setItems(items, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int which) {
+                Drums.this.applyPadChord(target, which == 0 ? c : ChordShift.withBass(Drums.this.gChords, c, which - 1));
+            }
+        }).setOnCancelListener(new DialogInterface.OnCancelListener() {
+            @Override
+            public void onCancel(DialogInterface d) {
+                Drums.this.applyPadChord(target, c);
+            }
+        }).show();
+    }
+
+    private void showBasePads() {
+        for (int i = 0; i < this.btnChords.length; i++) {
+            setChordBtn(this.btnChords[i], ChordShift.shift(this.gChords, this.baseChords[i], this.tonalityIndex));
+        }
+        this.btnTonality.setText(this.gChords.getGChords18(this.tonalityIndex)[0].name);
+    }
+
     private void saveChords() {
         StringBuilder sb = new StringBuilder();
+        StringBuilder sbBase = new StringBuilder();
         for (int i = 0; i < this.btnChords.length; i++) {
             Chords.Chord c = (Chords.Chord) this.btnChords[i].getTag();
-            if (c == null) {
+            if (c == null || this.baseChords[i] == null) {
                 return;
             }
             if (i > 0) {
                 sb.append(',');
+                sbBase.append(',');
             }
             sb.append(Chords.encode(c));
+            sbBase.append(Chords.encode(this.baseChords[i]));
         }
-        PreferenceManager.getDefaultSharedPreferences(this).edit().putString(PREF_CHORDS, sb.toString()).putInt(PREF_TONALITY, this.tonalityIndex).apply();
+        PreferenceManager.getDefaultSharedPreferences(this).edit().putString(PREF_CHORDS, sb.toString()).putString(PREF_CHORDS_BASE, sbBase.toString()).putInt(PREF_TONALITY, this.tonalityIndex).apply();
+    }
+
+    private Chords.Chord[] parseChordList(String saved) {
+        if (saved == null) {
+            return null;
+        }
+        String[] parts = saved.split(",");
+        if (parts.length != this.btnChords.length) {
+            return null;
+        }
+        try {
+            Chords.Chord[] out = new Chords.Chord[parts.length];
+            for (int i = 0; i < parts.length; i++) {
+                int code = Integer.parseInt(parts[i].trim());
+                int bass = code >= 10000 ? code / 10000 - 1 : -1;
+                int id = code % 10000;
+                if (code < 0 || bass > 11 || (id < 100 && id > 47) || (id >= 100 && (id % 100 > 11 || id / 100 - 1 > 33))) {
+                    return null;
+                }
+                out[i] = this.gChords.decode(code);
+            }
+            return out;
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private void restoreChords() {
         SharedPreferences pref = PreferenceManager.getDefaultSharedPreferences(this);
         this.tonalityIndex = Math.max(0, Math.min(11, pref.getInt(PREF_TONALITY, 0)));
-        Chords.Chord[] chords = this.gChords.getGChords18(this.tonalityIndex);
-        String saved = pref.getString(PREF_CHORDS, null);
-        if (saved != null) {
-            String[] parts = saved.split(",");
-            if (parts.length == this.btnChords.length) {
-                try {
-                    Chords.Chord[] restored = new Chords.Chord[parts.length];
-                    for (int i = 0; i < parts.length; i++) {
-                        int id = Integer.parseInt(parts[i].trim());
-                        if (id < 0 || (id < 100 && id > 47) || (id >= 100 && (id % 100 > 11 || id / 100 - 1 > 33))) {
-                            throw new NumberFormatException("acorde fuera de rango");
-                        }
-                        restored[i] = this.gChords.decode(id);
-                    }
-                    chords = restored;
-                } catch (RuntimeException e) {
-                    chords = this.gChords.getGChords18(this.tonalityIndex);
+        Chords.Chord[] shown = parseChordList(pref.getString(PREF_CHORDS, null));
+        Chords.Chord[] base = parseChordList(pref.getString(PREF_CHORDS_BASE, null));
+        if (base != null && shown != null) {
+            // la base solo vale si coincide con lo que se veia (un registro viejo trae solo los pads ya transpuestos)
+            for (int i = 0; i < base.length; i++) {
+                Chords.Chord t = ChordShift.shift(this.gChords, base[i], this.tonalityIndex);
+                if (Chords.encode(t) != Chords.encode(shown[i])) {
+                    base = null;
+                    break;
                 }
             }
         }
-        for (int i2 = 0; i2 < chords.length && i2 < this.btnChords.length; i2++) {
-            setChordBtn(this.btnChords[i2], chords[i2]);
+        if (base == null) {
+            if (shown != null) {
+                base = new Chords.Chord[shown.length];
+                for (int i = 0; i < shown.length; i++) {
+                    base[i] = ChordShift.shift(this.gChords, shown[i], -this.tonalityIndex);
+                }
+            } else {
+                base = this.gChords.getGChords18(0);
+            }
         }
-        this.btnTonality.setText(this.gChords.getGChords18(this.tonalityIndex)[0].name);
+        for (int i2 = 0; i2 < this.baseChords.length; i2++) {
+            this.baseChords[i2] = base[i2];
+        }
+        showBasePads();
         applyHarmonyChord();
     }
 
@@ -2685,12 +2743,8 @@ public class Drums extends BaseApp {
 
     private void applyTonality(int id) {
         id = ((id % 12) + 12) % 12;
-        Chords.Chord[] chords = this.gChords.getGChords18(id);
-        for (int i = 0; i < chords.length && i < this.btnChords.length; i++) {
-            setChordBtn(this.btnChords[i], chords[i]);
-        }
-        this.btnTonality.setText(chords[0].name);
         this.tonalityIndex = id;
+        showBasePads(); // los pads conservan tipo y bajo; solo cambia la raiz (la base no se toca)
         saveChords();
         for (int i = 0; i < this.btnChords.length; i++) {
             if (this.btnChords[i].isSelected()) {

@@ -27,6 +27,8 @@ public class StyControl {
     protected byte root;
     protected byte source;
     protected boolean v2;
+    /** Turno 1: la pista sigue el bajo distinto de un acorde C/E (SFF1: tabla Bass = 3; SFF2: bit 7 de NTT). */
+    protected boolean bassOn;
     protected int split1;
     protected int split2;
     protected StyControl[] subs;
@@ -62,6 +64,7 @@ public class StyControl {
             StyControl mid = this.subs[1];
             this.noteRule = mid.noteRule;
             this.noteTable = mid.noteTable;
+            this.bassOn = mid.bassOn;
             this.highkey = mid.highkey;
             this.lowLimit = mid.lowLimit;
             this.highLimit = mid.highLimit;
@@ -69,6 +72,7 @@ public class StyControl {
         } else if (v2 && data.length >= 28) {
             this.noteRule = data[22];
             this.noteTable = (byte) (data[23] & 0x7F);
+            this.bassOn = (data[23] & 0x80) != 0;
             this.highkey = data[24];
             this.lowLimit = data[25];
             this.highLimit = data[26];
@@ -76,6 +80,7 @@ public class StyControl {
         } else {
             this.noteRule = data[20];
             this.noteTable = data[21];
+            this.bassOn = data[21] == Bass;
             this.highkey = data[22];
             this.lowLimit = data[23];
             this.highLimit = data[24];
@@ -95,6 +100,7 @@ public class StyControl {
         this.chord = base.chord;
         this.noteRule = d[o];
         this.noteTable = (byte) (d[o + 1] & 0x7F);
+        this.bassOn = (d[o + 1] & 0x80) != 0;
         this.highkey = d[o + 2];
         this.lowLimit = d[o + 3];
         this.highLimit = d[o + 4];

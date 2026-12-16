@@ -359,6 +359,11 @@ public class StySection {
             }
         }
         int out = note + shift + delta;
+        if (sc.bassOn && chord.bass >= 0 && chord.bass != chord.root && ((((out - chord.root) % 12) + 12) % 12) == 0) {
+            // Acorde con bajo distinto (C/E): la pista de bajo cambia la fundamental por la nota del bajo, la mas cercana.
+            int d = ((((chord.bass - chord.root) % 12) + 12) % 12);
+            out += d > 6 ? d - 12 : d;
+        }
         int lo = sc.lowLimit & 255;
         int hi = sc.highLimit & 255;
         if (hi > 127) {
