@@ -19,7 +19,12 @@ public class AssemblyTest {
         Assembly.mix(b, "Main B", 11, 7, 55);
         ok(Assembly.value(b, "Main B", 11, 7, -1) == 55, "volumen");
         ok(Assembly.copy(b, a, "Main A", "Main B", new int[][]{{10, 9}}) == 0, "no mezcla bateria con melodia");
+        Assembly.voice(b, "Main B", 11, 0, 0, 48);
+        ok(Assembly.value(b, "Main B", 11, -1, -1) == 48, "cambiar voz");
         b.undo();
+        ok(Assembly.value(b, "Main B", 11, -1, -1) == 33, "un solo deshacer");
+        StyleProject e = StyleProject.createEmpty("Main B", 100, 4, 4, 1);
+        ok(Assembly.fill(e, a).size() == 1 && Assembly.notes(e, "Main A", 10).size() == 1, "rellenar");
         System.out.println("AssemblyTest OK");
     }
 }

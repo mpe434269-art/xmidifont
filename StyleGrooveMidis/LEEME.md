@@ -298,3 +298,10 @@ Decisiones: la voz se guarda al inicio de la seccion; al copiar Ctb2 a un SFF1 s
 Pendiente del Turno 3: selector de voces, tabla de origen, buscador, favoritos, rellenar secciones vacias, renombrar.
 CI: run 49922885625, commit 503ca1f, D y M verde.
 No probado en dispositivo.
+
+## Version 3.21 (Style Creator - Turno 3 completo y pulido)
+- Selector de voces por categorias con prueba de sonido y kits; renombrar canal; tabla de origen; buscador y favoritos; rellenar secciones vacias.
+- Pulido de turnos anteriores: la linea de tiempo muestra las notas de todas las pistas fuente (estilos Yamaha) y la voz sale con su nombre.
+- Nombres y origen se guardan en `<estilo>.sty.origen` (solo de la app).
+- Pendiente: progresion de acordes para Intro/Ending; seleccion por rectangulo; la vista previa principal no sigue los mutes del editor; editar en piano roll las capas extra.
+- No probado en dispositivo.

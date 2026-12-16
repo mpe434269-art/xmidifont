@@ -281,7 +281,7 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
             LinearLayout l1 = new LinearLayout(this);
             l1.setGravity(Gravity.CENTER_VERTICAL);
             StyleProject.ChannelSetup cs = project.getSetup(c);
-            TextView nm = label(StyleProject.CHANNEL_NAMES[c - StyleProject.FIRST_CH], 13, TEXT);
+            TextView nm = label(AssemblyUi.name(this, c), 13, TEXT);
             nm.setSingleLine(true);
             l1.addView(nm, lp(0, dp(40), 1));
             l1.addView(small("M", mute[c], new View.OnClickListener() { @Override public void onClick(View v) { mute[c] = !mute[c]; applyMutes(); refreshAll(); } }), lp(dp(44), dp(44), 0));
@@ -289,7 +289,9 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
             l1.addView(small("Fx", false, new View.OnClickListener() { @Override public void onClick(View v) { AssemblyUi.fx(StyleCreatorActivity.this, c); } }), lp(dp(44), dp(44), 0));
             l1.addView(small("\u22EE", false, new View.OnClickListener() { @Override public void onClick(View v) { channel = c; AssemblyUi.menu(StyleCreatorActivity.this, c); } }), lp(dp(44), dp(44), 0));
             left.addView(l1);
-            TextView voice = label("Voz: banco " + cs.bankMsb + "/" + cs.bankLsb + " \u00B7 programa " + (cs.program + 1) + "", 11, DIM);
+            TextView voice = label("Voz: " + AssemblyUi.voiceName(this, c) + "  \u25BE", 12, DIM);
+            voice.setMinHeight(dp(36));
+            voice.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { channel = c; AssemblyUi.voice(StyleCreatorActivity.this, c); } });
             voice.setSingleLine(true);
             left.addView(voice);
             LinearLayout l2 = new LinearLayout(this);
@@ -301,7 +303,7 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
             left.addView(l2);
             row.addView(left, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3));
 
-            NoteStrip strip = new NoteStrip(this, color, project.getNotes(section, c), project.getSectionBars(section) * barTicks, barTicks);
+            NoteStrip strip = new NoteStrip(this, color, Assembly.notes(project, section, c), project.getSectionBars(section) * barTicks, barTicks);
             row.addView(strip, lp(0, dp(100), 5));
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
             rp.setMargins(0, dp(3), 0, dp(3));
@@ -547,6 +549,7 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
         final byte[] data;
         try { data = project.toBytes(); } catch (Throwable t) { return; }
         final String nm = styleName;
+        AssemblyUi.info(project, draftFile(), true);
         io.execute(new Runnable() {
             @Override public void run() {
                 try {
@@ -604,6 +607,7 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
             StyleProject p = StyleProject.parse(b);
             if (p.sectionNames().isEmpty()) { toast("El archivo no tiene secciones"); return; }
             stopPreview();
+            AssemblyUi.info(p, f, false);
             project = p;
             styleName = forcedName != null ? forcedName : f.getName().replaceFirst("(?i)\\.sty$", "");
             section = p.hasSection("Main A") ? "Main A" : p.sectionNames().get(0);
@@ -640,6 +644,7 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
             FileOutputStream o = new FileOutputStream(f);
             try { o.write(data); } finally { o.close(); }
             savedFile = f;
+            AssemblyUi.info(project, f, true);
             dirty = false;
             PreferenceManager.getDefaultSharedPreferences(this).edit().putString(PREF_STY, f.getAbsolutePath()).apply();
             refreshAll();

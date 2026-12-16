@@ -73,7 +73,7 @@ public final class Assembly {
         StyleProject.Segment s = seg(p, sec);
         for (int c : src) {
             boolean own = false;
-            if (s != null && dest != 9) for (RawEvent e : s.events) if (e.tick == 0 && match(e, c, cc)) own = true;
+            if (s != null && (dest != 9 || cc < 0)) for (RawEvent e : s.events) if (e.tick == 0 && match(e, c, cc)) own = true;
             set(own ? s : p.setupSegment(), c, cc, v);
         }
     }
@@ -87,6 +87,39 @@ public final class Assembly {
             s.events.removeIf(e -> e.isNote() && e.ch() == ch);
         }
         s.raw = null;
+        p.info.remove(sec + "|" + dest);
+    }
+
+    /** Notas de todas las capas del canal (los .STY de Yamaha usan pistas fuente distintas de 8..15). */
+    public static List<StyleProject.Note> notes(StyleProject p, String sec, int dest) {
+        List<StyleProject.Note> out = new ArrayList<>();
+        for (int c : sources(p, sec, dest)) out.addAll(p.getNotes(sec, c));
+        return out;
+    }
+
+    public static void voice(StyleProject p, String sec, int dest, int msb, int lsb, int prog) {
+        mix(p, sec, dest, 0, msb);
+        mix(p, sec, dest, 32, lsb);
+        mix(p, sec, dest, -1, prog);
+        p.mergeUndo(3);
+    }
+
+    /** Copia de src las secciones que en dst no tienen notas. Un solo paso de deshacer. */
+    public static List<String> fill(StyleProject dst, StyleProject src) {
+        List<String> out = new ArrayList<>();
+        for (String sec : src.sectionNames()) {
+            boolean used = false;
+            List<int[]> pairs = new ArrayList<>();
+            for (int d = 8; d < 16; d++) {
+                used |= hasNotes(dst, sec, d);
+                if (hasNotes(src, sec, d)) pairs.add(new int[]{d, d});
+            }
+            if (used || pairs.isEmpty()) continue;
+            copy(dst, src, sec, sec, pairs.toArray(new int[0][]));
+            out.add(sec);
+        }
+        dst.mergeUndo(out.size());
+        return out;
     }
 
     /**

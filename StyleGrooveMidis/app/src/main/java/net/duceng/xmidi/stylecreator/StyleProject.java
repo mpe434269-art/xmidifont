@@ -63,7 +63,14 @@ public final class StyleProject {
         List<Segment> segs = new ArrayList<>();
         List<Casm.Chunk> trailer = new ArrayList<>();
         Casm casm;
+        java.util.TreeMap<String, String> info;
     }
+
+    /** Datos solo de la app: "seccion|canal" = origen, "n|canal" = nombre propio. Con deshacer. */
+    final java.util.TreeMap<String, String> info = new java.util.TreeMap<>();
+
+    /** Junta los ultimos n pasos de deshacer en uno. */
+    void mergeUndo(int n) { while (n-- > 1 && !undo.isEmpty()) undo.remove(undo.size() - 1); }
 
     // ---------- datos ----------
     int resolution = 480;
@@ -544,6 +551,7 @@ public final class StyleProject {
     private State snapshot() {
         State st = new State();
         st.resolution = resolution;
+        st.info = new java.util.TreeMap<>(info);
         for (Segment s : segs) st.segs.add(s.copy());
         for (Casm.Chunk c : trailer) st.trailer.add(c.copy());
         st.casm = casm == null ? null : casm.copy();
@@ -555,6 +563,7 @@ public final class StyleProject {
         segs.clear(); segs.addAll(st.segs);
         trailer.clear(); trailer.addAll(st.trailer);
         casm = st.casm;
+        info.clear(); info.putAll(st.info);
     }
 
     public boolean canUndo() { return !undo.isEmpty(); }
