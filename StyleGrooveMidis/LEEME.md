@@ -167,6 +167,12 @@ El boton M ahora cicla **Auto -> Manual (pads) -> Keyboard Connected -> Auto** (
 - Pruebas de escritorio en `tools/tests/` (`ChordShiftTest`: transporte, bajo, codificacion, piano; `pkg/.../BassSlashTest`: bajo distinto en transposeNote). Todas pasan; las del detector (Turno 5) siguen pasando.
 - No probado en dispositivo; compilado solo por CI.
 
+## Version 3.17 (cierre de pendientes de los turnos 2 y 5)
+
+- **Keyboard Connected:** el nombre del acorde detectado (por ejemplo `Dm7` o `C/E`) aparece en la pantallita naranja, junto al nombre de la seccion.
+- **OTS (Turno 2):** se probo `RICHY_CAMINO.STY` con `tools/ots_dump.py`: NO trae chunk OTSc (solo MTrk y CASM con Ctab), asi que el canal->parte y el ON/OFF siguen sin confirmar. Hace falta un .STY de un Yamaha reciente que si tenga OTS.
+- No probado en dispositivo; compilado solo por CI.
+
 ## Registro de turnos
 
 ### Turno 2 - mpe6447@gmail.com - 2026-12-15
@@ -210,4 +216,10 @@ Archivos tocados (y por que): xmidi/util/Chords.java (encode/decode con bajo; di
 Decisiones de diseno: los pads = base transpuesta; la tonalidad sigue siendo 0..11 (el piano la ve como -5..+6). `Chords.Chord.bass` ya lo habia agregado el Turno 5; no se duplico. Con ACMP apagado o ritmo parado, el stop chord usa this.chord / el tag del pad, que ya estan transpuestos.
 Pendiente / problemas conocidos: el rango de TRANSPOSE es de una octava (0..11 en circulo), no -12..+12 como un Yamaha. En el modo Keyboard Connected las teclas de la zona de acordes se detectan tal cual y el acorde resultante es el que se transpone. No se muestra aparte la tonalidad con signo.
 CI: run 49904989905, commit 2f38abf, D y M en verde (un solo job compila ambas variantes).
+No probado en dispositivo.
+
+### Cierre de turnos 2 y 5 - mpe434269@gmail.com - 2026-12-16
+Tarea: pendientes del Turno 5 (mostrar el acorde detectado) y del Turno 2 (confirmar OTS con un .STY real).
+Archivos tocados: xmidi/Drums.java (nombre del acorde en updateStylePanel; refresco al detectar acorde).
+Pendiente: OTS sigue sin confirmar; el .STY adjuntado (RICHY_CAMINO) no tiene OTSc.
 No probado en dispositivo.

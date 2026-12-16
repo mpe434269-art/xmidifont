@@ -1278,6 +1278,9 @@ public class Drums extends BaseApp {
             bpm = currentBpm();
         }
         String sec = this.curSec != null ? this.curSec : (this.armed != null ? this.armed : "");
+        if (this.kbMode && this.chord != null && this.chord.name != null) {
+            sec = sec + "  " + this.chord.name; // Keyboard Connected: nombre del acorde detectado en la pantallita
+        }
         String meter = "4/4";
         try {
             if (this.styFile != null) {
@@ -1465,6 +1468,12 @@ public class Drums extends BaseApp {
                 c = ChordShift.shift(Drums.this.gChords, c, Drums.this.tonalityIndex); // TRANSPOSE tambien mueve los acordes tocados
             }
             Drums.this.chord = c;
+            Drums.this.handler.post(new Runnable() {
+                @Override
+                public void run() {
+                    Drums.this.updateStylePanel(-1);
+                }
+            });
             if (Drums.this.syncStart && !Drums.this.playing) {
                 Drums.this.handler.post(new Runnable() {
                     @Override
