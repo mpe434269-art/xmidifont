@@ -175,6 +175,43 @@ El boton M ahora cicla **Auto -> Manual (pads) -> Keyboard Connected -> Auto** (
 - Prueba de escritorio: `tools/tests/pkg/net/duceng/midi/OtsRealTest.java` lee los 31 estilos: 124 OTS, 496 voces, todas se traducen con `YamahaVoices.toSynth`, Left siempre apagado. Sin fallas.
 - No probado en dispositivo; compilado solo por CI.
 
+## Version 3.18 (Style Creator - Turno 1: la base)
+
+- **Icono:** `ic_style_creator` (blanco, llave y destornillador) en `res/drawable-hdpi/xhdpi/xxhdpi`; boton `explorer_style_creator` en `action_explorer.xml`, justo despues del piano. Abre `stylecreator.StyleCreatorActivity` (conexion de 3 lineas en `Explorer.onActionClick`, mas la actividad en el manifiesto).
+- **Pantalla (horizontal, fondo oscuro):** arriba volver, nombre (toca para renombrar), selector de seccion (las 16: Intro A-C, Main A-D, Fill In AA/BB/CC/DD, Break (Fill In BA), Ending A-C; \u2713 existe, + se crea), pestanas Pistas / Editar / Ajustes, Guardar y ?. Centro: 8 pistas con color, nombre, voz (banco/programa, solo lectura), M, S, Fx (Proximamente), volumen, paneo y sus notas dibujadas. Abajo: inicio, grabar (Proximamente), play/stop, deshacer, rehacer, metronomo (Proximamente), tempo y acorde de prueba (por defecto CM7).
+- **Ajustes > Basico:** Nuevo estilo (vacio), Abrir .STY (copia), Guardar como, longitud en compases, compas, tempo, copiar seccion a..., vaciar notas, borrar seccion.
+- **Guardar seguro:** "Guardar como" pide nombre y nunca pisa un archivo existente (agrega " (2)"). Un .STY abierto nunca se pisa: se trabaja sobre una copia. Se guarda en la carpeta `sty` y queda como estilo de Ritmos (`drums_sty_path`). Borrador automatico en `files/stylecreator_draft.sty` tras cada cambio (Abrir > "Recuperar borrador").
+- **Vista previa:** `StylePreview` arma un `StyFile` con los mismos bytes que se guardarian y lo toca con `StyleEngine` (el mismo motor de Ritmos) con el acorde de prueba. Main A-D en bucle; Intro/Fill/Break/Ending suenan y siguen a Main A.
+
+### API del modelo (`net.duceng.xmidi.stylecreator`, Java puro sin Android)
+
+- `StyleProject.parse(byte[])` / `toBytes()` / `createEmpty(seccion, bpm, num, den, compases)`. Una pista MIDI formato 0 dividida en segmentos por marcador (preludio, SFF1, SInt, secciones) + bloques posteriores (CASM, OTSc, MDB y cualquier otro). Los segmentos que no se tocan se copian **byte por byte**; los bloques que no son CASM tambien. El CASM sin editar sale igual.
+- Secciones: `sectionNames()`, `hasSection`, `addSection(nombre, compases)` (se inserta en orden canonico y con CASM por defecto), `removeSection`, `copySection(de, a)` (notas + CASM), `clearSection`, `setSectionBars/getSectionBars`.
+- Tempo y compas: `getTempo/setTempo`, `getTimeSig/setTimeSig` ({num, den}); `barTicks()`, `getResolution()`.
+- Notas: `getNotes(seccion, canal)` -> `List<Note{tick, dur, key, vel}>`; `setNotes(seccion, canal, lista)` reemplaza solo las notas de ese canal (los CC y cambios de programa quedan). Canales de estilo 8..15 (`FIRST_CH`, `LAST_CH`); ticks relativos al inicio de la seccion.
+- Voz y mezcla por canal: `getSetup(canal)` / `setSetup(canal, ChannelSetup{bankMsb, bankLsb, program, volume, pan, reverb, chorus})`, guardados como CC 0/32/7/10/91/93 y cambio de programa en SInt.
+- CASM por canal: `getControl(seccion, canal)` (bytes de Ctab/Ctb2), `setControl(seccion, canal, ctab)` (si el CSEG se compartia con otras secciones, se separa solo para esa; se quita el Cntt de ese canal), `getCasm()` con `Casm.copySection/removeSection/sectionNames`, `Casm.defaultCtab(canal)` (igual que `StyControl.defaultFor`, 26 bytes), `ensureDefaultControls(seccion)`.
+- Deshacer/rehacer de 50 niveles: cada metodo que cambia algo guarda un paso; `undo()`, `redo()`, `canUndo()`, `canRedo()`.
+- Bajo nivel: `segments()`, `trailerChunks()`, `RawEvent` (evento crudo con tick relativo).
+- Cambiar algo en la pantalla: llamar `ctx.changed()` despues de modificar el proyecto (guarda borrador, refresca y reinicia la vista previa si esta sonando).
+
+### Para los otros turnos (donde enchufar)
+
+- `StyleCreatorPanels.register(TAB_EDIT | TAB_SETTINGS, "Titulo", ctx -> vista)` o `replaceComingSoon(tab, titulo, fabrica)`; la lista de "Proximamente" esta en `StyleCreatorActivity.registerPanels()` (Turno 2: grabar/piano roll/cuantizar; Turno 3: Assembly; Turno 4: Channel Edit, SFF Edit, Drum Setup y OTS). El panel recibe un `Ctx` con `project()`, `section()`, `channel()` (el canal elegido en Pistas), `changed()` y `toast()`.
+- El boton Fx de cada pista y el cambio de voz estan marcados Proximamente (Turno 3); el boton Grabar y Metronomo (Turno 2).
+- Guardar un Main nuevo: `ensureDefaultControls` ya deja un CASM por defecto (Rhythm = Root Fixed + Bypass, Bass = tabla Bass, Chord = Chord, Phrase = Melody, fuente CM7).
+
+### Ideas propias anotadas
+
+- El orden de secciones queda canonico al crear (como lo escribe Yamaha).
+- Borrador automatico y recuperacion desde Abrir.
+- Idea para despues: plantillas de estilo (Pop 8 beat, Ballad 16 beat, Waltz) que cree las secciones con compas y tempo ya puestos, y asistente "duplicar Main A como Main B-D".
+
+### Pruebas
+
+- `tools/tests/StyleCreatorTest.java` (54 comprobaciones): abrir y guardar sin cambios da los mismos bytes; secciones, tempo, compas y notas leidos; OTSc, MDB y un bloque desconocido iguales byte por byte tras editar; CASM sin tocar igual; separacion de CSEG compartido; estilo nuevo; orden de secciones; copiar y borrar secciones (con su CASM); deshacer y rehacer; voz/volumen/paneo; running status heredado a traves de un marcador; validacion con `javax.sound.midi` como lector independiente. Todas pasan (JDK 21).
+- No hay `.STY` reales en el repo (no se suben); falta probar con 2 o 3 estilos del paquete S670 en local.
+
 ## Registro de turnos
 
 ### Turno 2 - mpe6447@gmail.com - 2026-12-15
@@ -224,4 +261,13 @@ No probado en dispositivo.
 Tarea: pendientes del Turno 5 (mostrar el acorde detectado) y del Turno 2 (confirmar OTS con un .STY real).
 Archivos tocados: xmidi/Drums.java (nombre del acorde en updateStylePanel; refresco al detectar acorde).
 Pendiente: probar en el telefono con un estilo del zip S670 (cambiar Main A a Main B).
+No probado en dispositivo.
+
+### Style Creator - Turno 1 - mpe6447@gmail.com - 2026-12-16
+Tarea: base (icono, pantalla, modelo del estilo, abrir y guardar .STY, vista previa).
+Archivos nuevos: xmidi/stylecreator/{RawEvent, Casm, StyleProject, StyWriter, StylePreview, StyleCreatorPanels, StyleCreatorActivity}.java, res/drawable-hdpi|xhdpi|xxhdpi/ic_style_creator.png, tools/tests/StyleCreatorTest.java.
+Archivos tocados y por que: res/layout/action_explorer.xml (boton junto al piano), res/values/strings.xml (`style_creator`), AndroidManifest.xml (actividad), xmidi/Explorer.java (solo el `case` que abre la pantalla), tools/tests/LEEME.txt (como ejecutar la prueba).
+Decisiones: modelo y escritor propios en Java puro (StyFile depende de Android y descarta los bytes crudos); segmentos intactos se copian crudos para no perder nada; solo la primera pista (formato 0); StyFile/StyleEngine no se tocaron; la pantalla se arma por codigo (sin XML nuevo) y los turnos 2-4 enchufan paneles con `StyleCreatorPanels`.
+Pendiente para el siguiente: grabacion, piano roll, cuantizar y pads (Turno 2); selector de voces y Fx por pista (Turno 3); bucle exacto de Intro/Fill/Ending en la vista previa (hoy siguen a Main A); metronomo; probar con estilos S670 reales.
+CI: run 49919873970, commit aa30168, D y M verde (un solo job compila ambas variantes).
 No probado en dispositivo.
