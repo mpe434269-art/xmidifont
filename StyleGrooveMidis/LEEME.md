@@ -306,3 +306,39 @@ No probado en dispositivo.
 - Pendiente: progresion de acordes para Intro/Ending; seleccion por rectangulo; la vista previa principal no sigue los mutes del editor; editar en piano roll las capas extra.
 - No probado en dispositivo.
 - CI: run 49923671393, commit 75140db, D y M verde.
+
+## Version 3.22 (Style Creator - Turno 4: edicion avanzada y acabado)
+
+- **Editar > Channel Edit:** Groove (Original Beat detectado, Beat Converter 8/12/16, Swing A-E, Fine Push/Heavy), Dynamics (acento, expandir/comprimir, subir/bajar), Velocity (fijar, sumar, porcentaje, humanizar; por sonido y compases), Bar Copy, Bar Clear y Remove Event. Cada herramienta se puede aplicar a "este canal" o a "todos"; **Escuchar** toca una copia con el cambio y solo **Aplicar** modifica el estilo (un solo paso de deshacer, aunque sean 8 canales).
+- **Editar > SFF Edit:** Modo facil (Ritmo, Bajo, Acordes, Pad, Melodia, o todos los canales segun su papel) y Modo experto: Source Root y Source Chord, NTR (Root Trans, Root Fixed, Guitar), NTT (todas las de Ctb2, mas All Purpose / Stroke / Arpeggio para guitarra), NTT Bass, High Key, Note Limit (minimo una octava), RTR (6 reglas), tramos bajo/medio/alto de Ctb2. Probar toca el patron con un acorde de prueba elegido. Si el estilo era SFF1 y eliges Guitar o una escala nueva, se pasa a SFF2 (marcador y tabla Ctb2).
+- **Ajustes > Drum Setup:** cambiar instrumento (pasa las notas de un sonido a otro, en esta seccion o en todas) y volumen por sonido (escala la velocidad): ambos se oyen en la vista previa. Paneo, tono, filtro, reverb y chorus por sonido se guardan como sysex XG de Drum Setup dentro de SInt: **los lee un teclado Yamaha, la vista previa de la app NO los aplica** (el motor tiene un kit y un nivel por canal).
+- **Ajustes > One Touch Settings:** edita las 4 voces del teclado (Right 1, Right 2, Left, Right 3) de OTS 1-4: voz GM, ON/OFF, volumen, reverb, chorus. Solo cambia lo que se toca; el resto de cada pista OTS y las pistas no editadas quedan igual.
+- **Ajustes > Guia rapida** y textos de ayuda "?" actualizados. Ya no queda ningun "Proximamente" registrado.
+- **Pulido de turnos anteriores:** (1) `Casm.setControl` escribia siempre la etiqueta `Ctab`, tambien para tablas Ctb2 (SFF2); ahora usa `Ctb2` si la tabla tiene 40 bytes o mas (el teclado habria rechazado el archivo). (2) `StyleProject.batch(Runnable)` agrupa varios cambios en un solo paso de deshacer.
+
+### Archivos y API del Turno 4 (`net.duceng.xmidi.stylecreator`, logica en Java puro)
+
+- `ChannelEdit`: `detectBeat`, `beatConvert`, `swing`, `fine`, `accent`, `expandCompress`, `boostCut`, `velocity`, `humanize`, `barCopy`, `barCopyRange`, `barClear`, `removeEvent`. Siempre devuelven listas nuevas.
+- `SffEdit`: lee y escribe tablas Ctab/Ctb2 (`part`, `setPart`, `setAllParts`, `setSource`, `toV2`, `easy`, `describe`). Los bytes que no se editan (nombre, mutes, rasgos especiales, 7 bytes finales de Ctb2) quedan iguales.
+- `DrumSetup`: `changeInstrument`, `level`, `keysUsed` y sysex `F0 43 10 4C 30 nn pp dd F7` (`get`, `set`, `clear`).
+- `OtsWriter`: `create`, `setPart`, `trackCount`; `StyleProject.getOtsBody/setOtsBody/getOts`.
+- `Turn4Ui` (Android): las pantallas.
+- Motor: `StySection.GUITAR_ALL_PURPOSE_FOLLOWS_CHORD` (apagado por defecto). Con NTR = Guitar y NTT = All Purpose (valor 0) el motor dejaba las notas sin transponer; el Style Creator lo enciende solo mientras esta abierto, asi la pantalla de Ritmos suena igual que antes. Decidir despues si se enciende tambien alli.
+
+### Decisiones y limites (a decir con la verdad)
+
+- Las formulas de Swing A-E, Push/Heavy y los acentos son interpretacion propia (Yamaha no publica sus numeros). Swing D es exactamente el tresillo.
+- Beat Converter: dentro de cada negra la posicion se reescala; la corchea de fuera de 8 beat pasa al tercer tresillo de 12 beat (shuffle).
+- RTR y la forma exacta de Stroke / Arpeggio los interpreta el teclado; la vista previa de la app trata Stroke y Arpeggio como transposicion a acorde.
+- No pude probar con estilos Yamaha reales en este turno (no hay .STY en el repo). Falta abrir 2 o 3 estilos del paquete S670, cambiar NTT/NTR y compararlos en un teclado.
+- Idea propia: "Todos los canales segun su papel" en el modo facil, deteccion del Original Beat, humanizar velocidades y copiar un compas sobre un rango de compases.
+- Pendiente: Play Root / Play Chord exactos como el Genos (hoy se prueba el patron completo con un acorde); plantillas de estilo (Pop 8 beat, Ballad 16 beat, Waltz) y asistente "duplicar Main A como B-D" (ideas del Turno 1, no hechas); progresion de acordes para Intro y Ending; seleccion por rectangulo en el piano roll.
+
+### Style Creator - Turno 4 - rookieleonel@gmail.com - 2026-12-16
+Tarea: Channel Edit, SFF Edit, Drum Setup, One Touch Settings y acabado.
+Archivos nuevos: stylecreator/{ChannelEdit, SffEdit, DrumSetup, OtsWriter, Turn4Ui}.java, tools/tests/Turn4Test.java.
+Archivos tocados y por que: Casm.java (etiqueta Ctb2), StyleProject.java (batch, OTS), StyleCreatorActivity.java (registrar paneles, parar vista previa, interruptor de guitarra, ayudas), midi/StySection.java (interruptor de guitarra, apagado por defecto), tools/tests/LEEME.txt.
+Decisiones: ver arriba. La edicion de notas actua sobre los canales fuente que alimentan el canal elegido (estilos Yamaha pueden tener varios).
+Pendiente para el siguiente: probar en teclado Yamaha y con estilos S670 reales; ver los puntos "Pendiente" de arriba.
+CI: etapa 1 run 49927582773 (commit f9968c5) y etapa 2 run 49928203522 (commit 58b1d5c): D y M verde.
+No probado en dispositivo.

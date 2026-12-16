@@ -3,3 +3,4 @@ Detector de acordes:  javac -d out -sourcepath STUBS:../../app/src/main/java ../
 STUBS = carpeta con android/util/Log, SparseArray y SparseIntArray vacios (Chords importa StySection).
 Analizador MIDI:      javac -d out ../../app/src/main/java/net/duceng/midi/MidiInParser.java MidiInParserTest.java && java -cp out MidiInParserTest
 Style Creator (Turno 1 de ese plan): javac -d out ../../app/src/main/java/net/duceng/xmidi/stylecreator/*.java StyleCreatorTest.java && java -cp out StyleCreatorTest
+Turno 4 del Style Creator: javac -d out -sourcepath ../../app/src/main/java ../../app/src/main/java/net/duceng/xmidi/stylecreator/{RawEvent,Casm,StyleProject,StyWriter,NoteTools,ChannelEdit,SffEdit,DrumSetup,OtsWriter}.java Turn4Test.java && java -cp out Turn4Test
