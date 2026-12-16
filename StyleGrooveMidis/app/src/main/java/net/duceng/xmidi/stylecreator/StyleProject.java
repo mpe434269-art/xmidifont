@@ -302,7 +302,17 @@ public final class StyleProject {
         segs.add(pos, s);
     }
 
+    private int batchDepth = 0;
+
+    /** Turno 4: agrupa varios cambios en un solo paso de deshacer (por ejemplo "todos los canales"). */
+    public void batch(Runnable r) {
+        if (batchDepth == 0) edit();
+        batchDepth++;
+        try { r.run(); } finally { batchDepth--; }
+    }
+
     void edit() {
+        if (batchDepth > 0) return;
         undo.add(snapshot());
         if (undo.size() > MAX_UNDO) undo.remove(0);
         redo.clear();
@@ -579,5 +589,26 @@ public final class StyleProject {
         if (redo.isEmpty()) return;
         undo.add(snapshot());
         restore(redo.remove(redo.size() - 1));
+    }
+
+    // ---------- One Touch Settings (Turno 4) ----------
+    /** Cuerpo del bloque OTSc, o null si el estilo no tiene. */
+    public byte[] getOtsBody() {
+        for (Casm.Chunk c : trailer) if (c.tag.equals("OTSc")) return c.data.clone();
+        return null;
+    }
+
+    /** Guarda el cuerpo de OTSc (un paso de deshacer). Lo demas del trailer no se toca. */
+    public void setOtsBody(byte[] body) {
+        edit();
+        for (Casm.Chunk c : trailer) if (c.tag.equals("OTSc")) { c.data = body.clone(); return; }
+        int pos = trailer.size();
+        for (int i = 0; i < trailer.size(); i++) if (trailer.get(i).tag.equals("CASM")) pos = i + 1;
+        trailer.add(pos, new Casm.Chunk("OTSc", body.clone()));
+    }
+
+    public java.util.List<net.duceng.midi.OtsReader.Ots> getOts() {
+        byte[] b = getOtsBody();
+        return b == null ? new ArrayList<>() : net.duceng.midi.OtsReader.parse(b, 0, b.length);
     }
 }

@@ -206,7 +206,8 @@ public final class Casm {
                 if (t.equals("Sdec") || t.equals("Ctab") || t.equals("Ctb2")) insertAt = k + 1;
             }
         }
-        cs.chunks.add(Math.min(insertAt, cs.chunks.size()), new Chunk("Ctab", ctab.clone()));
+        // Ctb2 (SFF2) tiene al menos 40 bytes; Ctab (SFF1) 26 o 31 con rasgo especial. La etiqueta debe coincidir con el contenido.
+        cs.chunks.add(Math.min(insertAt, cs.chunks.size()), new Chunk(ctab.length >= 40 ? "Ctb2" : "Ctab", ctab.clone()));
     }
 
     public void removeSection(String name) {
