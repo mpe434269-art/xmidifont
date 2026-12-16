@@ -6,8 +6,8 @@ import net.duceng.xsynth.Synth;
 
 /**
  * Aplica un One Touch Setting del estilo (OtsReader.Ots) a las voces del teclado: Right 1, Right 2, Right 3 y Left.
- * Solo cambia voz, volumen, paneo, reverb y chorus de esos 4 canales. NO cambia el ON/OFF de las partes ni nada
- * de la bateria o el ritmo. Antes de aplicar el primer OTS guarda las voces del usuario para poder volver a ellas.
+ * Cambia voz, volumen, paneo, reverb y chorus de esos 4 canales y el ON/OFF de Right 1-3 (Left lo decide el usuario).
+ * No toca la bateria ni el ritmo. Antes de aplicar el primer OTS guarda las voces del usuario para poder volver a ellas.
  */
 public final class OtsApplier {
     public static final String K_LINK = "x_ots_link";
@@ -32,6 +32,9 @@ public final class OtsApplier {
 
     public interface Callback {
         void voicesChanged();
+
+        /** ON/OFF que pide el OTS, en el orden {Right1, Right2, Left, Right3}: 1 = encender, 0 = apagar, -1 = no tocar. */
+        void partsOnOff(int[] on);
     }
 
     private Callback callback;
@@ -110,6 +113,20 @@ public final class OtsApplier {
         }
         if (changed && this.callback != null) {
             this.callback.voicesChanged();
+        }
+        if (this.callback != null) {
+            try {
+                int[] on = new int[OTS_CHANS.length];
+                boolean any = false;
+                for (int i = 0; i < on.length; i++) {
+                    on[i] = ots.part(OTS_CHANS[i]).on;
+                    any |= on[i] >= 0;
+                }
+                if (any) {
+                    this.callback.partsOnOff(on);
+                }
+            } catch (RuntimeException ignored) {
+            }
         }
         return changed;
     }

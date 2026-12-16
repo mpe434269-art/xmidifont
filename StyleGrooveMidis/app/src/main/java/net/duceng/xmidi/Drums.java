@@ -350,6 +350,17 @@ public class Drums extends BaseApp {
             public void voicesChanged() {
                 Drums.this.updateVoiceUi();
             }
+
+            @Override
+            public void partsOnOff(int[] on) {
+                // orden {Right1, Right2, Left, Right3} -> celdas 1, 2, (Left no se toca), 3
+                int[] cells = {1, 2, -1, 3};
+                for (int i = 0; i < on.length && i < cells.length; i++) {
+                    if (cells[i] > 0 && on[i] >= 0 && Drums.this.cellOn(cells[i]) != (on[i] == 1)) {
+                        Drums.this.toggleCell(cells[i]);
+                    }
+                }
+            }
         });
         this.title.setText(R.string.drums);
         this.bPreset = this.title;

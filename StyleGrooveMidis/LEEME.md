@@ -170,7 +170,9 @@ El boton M ahora cicla **Auto -> Manual (pads) -> Keyboard Connected -> Auto** (
 ## Version 3.17 (cierre de pendientes de los turnos 2 y 5)
 
 - **Keyboard Connected:** el nombre del acorde detectado (por ejemplo `Dm7` o `C/E`) aparece en la pantallita naranja, junto al nombre de la seccion.
-- **OTS (Turno 2):** se probo `RICHY_CAMINO.STY` con `tools/ots_dump.py`: NO trae chunk OTSc (solo MTrk y CASM con Ctab), asi que el canal->parte y el ON/OFF siguen sin confirmar. Hace falta un .STY de un Yamaha reciente que si tenga OTS.
+- **OTS confirmado con estilos reales (Turno 2):** `RICHY_CAMINO.STY` y `JUB_PENTECOSTAL.T567.sty` no traen OTSc, pero los 31 estilos de "S670Styles for PSR-SX600" si (4 OTS cada uno). Resultado: canal 1 = Right 1, 2 = Right 2, 3 = Left, 4 = Right 3 (correcto tal como estaba). Left viene siempre apagado y Right 3 trae una voz fija sin usar.
+- **ON/OFF de partes (nuevo):** el sysex `F0 43 73 01 50 08 <parte> 00 <7F|00> F7` da el ON/OFF de cada parte (7F = encendida). `OtsReader.Part.on` lo lee. Al elegir Main A-D con OTS Link activo, se enciende o apaga Right 1, 2 y 3 segun el estilo. Left NO se toca (la decide el usuario, por el punto de division y el ACMP).
+- Prueba de escritorio: `tools/tests/pkg/net/duceng/midi/OtsRealTest.java` lee los 31 estilos: 124 OTS, 496 voces, todas se traducen con `YamahaVoices.toSynth`, Left siempre apagado. Sin fallas.
 - No probado en dispositivo; compilado solo por CI.
 
 ## Registro de turnos
@@ -221,5 +223,5 @@ No probado en dispositivo.
 ### Cierre de turnos 2 y 5 - mpe434269@gmail.com - 2026-12-16
 Tarea: pendientes del Turno 5 (mostrar el acorde detectado) y del Turno 2 (confirmar OTS con un .STY real).
 Archivos tocados: xmidi/Drums.java (nombre del acorde en updateStylePanel; refresco al detectar acorde).
-Pendiente: OTS sigue sin confirmar; el .STY adjuntado (RICHY_CAMINO) no tiene OTSc.
+Pendiente: probar en el telefono con un estilo del zip S670 (cambiar Main A a Main B).
 No probado en dispositivo.

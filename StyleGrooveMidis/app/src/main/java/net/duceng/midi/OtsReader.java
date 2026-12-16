@@ -11,9 +11,9 @@ import java.util.List;
  * programa, volumen, paneo, reverb, chorus por canal) no esta documentado con detalle, asi que este lector
  * es tolerante: se queda con el ultimo valor de cada parametro por canal y nunca lanza excepciones.
  *
- * Canal MIDI de la pista OTS -> parte del teclado. Ver {@link #CH_RIGHT1} etc. Esta asignacion sale de lo
- * que se sabe del grabador OTS de Yamaha (Right1 = canal 1, Right2 = 2, Left = 3, Right3 = 4) y esta SIN
- * CONFIRMAR con archivos reales: se cambia en un solo lugar y {@code tools/ots_dump.py} sirve para verificarla.
+ * Canal MIDI de la pista OTS -> parte del teclado. Ver {@link #CH_RIGHT1} etc. (Right1 = canal 1, Right2 = 2,
+ * Left = 3, Right3 = 4). CONFIRMADO con 31 estilos reales de PSR-SX600: el canal 3 (Left) siempre viene apagado y el 4
+ * (Right3) con la voz fija 'prog 4', y el sysex 43 73 01 50 08 pp 00 vv da el ON/OFF de cada parte.
  */
 public final class OtsReader {
     /** Canales 0-based de la pista OTS para cada parte. */
@@ -31,6 +31,8 @@ public final class OtsReader {
         public int pan = -1;
         public int reverb = -1;
         public int chorus = -1;
+        /** ON/OFF de la parte (sysex Yamaha 43 73 01 50 08 pp 00 vv): 1 = encendida, 0 = apagada, -1 = no definido. */
+        public int on = -1;
 
         /** true si el OTS define una voz para este canal. */
         public boolean hasVoice() {
@@ -145,6 +147,16 @@ public final class OtsReader {
                 }
                 if (st == 0xF0 || st == 0xF7) { // sysex
                     int[] len = vlq(b, p + 1, end);
+                    int ds = len[1];
+                    // Confirmado con estilos reales (PSR-SX600): F0 43 73 01 50 08 <parte> 00 <7F|00> = parte ON/OFF
+                    if (len[0] >= 8 && ds + 8 <= end && (b[ds] & 255) == 0x43 && (b[ds + 1] & 255) == 0x73
+                            && (b[ds + 2] & 255) == 0x01 && (b[ds + 3] & 255) == 0x50 && (b[ds + 4] & 255) == 0x08
+                            && (b[ds + 6] & 255) == 0x00) {
+                        int part = b[ds + 5] & 255;
+                        if (part < 16) {
+                            ots.ch[part].on = (b[ds + 7] & 255) >= 0x40 ? 1 : 0;
+                        }
+                    }
                     p = len[1] + len[0];
                     continue;
                 }
