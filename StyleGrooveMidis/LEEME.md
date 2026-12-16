@@ -282,6 +282,6 @@ Archivos nuevos: xmidi/stylecreator/{NoteTools, NoteEditor, LoopPlayer, PianoKey
 Archivos tocados y por que: StyleCreatorActivity.java (panel del Turno 2, botones Grabar y Metronomo, cierre del editor), StyleCreatorPanels.java (Ctx: synth() y stopPlayback()), StylePreview.java (metronomo).
 Decisiones: el editor es una pantalla completa (Dialog) con su propio bucle que toca las notas como estan escritas (CM7); cada toma es un solo paso de deshacer; cuantizar mueve solo el inicio de las notas.
 Pendiente para el siguiente: progresion de acordes para Intro/Ending; seleccion por rectangulo; la vista previa de la pantalla principal no sigue los mutes del editor.
-CI: (ver abajo)
+CI: run 49921659394, commit ba08b8e, D y M verde (un solo job compila ambas variantes).
 No probado en dispositivo.
 
