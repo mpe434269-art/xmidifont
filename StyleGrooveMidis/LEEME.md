@@ -296,5 +296,5 @@ Archivos nuevos: stylecreator/{Assembly, AssemblyUi}.java, tools/tests/AssemblyT
 Archivos tocados y por que: Casm.java (leer/quitar/anadir tablas por pista), StyleProject.java (3 metodos pasan a visibilidad de paquete), StyleCreatorActivity.java (panel, Fx, menu, volumen/paneo por seccion).
 Decisiones: la voz se guarda al inicio de la seccion; al copiar Ctb2 a un SFF1 se marca como SFF2 (sin probar en teclado Yamaha); Rhythm 2 comparte volumen/paneo en todo el estilo.
 Pendiente del Turno 3: selector de voces, tabla de origen, buscador, favoritos, rellenar secciones vacias, renombrar.
-CI: ver Actions. D y M.
+CI: run 49922885625, commit 503ca1f, D y M verde.
 No probado en dispositivo.
