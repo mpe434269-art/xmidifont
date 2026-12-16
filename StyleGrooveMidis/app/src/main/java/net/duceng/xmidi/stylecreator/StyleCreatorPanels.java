@@ -23,6 +23,9 @@ public final class StyleCreatorPanels {
         void changed();
         void toast(String msg);
         android.content.Context context();
+        net.duceng.xsynth.Synth synth();
+        /** Para la vista previa (antes de abrir un editor propio). */
+        void stopPlayback();
     }
 
     public interface Factory {

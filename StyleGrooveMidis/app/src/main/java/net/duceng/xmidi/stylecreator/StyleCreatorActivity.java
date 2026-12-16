@@ -70,7 +70,23 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
     private static synchronized void registerPanels() {
         if (registered) return;
         registered = true;
-        StyleCreatorPanels.comingSoon(StyleCreatorPanels.TAB_EDIT, "Grabar, piano roll y cuantizar", "Turno 2");
+        StyleCreatorPanels.register(StyleCreatorPanels.TAB_EDIT, "Grabar y editar notas", new StyleCreatorPanels.Factory() {
+            @Override public View create(final StyleCreatorPanels.Ctx c) {
+                LinearLayout r = new LinearLayout(c.context());
+                String[] names = {"\u25CF Grabar", "Piano roll", "Pasos", "Cuantizar"};
+                for (int i = 0; i < names.length; i++) {
+                    final int t = i;
+                    Button b = new Button(c.context());
+                    b.setText(names[i]);
+                    b.setAllCaps(false);
+                    b.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) { NoteEditor.show((Activity) c.context(), c, t); }
+                    });
+                    r.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
+                }
+                return r;
+            }
+        });
         StyleCreatorPanels.comingSoon(StyleCreatorPanels.TAB_EDIT, "Assembly (canales de otros ritmos)", "Turno 3");
         StyleCreatorPanels.comingSoon(StyleCreatorPanels.TAB_EDIT, "Channel Edit (Groove, Dynamics, Velocity)", "Turno 4");
         StyleCreatorPanels.comingSoon(StyleCreatorPanels.TAB_EDIT, "SFF Edit (Source, NTR, NTT, RTR)", "Turno 4");
@@ -92,10 +108,12 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
 
     @Override protected void onPause() {
         super.onPause();
+        NoteEditor.pause();
         stopPreview();
     }
 
     @Override protected void onDestroy() {
+        NoteEditor.close();
         stopPreview();
         for (int c = 8; c < 16; c++) synth.setMute(c, false);
         io.shutdown();
@@ -121,6 +139,8 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
     @Override public String section() { return section; }
     @Override public int channel() { return channel; }
     @Override public Context context() { return this; }
+    @Override public Synth synth() { return synth; }
+    @Override public void stopPlayback() { stopPreview(); refreshAll(); }
     @Override public void toast(String m) { Toast.makeText(this, m, Toast.LENGTH_SHORT).show(); }
 
     @Override public void changed() {
@@ -198,14 +218,18 @@ public class StyleCreatorActivity extends Activity implements StyleCreatorPanels
         bottom.setOrientation(LinearLayout.HORIZONTAL);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
         bottom.addView(btn("\u2302", new View.OnClickListener() { @Override public void onClick(View v) { onBackPressed(); } }), lp(dp(52), dp(52), 0));
-        bottom.addView(btn("\u25CF", new View.OnClickListener() { @Override public void onClick(View v) { toast("Grabar: Pr\u00F3ximamente (Turno 2)"); } }), lp(dp(52), dp(52), 0));
+        bottom.addView(btn("\u25CF", new View.OnClickListener() { @Override public void onClick(View v) { NoteEditor.show(StyleCreatorActivity.this, StyleCreatorActivity.this, NoteEditor.REC); } }), lp(dp(52), dp(52), 0));
         btnPlay = btn("\u25B6", new View.OnClickListener() { @Override public void onClick(View v) { togglePlay(); } });
         bottom.addView(btnPlay, lp(dp(64), dp(52), 0));
         btnUndo = btn("\u21B6", new View.OnClickListener() { @Override public void onClick(View v) { project.undo(); changed(); } });
         bottom.addView(btnUndo, lp(dp(52), dp(52), 0));
         btnRedo = btn("\u21B7", new View.OnClickListener() { @Override public void onClick(View v) { project.redo(); changed(); } });
         bottom.addView(btnRedo, lp(dp(52), dp(52), 0));
-        bottom.addView(btn("Metr\u00F3nomo", new View.OnClickListener() { @Override public void onClick(View v) { toast("Metr\u00F3nomo: Pr\u00F3ximamente (Turno 2)"); } }), lp(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52), 0));
+        bottom.addView(btn("Metr\u00F3nomo", new View.OnClickListener() { @Override public void onClick(View v) {
+            preview.metronome = !preview.metronome;
+            toast(preview.metronome ? "Metr\u00F3nomo activado" : "Metr\u00F3nomo apagado");
+            if (preview.isPlaying()) startPreview();
+        } }), lp(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52), 0));
         btnTempo = btn("120", new View.OnClickListener() { @Override public void onClick(View v) { tempoDialog(); } });
         bottom.addView(btnTempo, lp(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52), 0));
         View sp = new View(this);

@@ -19,6 +19,7 @@ public final class StylePreview {
     private volatile boolean playing;
     private int root = 0, type = 2; // CM7 por defecto
     private int mpqn = 500000;
+    volatile boolean metronome;
 
     public StylePreview(Synth synth) { this.synth = synth; }
 
@@ -67,6 +68,7 @@ public final class StylePreview {
                 @Override public void onStopped() { playing = false; }
             });
             engine.setChord(chord());
+            if (metronome) engine.setMetronome(true, 76, 77, 100);
             String after = null;
             if (!section.startsWith("Main") && sf.containsSection("Main A")) after = "Main A";
             playing = true;

@@ -212,6 +212,10 @@ El boton M ahora cicla **Auto -> Manual (pads) -> Keyboard Connected -> Auto** (
 - `tools/tests/StyleCreatorTest.java` (54 comprobaciones): abrir y guardar sin cambios da los mismos bytes; secciones, tempo, compas y notas leidos; OTSc, MDB y un bloque desconocido iguales byte por byte tras editar; CASM sin tocar igual; separacion de CSEG compartido; estilo nuevo; orden de secciones; copiar y borrar secciones (con su CASM); deshacer y rehacer; voz/volumen/paneo; running status heredado a traves de un marcador; validacion con `javax.sound.midi` como lector independiente. Todas pasan (JDK 21).
 - No hay `.STY` reales en el repo (no se suben); falta probar con 2 o 3 estilos del paquete S670 en local.
 
+## Version 3.19
+
+Style Creator: grabar en bucle (piano, pads y teclado MIDI), paso a paso, caja de ritmos, piano roll y cuantizar.
+
 ## Registro de turnos
 
 ### Turno 2 - mpe6447@gmail.com - 2026-12-15
@@ -271,3 +275,13 @@ Decisiones: modelo y escritor propios en Java puro (StyFile depende de Android y
 Pendiente para el siguiente: grabacion, piano roll, cuantizar y pads (Turno 2); selector de voces y Fx por pista (Turno 3); bucle exacto de Intro/Fill/Ending en la vista previa (hoy siguen a Main A); metronomo; probar con estilos S670 reales.
 CI: run 49919873970, commit aa30168, D y M verde (un solo job compila ambas variantes).
 No probado en dispositivo.
+
+### Style Creator - Turno 2 - isaiasquinonez912@gmail.com - 2026-12-16
+Tarea: grabacion y edicion de notas.
+Archivos nuevos: xmidi/stylecreator/{NoteTools, NoteEditor, LoopPlayer, PianoKeysView, GridView}.java, tools/tests/NoteToolsTest.java.
+Archivos tocados y por que: StyleCreatorActivity.java (panel del Turno 2, botones Grabar y Metronomo, cierre del editor), StyleCreatorPanels.java (Ctx: synth() y stopPlayback()), StylePreview.java (metronomo).
+Decisiones: el editor es una pantalla completa (Dialog) con su propio bucle que toca las notas como estan escritas (CM7); cada toma es un solo paso de deshacer; cuantizar mueve solo el inicio de las notas.
+Pendiente para el siguiente: progresion de acordes para Intro/Ending; seleccion por rectangulo; la vista previa de la pantalla principal no sigue los mutes del editor.
+CI: (ver abajo)
+No probado en dispositivo.
+
