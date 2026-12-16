@@ -58,6 +58,11 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="smallestScreenSize|screenSize|screenLayout|orientation|keyboardHidden"/>
         <activity
+            android:name="net.duceng.xmidi.stylecreator.StyleCreatorActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="smallestScreenSize|screenSize|screenLayout|orientation|keyboardHidden"/>
+        <activity
             android:name="net.duceng.xmidi.Metronome"
             android:exported="false"
             android:screenOrientation="sensorLandscape"

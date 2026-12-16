@@ -212,6 +212,9 @@ public class Explorer extends Base {
                 Intent intent = new Intent(this, (Class<?>) Keyboard.class);
                 startActivity(intent);
                 break;
+            case R.id.explorer_style_creator:
+                startActivity(new Intent(this, (Class<?>) net.duceng.xmidi.stylecreator.StyleCreatorActivity.class));
+                break;
             case R.id.explorer_list /* 2130968689 */:
             default:
                 super.onActionClick(v);
